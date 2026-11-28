@@ -12,6 +12,11 @@
 
 namespace pw {
 
+template <typename Signature>
+using Function = std::function<Signature>;
+template <typename Signature, size_t>
+using InlineFunction = std::function<Signature>;
+
 enum class StatusCode : uint8_t {
   kOk = 0,
   kInvalidArgument = 3,
