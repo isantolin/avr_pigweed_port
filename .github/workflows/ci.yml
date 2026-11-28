@@ -157,6 +157,7 @@ jobs:
             -Ipw_chrono_avr/public_overrides \
             -Ithird_party/pigweed/pw_chrono/public \
             -Ithird_party/pigweed/pw_assert/public \
+            -Ipw_assert_avr/public \
             -Ithird_party/pigweed/pw_function/public \
             -Ithird_party/pigweed/pw_preprocessor/public \
             -Ithird_party/pigweed/pw_polyfill/public \
