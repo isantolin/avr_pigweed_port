@@ -154,6 +154,13 @@ jobs:
             -DPW_METRIC_AVR_HOST_TEST \
             -Itests/host/stubs \
             -Ipw_chrono_avr/public \
+            -Ipw_chrono_avr/public_overrides \
+            -Ithird_party/pigweed/pw_chrono/public \
+            -Ithird_party/pigweed/pw_function/public \
+            -Ithird_party/pigweed/pw_preprocessor/public \
+            -Ithird_party/pigweed/pw_polyfill/public \
+            -Ithird_party/pigweed/pw_numeric/public \
+            -Ithird_party/pigweed/third_party/fuchsia/repo/sdk/lib/fit/include \
             -Ipw_spi_avr/public \
             -Ipw_digital_io_avr/public \
             -Ipw_analog_avr/public \

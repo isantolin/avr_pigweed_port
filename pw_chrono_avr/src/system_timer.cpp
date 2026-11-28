@@ -3,7 +3,14 @@
 
 #include <stdint.h>
 
+#if defined(__AVR__)
 #include <util/atomic.h>
+#define PW_CHRONO_AVR_ATOMIC_BLOCK ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+#else
+// Host smoke tests exercise the same deterministic owner-loop backend without
+// AVR interrupts. This fallback is intentionally single-threaded.
+#define PW_CHRONO_AVR_ATOMIC_BLOCK for (bool _pw_once = true; _pw_once; _pw_once = false)
+#endif
 
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono_backend/system_timer_native.h"
@@ -15,7 +22,7 @@ static uint32_t g_poll_generation = 0;
 static bool g_polling = false;
 
 void RegisterSystemTimer(NativeSystemTimer& timer) {
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
     if (timer.registered) return;
     timer.next = g_timer_list;
     timer.armed = false;
@@ -26,7 +33,7 @@ void RegisterSystemTimer(NativeSystemTimer& timer) {
 }
 
 void UnregisterSystemTimer(NativeSystemTimer& timer) {
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
     if (!timer.registered) return;
     NativeSystemTimer** current = &g_timer_list;
     while (*current != nullptr && *current != &timer) {
@@ -43,7 +50,7 @@ void UnregisterSystemTimer(NativeSystemTimer& timer) {
 
 void ScheduleSystemTimer(NativeSystemTimer& timer,
                          SystemClock::time_point deadline) {
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
     if (timer.registered) {
       timer.expiry_deadline = deadline;
       timer.armed = true;
@@ -56,7 +63,7 @@ void ScheduleSystemTimer(NativeSystemTimer& timer,
 }
 
 void CancelSystemTimer(NativeSystemTimer& timer) {
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { timer.armed = false; }
+  PW_CHRONO_AVR_ATOMIC_BLOCK { timer.armed = false; }
 }
 
 }  // namespace pw::chrono::backend
@@ -68,21 +75,24 @@ size_t PollSystemTimers() {
 
   // This is an owner-loop API. Ignore accidental recursive polling from a
   // callback; re-armed timers are intentionally deferred until the next pass.
-  if (pw::chrono::backend::g_polling) {
-    return 0U;
-  }
-
-  pw::chrono::backend::g_polling = true;
-  ++pw::chrono::backend::g_poll_generation;
-  if (pw::chrono::backend::g_poll_generation == 0U) {
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-      for (NativeSystemTimer* timer = pw::chrono::backend::g_timer_list;
-           timer != nullptr;
-           timer = timer->next) {
-        timer->last_poll_generation = 0U;
+  bool recursive_poll = false;
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
+    recursive_poll = pw::chrono::backend::g_polling;
+    if (!recursive_poll) {
+      pw::chrono::backend::g_polling = true;
+      ++pw::chrono::backend::g_poll_generation;
+      if (pw::chrono::backend::g_poll_generation == 0U) {
+        for (NativeSystemTimer* timer = pw::chrono::backend::g_timer_list;
+             timer != nullptr;
+             timer = timer->next) {
+          timer->last_poll_generation = 0U;
+        }
+        pw::chrono::backend::g_poll_generation = 1U;
       }
-      pw::chrono::backend::g_poll_generation = 1U;
     }
+  }
+  if (recursive_poll) {
+    return 0U;
   }
 
   size_t callbacks_invoked = 0U;
@@ -91,7 +101,7 @@ size_t PollSystemTimers() {
     NativeSystemTimer* expired_timer = nullptr;
     SystemClock::time_point expired_deadline{};
 
-    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    PW_CHRONO_AVR_ATOMIC_BLOCK {
       for (NativeSystemTimer* timer = pw::chrono::backend::g_timer_list;
            timer != nullptr;
            timer = timer->next) {
@@ -117,8 +127,12 @@ size_t PollSystemTimers() {
     expired_timer->user_callback(expired_deadline);
   }
 
-  pw::chrono::backend::g_polling = false;
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
+    pw::chrono::backend::g_polling = false;
+  }
   return callbacks_invoked;
 }
 
 }  // namespace pw::chrono::avr
+
+#undef PW_CHRONO_AVR_ATOMIC_BLOCK

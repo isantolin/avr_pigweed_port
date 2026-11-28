@@ -592,51 +592,61 @@ bool TestPwLog() {
   return true;
 }
 
+static size_t g_system_timer_callback_count = 0U;
+static pw::chrono::SystemClock::time_point g_system_timer_last_deadline{};
+
+void OnSystemTimerExpiry(pw::chrono::SystemClock::time_point expired_deadline) {
+  ++g_system_timer_callback_count;
+  g_system_timer_last_deadline = expired_deadline;
+}
+
 // 22. Test upstream pw::chrono::SystemTimer on the cooperative AVR backend.
 bool TestPwSystemTimer() {
   using Clock = pw::chrono::SystemClock;
-  size_t callback_count = 0U;
-  Clock::time_point last_deadline{};
+  g_system_timer_callback_count = 0U;
+  g_system_timer_last_deadline = Clock::time_point{};
 
-  pw::chrono::SystemTimer timer([&](Clock::time_point expired_deadline) {
-    ++callback_count;
-    last_deadline = expired_deadline;
-  });
-
-  const Clock::time_point first_deadline =
-      Clock::now() + Clock::duration(5);
-  timer.InvokeAfter(Clock::duration(5));
-  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 0U) {
+  pw::chrono::SystemTimer timer(&OnSystemTimerExpiry);
+  const Clock::time_point first_deadline = Clock::now() + Clock::duration(5);
+  timer.InvokeAt(first_deadline);
+  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+      g_system_timer_callback_count != 0U) {
     return false;
   }
 
   pw_chrono_avr_StepMillis(4U);
-  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 0U) {
+  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+      g_system_timer_callback_count != 0U) {
     return false;
   }
 
   pw_chrono_avr_StepMillis(1U);
-  if (pw::chrono::avr::PollSystemTimers() != 1U || callback_count != 1U ||
-      last_deadline != first_deadline) {
+  if (pw::chrono::avr::PollSystemTimers() != 1U ||
+      g_system_timer_callback_count != 1U ||
+      g_system_timer_last_deadline != first_deadline) {
     return false;
   }
 
   // Cancel prevents a scheduled callback from firing.
   timer.InvokeAfter(Clock::duration(2));
   timer.Cancel();
-  pw_chrono_avr_StepMillis(2U);
-  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 1U) {
+  pw_chrono_avr_StepMillis(3U);
+  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+      g_system_timer_callback_count != 1U) {
     return false;
   }
 
-  // Re-arming the same timer from outside the callback fires exactly once.
+  // Re-arming the same timer via InvokeAfter fires exactly once, after at
+  // least the requested delay.
   timer.InvokeAfter(Clock::duration(2));
-  pw_chrono_avr_StepMillis(1U);
-  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 1U) {
+  pw_chrono_avr_StepMillis(2U);
+  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+      g_system_timer_callback_count != 1U) {
     return false;
   }
   pw_chrono_avr_StepMillis(1U);
-  return pw::chrono::avr::PollSystemTimers() == 1U && callback_count == 2U;
+  return pw::chrono::avr::PollSystemTimers() == 1U &&
+         g_system_timer_callback_count == 2U;
 }
 
 // 23. Test pw_metric (groups, typed metrics, saturating atomics, & 1/2/4-byte shims)

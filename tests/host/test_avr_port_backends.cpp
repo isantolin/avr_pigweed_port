@@ -7,6 +7,8 @@
 #include "Arduino.h"
 #include "SPI.h"
 #include "pw_analog_avr/analog_input.h"
+#include "pw_chrono/system_clock.h"
+#include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_chrono_avr/system_timer.h"
 #include "pw_digital_io_avr/digital_io.h"
 #include "pw_spi_avr/initiator.h"
@@ -15,6 +17,38 @@
 extern "C" uint32_t pw_chrono_avr_GetMillis(void) {
   return host_stub::g_millis;
 }
+
+extern "C" uint64_t pw_chrono_avr_GetMillis64(void) {
+  static uint32_t last_millis = 0U;
+  static uint64_t high_word = 0U;
+  static bool initialized = false;
+  const uint32_t now = host_stub::g_millis;
+  if (!initialized) {
+    last_millis = now;
+    initialized = true;
+  } else if (now < last_millis) {
+    high_word += (uint64_t{1} << 32U);
+  }
+  last_millis = now;
+  return high_word | now;
+}
+
+namespace pw::chrono::backend {
+int64_t GetSystemClockTickCount() {
+  return static_cast<int64_t>(pw_chrono_avr_GetMillis64());
+}
+}  // namespace pw::chrono::backend
+
+namespace {
+bool g_system_timer_fired = false;
+uint64_t g_system_timer_deadline_ms = 0U;
+
+void OnSystemTimerExpiry(pw::chrono::SystemClock::time_point deadline) {
+  g_system_timer_fired = true;
+  g_system_timer_deadline_ms =
+      static_cast<uint64_t>(deadline.time_since_epoch().count());
+}
+}  // namespace
 
 extern "C" {
 #define DECLARE_ATOMIC_SHIM(SIZE, TYPE)                                        \
@@ -87,38 +121,38 @@ void VerifyAtomicShimWidth(
 }
 
 int main() {
-  // 1. CooperativeSystemTimer: normal deadline + 32-bit wraparound + Cancel
+  // 1. Upstream pw::chrono::SystemTimer: deadline, 32-bit clock rollover,
+  // cancellation, and cooperative dispatch.
   {
-    pw::chrono::avr::CooperativeSystemTimer timer;
-    bool fired = false;
-    uint32_t fired_at = 0;
-
+    host_stub::g_millis = 0U;
+    (void)pw_chrono_avr_GetMillis64();
     host_stub::g_millis = 0xFFFFFFF0U;
-    timer.InvokeAfter(32U, [&](uint32_t now) {
-      fired = true;
-      fired_at = now;
-    });
-    assert(timer.IsPending());
-    assert(!timer.Poll());
+    g_system_timer_fired = false;
+    g_system_timer_deadline_ms = 0U;
+
+    pw::chrono::SystemTimer timer(&OnSystemTimerExpiry);
+    const auto deadline = pw::chrono::SystemClock::now() +
+                          pw::chrono::SystemClock::duration(32);
+    timer.InvokeAt(deadline);
+    assert(pw::chrono::avr::PollSystemTimers() == 0U);
+    assert(!g_system_timer_fired);
 
     host_stub::g_millis = 0xFFFFFFFEU;
-    assert(!timer.Poll());
-    assert(!fired);
+    assert(pw::chrono::avr::PollSystemTimers() == 0U);
+    assert(!g_system_timer_fired);
 
     host_stub::g_millis = 0x00000010U;  // wrapped past 0xFFFFFFFF
-    assert(timer.Poll());
-    assert(fired);
-    assert(fired_at == 0x00000010U);
-    assert(!timer.IsPending());
+    assert(pw::chrono::avr::PollSystemTimers() == 1U);
+    assert(g_system_timer_fired);
+    assert(g_system_timer_deadline_ms ==
+           static_cast<uint64_t>(deadline.time_since_epoch().count()));
 
-    fired = false;
-    timer.InvokeAfter(10U, [&](uint32_t) { fired = true; });
-    assert(timer.IsPending());
+    g_system_timer_fired = false;
+    timer.InvokeAfter(pw::chrono::SystemClock::duration(2));
     timer.Cancel();
-    assert(!timer.IsPending());
     host_stub::g_millis += 20U;
-    assert(!timer.Poll());
-    assert(!fired);
+    assert(pw::chrono::avr::PollSystemTimers() == 0U);
+    assert(!g_system_timer_fired);
   }
 
   // 2. pw_spi_avr: ArduinoInitiator + ChipSelectors
