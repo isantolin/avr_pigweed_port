@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "pw_function/function.h"
 #include "pw_chrono/system_timer.h"
 
 namespace pw::chrono::avr {
