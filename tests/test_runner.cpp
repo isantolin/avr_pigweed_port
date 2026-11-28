@@ -4,6 +4,7 @@
 #include <avr/sleep.h>
 #include <avr/pgmspace.h>
 #include <stdint.h>
+#include <utility>
 #include <stddef.h>
 #include <cstring>
 
@@ -243,6 +244,67 @@ bool TestPwVarint() {
   if (pw::varint::ZigZagDecode(3U) != -2) return false;
 
   return true;
+}
+
+// Exercise non-trivial lifetimes and copy/move operations in fixed storage.
+static uint8_t g_vector_tracked_live = 0U;
+static uint8_t g_vector_tracked_destroyed = 0U;
+
+struct VectorTracked {
+  explicit VectorTracked(uint8_t value) : value(value) {
+    ++g_vector_tracked_live;
+  }
+  VectorTracked(const VectorTracked& other) : value(other.value) {
+    ++g_vector_tracked_live;
+  }
+  VectorTracked(VectorTracked&& other) noexcept : value(other.value) {
+    ++g_vector_tracked_live;
+    other.value = 0U;
+  }
+  VectorTracked& operator=(const VectorTracked& other) {
+    value = other.value;
+    return *this;
+  }
+  VectorTracked& operator=(VectorTracked&& other) noexcept {
+    value = other.value;
+    other.value = 0U;
+    return *this;
+  }
+  ~VectorTracked() {
+    --g_vector_tracked_live;
+    ++g_vector_tracked_destroyed;
+  }
+  uint8_t value;
+};
+
+bool TestPwVectorNonTrivial() {
+  g_vector_tracked_live = 0U;
+  g_vector_tracked_destroyed = 0U;
+  {
+    pw::Vector<VectorTracked, 4> values;
+    values.emplace_back(10U);
+    VectorTracked copied(values.front());
+    values.push_back(copied);
+    VectorTracked moved(30U);
+    values.push_back(std::move(moved));
+
+    if (values.size() != 3U || g_vector_tracked_live != 5U) return false;
+    if (values[0].value != 10U || values[1].value != 10U ||
+        values[2].value != 30U) {
+      return false;
+    }
+
+    // erase() move-assigns the tail and destroys exactly one live object.
+    values.erase(values.begin() + 1);
+    if (values.size() != 2U || values[0].value != 10U ||
+        values[1].value != 30U || g_vector_tracked_live != 4U) {
+      return false;
+    }
+
+    values.clear();
+    if (!values.empty() || g_vector_tracked_live != 2U) return false;
+  }
+  return g_vector_tracked_live == 0U && g_vector_tracked_destroyed == 5U;
 }
 
 // 6. Test pw_containers (pw::Vector)
@@ -606,43 +668,63 @@ bool TestPwLog() {
 }
 
 static size_t g_system_timer_callback_count = 0U;
+static size_t g_system_timer_second_callback_count = 0U;
 static pw::chrono::SystemClock::time_point g_system_timer_last_deadline{};
+static pw::chrono::SystemClock::time_point
+    g_system_timer_second_last_deadline{};
 
 void OnSystemTimerExpiry(pw::chrono::SystemClock::time_point expired_deadline) {
   ++g_system_timer_callback_count;
   g_system_timer_last_deadline = expired_deadline;
 }
 
+void OnSecondSystemTimerExpiry(
+    pw::chrono::SystemClock::time_point expired_deadline) {
+  ++g_system_timer_second_callback_count;
+  g_system_timer_second_last_deadline = expired_deadline;
+}
+
 // 22. Test upstream pw::chrono::SystemTimer on the cooperative AVR backend.
 bool TestPwSystemTimer() {
   using Clock = pw::chrono::SystemClock;
   g_system_timer_callback_count = 0U;
+  g_system_timer_second_callback_count = 0U;
   g_system_timer_last_deadline = Clock::time_point{};
+  g_system_timer_second_last_deadline = Clock::time_point{};
 
   pw::chrono::SystemTimer timer(&OnSystemTimerExpiry);
-  const Clock::time_point first_deadline = Clock::now() + Clock::duration(5);
+  pw::chrono::SystemTimer second_timer(&OnSecondSystemTimerExpiry);
+  const Clock::time_point base = Clock::now();
+  const Clock::time_point first_deadline = base + Clock::duration(5);
+  const Clock::time_point second_deadline = base + Clock::duration(7);
 #define PW_SYSTEM_TIMER_FAIL(case_id)                                      \
   do {                                                                        \
     uart::Puts_P(PSTR("[ TIMER TEST FAIL " #case_id " ]\\r\\n"));            \
     return false;                                                             \
   } while (false)
 
+  // Two timers may be pending concurrently and both fire in one poll pass.
   timer.InvokeAt(first_deadline);
+  second_timer.InvokeAt(second_deadline);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
-      g_system_timer_callback_count != 0U) {
+      g_system_timer_callback_count != 0U ||
+      g_system_timer_second_callback_count != 0U) {
     PW_SYSTEM_TIMER_FAIL(1);
   }
 
   pw_chrono_avr_StepMillis(4U);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
-      g_system_timer_callback_count != 0U) {
+      g_system_timer_callback_count != 0U ||
+      g_system_timer_second_callback_count != 0U) {
     PW_SYSTEM_TIMER_FAIL(2);
   }
 
-  pw_chrono_avr_StepMillis(1U);
-  if (pw::chrono::avr::PollSystemTimers() != 1U ||
+  pw_chrono_avr_StepMillis(3U);
+  if (pw::chrono::avr::PollSystemTimers() != 2U ||
       g_system_timer_callback_count != 1U ||
-      g_system_timer_last_deadline != first_deadline) {
+      g_system_timer_second_callback_count != 1U ||
+      g_system_timer_last_deadline != first_deadline ||
+      g_system_timer_second_last_deadline != second_deadline) {
     PW_SYSTEM_TIMER_FAIL(3);
   }
 
@@ -651,7 +733,8 @@ bool TestPwSystemTimer() {
   timer.Cancel();
   pw_chrono_avr_StepMillis(3U);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
-      g_system_timer_callback_count != 1U) {
+      g_system_timer_callback_count != 1U ||
+      g_system_timer_second_callback_count != 1U) {
     PW_SYSTEM_TIMER_FAIL(4);
   }
 
@@ -660,12 +743,14 @@ bool TestPwSystemTimer() {
   timer.InvokeAfter(Clock::duration(2));
   pw_chrono_avr_StepMillis(2U);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
-      g_system_timer_callback_count != 1U) {
+      g_system_timer_callback_count != 1U ||
+      g_system_timer_second_callback_count != 1U) {
     PW_SYSTEM_TIMER_FAIL(5);
   }
   pw_chrono_avr_StepMillis(1U);
   if (pw::chrono::avr::PollSystemTimers() != 1U ||
-      g_system_timer_callback_count != 2U) {
+      g_system_timer_callback_count != 2U ||
+      g_system_timer_second_callback_count != 1U) {
     PW_SYSTEM_TIMER_FAIL(6);
   }
 #undef PW_SYSTEM_TIMER_FAIL
@@ -743,6 +828,7 @@ int main() {
   RUN_TEST(TestPwBytes);
   RUN_TEST(TestPwVarint);
   RUN_TEST(TestPwContainersVector);
+  RUN_TEST(TestPwVectorNonTrivial);
   RUN_TEST(TestPwStream);
   RUN_TEST(TestPwCrc32);
   RUN_TEST(TestPwCrc16);
