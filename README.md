@@ -1,6 +1,6 @@
 # Pigweed port for 8-bit AVR
 
-A CMake-based port of selected upstream Pigweed modules for bare-metal AVR MCUs, including ATmega328P for constrained probes and ATmega2560 as the minimum supported application target.
+A port of selected upstream Pigweed modules for bare-metal AVR MCUs, including ATmega328P for constrained probes and ATmega2560 as the minimum supported application target. The current firmware build still uses CMake; a staged migration to a pure Bazel build is tracked in [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
 
 The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw_rpc_avr` dispatcher has been removed; there is no parallel or fallback RPC implementation.
 
@@ -17,7 +17,7 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 `247492d08e49dc912bc60e855b57c542a84257df`
 
-## Bazel host integration
+## Bazel host integration (current partial coverage)
 
 The AVR port exposes its upstream-Pigweed peripheral adapters as Bzlmod targets.
 The dependency graph is locked in the committed `MODULE.bazel.lock`; CI verifies
