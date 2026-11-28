@@ -30,6 +30,7 @@
 #include "pw_base64/base64.h"
 #include "pw_tokenizer/hash.h"
 #include "pw_chrono/system_clock.h"
+#include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_chrono_avr/system_timer.h"
 #include "pw_log/log.h"
