@@ -67,6 +67,15 @@ simavr -m atmega1284p build-transfer/pw_rpc_upstream_probe.elf
 
 The firmware emits `PW_RPC_PROBE_PASS` only after the runtime assertions succeed.
 
+## Arduino export consumer probe
+
+The Arduino export CI includes a standalone consumer translation unit at
+`tests/arduino_vector_export_probe.cpp`. It includes the exported
+`pw_containers/vector.h` directly and instantiates `pw::Vector` with the
+same versioned AVR C++17 standard-library headers used by the Arduino build.
+This is test-only integration coverage; it is not compiled into the library or
+firmware production targets.
+
 ## Cooperative `pw_chrono::SystemTimer`
 
 The AVR port implements the upstream `pw::chrono::SystemTimer` facade with a
