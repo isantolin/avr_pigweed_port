@@ -5,6 +5,11 @@
 #include <functional>
 #include <span>
 
+// Use the pinned upstream chrono facade in host backend tests as well. The
+// prior scalar time_point stub could not compile the real pw::chrono::SystemTimer
+// API (which uses std::chrono::time_point and duration).
+#include "../../../third_party/pigweed/pw_chrono/public/pw_chrono/system_clock.h"
+
 namespace pw {
 
 enum class StatusCode : uint8_t {
@@ -51,17 +56,6 @@ class Result {
 
 using ByteSpan = std::span<std::byte>;
 using ConstByteSpan = std::span<const std::byte>;
-
-template <typename Sig>
-using Function = std::function<Sig>;
-template <typename Sig, size_t>
-using InlineFunction = std::function<Sig>;
-
-namespace chrono {
-struct SystemClock {
-  using time_point = uint32_t;
-};
-}  // namespace chrono
 
 namespace spi {
 enum class ClockPolarity { kActiveHigh, kActiveLow };
