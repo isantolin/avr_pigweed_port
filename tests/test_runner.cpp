@@ -266,8 +266,21 @@ bool TestPwContainersVector() {
   vec.pop_back();
   if (vec.size() != 3 || vec.full()) return false;
 
+  // erase() must shift the remaining elements without changing capacity.
+  vec.push_back(400);
+  vec.erase(vec.begin() + 1);
+  if (vec.size() != 3 || vec.full()) return false;
+  if (vec[0] != 100 || vec[1] != 300 || vec[2] != 400) return false;
+
+  // Iterators expose the live range, not the entire fixed-capacity storage.
+  uint16_t sum = 0;
+  for (auto it = vec.begin(); it != vec.end(); ++it) {
+    sum = static_cast<uint16_t>(sum + *it);
+  }
+  if (sum != 800) return false;
+
   vec.clear();
-  if (!vec.empty()) return false;
+  if (!vec.empty() || vec.begin() != vec.end()) return false;
 
   return true;
 }
