@@ -7,6 +7,7 @@
 #include "Arduino.h"
 #include "SPI.h"
 #include "pw_analog_avr/analog_input.h"
+#include "pw_function/function.h"
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_chrono_avr/system_timer.h"
@@ -275,7 +276,8 @@ int main() {
     host_stub::g_analog_val[0] = 512;
     auto limits = ain.GetLimits();
     assert(limits.min == 0 && limits.max == 1023);
-    auto sample = static_cast<pw::analog::AnalogInput&>(ain).TryReadUntil(0);
+    auto sample = static_cast<pw::analog::AnalogInput&>(ain).TryReadUntil(
+        pw::chrono::SystemClock::now());
     assert(sample.ok() && sample.value() == 512);
   }
 
