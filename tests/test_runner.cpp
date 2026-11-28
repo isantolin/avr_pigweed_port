@@ -608,23 +608,29 @@ bool TestPwSystemTimer() {
 
   pw::chrono::SystemTimer timer(&OnSystemTimerExpiry);
   const Clock::time_point first_deadline = Clock::now() + Clock::duration(5);
+#define PW_SYSTEM_TIMER_FAIL(case_id)                                      \
+  do {                                                                        \
+    uart::Puts_P(PSTR("[ TIMER TEST FAIL " #case_id " ]\\r\\n"));            \
+    return false;                                                             \
+  } while (false)
+
   timer.InvokeAt(first_deadline);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 0U) {
-    return false;
+    PW_SYSTEM_TIMER_FAIL(1);
   }
 
   pw_chrono_avr_StepMillis(4U);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 0U) {
-    return false;
+    PW_SYSTEM_TIMER_FAIL(2);
   }
 
   pw_chrono_avr_StepMillis(1U);
   if (pw::chrono::avr::PollSystemTimers() != 1U ||
       g_system_timer_callback_count != 1U ||
       g_system_timer_last_deadline != first_deadline) {
-    return false;
+    PW_SYSTEM_TIMER_FAIL(3);
   }
 
   // Cancel prevents a scheduled callback from firing.
@@ -633,7 +639,7 @@ bool TestPwSystemTimer() {
   pw_chrono_avr_StepMillis(3U);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 1U) {
-    return false;
+    PW_SYSTEM_TIMER_FAIL(4);
   }
 
   // Re-arming the same timer via InvokeAfter fires exactly once, after at
@@ -642,11 +648,15 @@ bool TestPwSystemTimer() {
   pw_chrono_avr_StepMillis(2U);
   if (pw::chrono::avr::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 1U) {
-    return false;
+    PW_SYSTEM_TIMER_FAIL(5);
   }
   pw_chrono_avr_StepMillis(1U);
-  return pw::chrono::avr::PollSystemTimers() == 1U &&
-         g_system_timer_callback_count == 2U;
+  if (pw::chrono::avr::PollSystemTimers() != 1U ||
+      g_system_timer_callback_count != 2U) {
+    PW_SYSTEM_TIMER_FAIL(6);
+  }
+#undef PW_SYSTEM_TIMER_FAIL
+  return true;
 }
 
 // 23. Test pw_metric (groups, typed metrics, saturating atomics, & 1/2/4-byte shims)
