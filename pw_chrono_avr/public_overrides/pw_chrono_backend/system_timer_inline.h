@@ -19,7 +19,7 @@ inline SystemTimer::~SystemTimer() {
 }
 
 inline void SystemTimer::InvokeAfter(SystemClock::duration delay) {
-  InvokeAt(SystemClock::now() + delay);
+  InvokeAt(SystemClock::TimePointAfterAtLeast(delay));
 }
 
 inline void SystemTimer::InvokeAt(SystemClock::time_point timestamp) {
