@@ -2,15 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [ main, 'feat/**' ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
 
-# Keep only the newest run for each PR or branch. PR events are grouped by
-# PR number (stable across synchronize/reopened events); non-PR events use ref.
+# Keep only the newest run per PR. Feature branches are validated by the PR
+# event (not by a duplicate push run); main pushes and manual runs use the ref.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -154,6 +154,15 @@ jobs:
             -DPW_METRIC_AVR_HOST_TEST \
             -Itests/host/stubs \
             -Ipw_chrono_avr/public \
+            -Ipw_chrono_avr/public_overrides \
+            -Ithird_party/pigweed/pw_chrono/public \
+            -Ithird_party/pigweed/pw_assert/public \
+            -Ipw_assert_avr/public \
+            -Ithird_party/pigweed/pw_function/public \
+            -Ithird_party/pigweed/pw_preprocessor/public \
+            -Ithird_party/pigweed/pw_polyfill/public \
+            -Ithird_party/pigweed/pw_numeric/public \
+            -Ithird_party/pigweed/third_party/fuchsia/repo/sdk/lib/fit/include \
             -Ipw_spi_avr/public \
             -Ipw_digital_io_avr/public \
             -Ipw_analog_avr/public \
@@ -394,6 +403,12 @@ jobs:
             AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc10/include"
           fi
           test -d "$AVR_STDCPP_INC"
+          # Compile a consumer translation unit that instantiates upstream
+          # pw::Vector from the exported headers and the selected C++17 AVR
+          # standard-library headers. This is a test-only probe, not production.
+          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
+            -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
+            tests/arduino_vector_export_probe.cpp
           # The Bridge application supplies Nanopb separately; mirror its
           # pinned runtime dependency (nanopb-0.4.9.3) without bundling
           # duplicate pb_* symbols in PigweedAVR.

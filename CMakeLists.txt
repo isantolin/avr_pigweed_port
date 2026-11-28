@@ -171,10 +171,13 @@ pw_add_library(pw_chrono_avr.system_timer STATIC
     pw_chrono_avr/src/system_timer.cpp
   PUBLIC_INCLUDES
     pw_chrono_avr/public
+    pw_chrono_avr/public_overrides
+    ${PW_ROOT}/pw_chrono/public
   PUBLIC_DEPS
     pw_chrono.system_clock
     pw_function
 )
+pw_set_backend(pw_chrono.system_timer pw_chrono_avr.system_timer)
 
 # Atomic shims for 8-bit AVR required by upstream pw_metric (std::atomic<uint32_t>).
 # Compile without LTO so static-archive members remain visible to compiler-synthesized

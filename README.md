@@ -67,6 +67,26 @@ simavr -m atmega1284p build-transfer/pw_rpc_upstream_probe.elf
 
 The firmware emits `PW_RPC_PROBE_PASS` only after the runtime assertions succeed.
 
+## Arduino export consumer probe
+
+The Arduino export CI includes a standalone consumer translation unit at
+`tests/arduino_vector_export_probe.cpp`. It includes the exported
+`pw_containers/vector.h` directly and instantiates `pw::Vector` with the
+same versioned AVR C++17 standard-library headers used by the Arduino build.
+This is test-only integration coverage; it is not compiled into the library or
+firmware production targets.
+
+## Cooperative `pw_chrono::SystemTimer`
+
+The AVR port implements the upstream `pw::chrono::SystemTimer` facade with a
+fixed-allocation cooperative backend. Timer0 only advances the monotonic
+64-bit millisecond clock; callbacks are dispatched from the application owner
+loop by calling `pw::chrono::avr::PollSystemTimers()`. The backend does not
+create threads, allocate timer objects on the heap, or execute user callbacks
+from the Timer0 interrupt. Scheduling, cancellation, and polling must remain
+on the cooperative owner loop (the backend is not an ISR-safe general-purpose
+timer service).
+
 ## Cooperative `pw_transfer`
 
 AVR cannot run Pigweed's blocking transfer-thread loop. The port applies an idempotent patch to the exact pinned Pigweed source and exposes a bounded cooperative poll API:

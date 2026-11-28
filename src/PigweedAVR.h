@@ -41,10 +41,8 @@ namespace pw {
 using byte = std::byte;
 }
 #include "pw_varint/varint.h"
-// pw_containers/vector.h is intentionally not part of this Arduino umbrella:
-// its allocator/temporary-buffer implementation requires STL facilities that
-// the AVR Arduino toolchain does not provide. The CMake firmware target uses
-// pw::Vector directly with the dedicated AVR toolchain configuration.
+// pw::Vector is supported by the Port's C++17 avr-libstdcpp toolchain. Include
+// it explicitly in applications that use the fixed-capacity container.
 #include "pw_function/function.h"
 
 // 2. Framing and Data Streaming
@@ -78,6 +76,7 @@ using byte = std::byte;
 
 // 4. Diagnostics and Logging
 #include "pw_chrono/system_clock.h"
+#include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_log/log.h"
 #include "pw_log_avr/log_avr.h"
