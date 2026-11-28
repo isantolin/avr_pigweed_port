@@ -547,7 +547,21 @@ bool TestPwChrono() {
   const auto before_step = pw::chrono::SystemClock::now();
   pw_chrono_avr_StepMillis(7);
   const auto after_step = pw::chrono::SystemClock::now();
-  return (after_step - before_step) >= pw::chrono::SystemClock::duration(7);
+  if ((after_step - before_step) < pw::chrono::SystemClock::duration(7)) {
+    return false;
+  }
+
+  // SystemClock uses an extended 64-bit millisecond count across the native
+  // 32-bit millis() rollover.
+  const auto before_rollover = pw::chrono::SystemClock::now();
+  pw_chrono_avr_StepMillis(UINT32_MAX);
+  const auto after_rollover = pw::chrono::SystemClock::now();
+  if ((after_rollover - before_rollover) !=
+      pw::chrono::SystemClock::duration(UINT32_MAX)) {
+    return false;
+  }
+  pw_chrono_avr_StepMillis(1U);
+  return pw::chrono::SystemClock::now() > after_rollover;
 }
 
 // 21. Test pw_log (Tokenized logging to sink)
@@ -578,15 +592,51 @@ bool TestPwLog() {
   return true;
 }
 
-// 22. Test pw_chrono_avr::CooperativeSystemTimer
-bool TestPwCooperativeTimer() {
-  pw::chrono::avr::CooperativeSystemTimer timer;
-  bool fired = false;
-  timer.InvokeAfter(5, [&fired](uint32_t) { fired = true; });
-  if (!timer.IsPending() || fired) return false;
-  pw_chrono_avr_StepMillis(5);
-  if (!timer.Poll() || !fired || timer.IsPending()) return false;
-  return true;
+// 22. Test upstream pw::chrono::SystemTimer on the cooperative AVR backend.
+bool TestPwSystemTimer() {
+  using Clock = pw::chrono::SystemClock;
+  size_t callback_count = 0U;
+  Clock::time_point last_deadline{};
+
+  pw::chrono::SystemTimer timer([&](Clock::time_point expired_deadline) {
+    ++callback_count;
+    last_deadline = expired_deadline;
+  });
+
+  const Clock::time_point first_deadline =
+      Clock::now() + Clock::duration(5);
+  timer.InvokeAfter(Clock::duration(5));
+  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 0U) {
+    return false;
+  }
+
+  pw_chrono_avr_StepMillis(4U);
+  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 0U) {
+    return false;
+  }
+
+  pw_chrono_avr_StepMillis(1U);
+  if (pw::chrono::avr::PollSystemTimers() != 1U || callback_count != 1U ||
+      last_deadline != first_deadline) {
+    return false;
+  }
+
+  // Cancel prevents a scheduled callback from firing.
+  timer.InvokeAfter(Clock::duration(2));
+  timer.Cancel();
+  pw_chrono_avr_StepMillis(2U);
+  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 1U) {
+    return false;
+  }
+
+  // Re-arming the same timer from outside the callback fires exactly once.
+  timer.InvokeAfter(Clock::duration(2));
+  pw_chrono_avr_StepMillis(1U);
+  if (pw::chrono::avr::PollSystemTimers() != 0U || callback_count != 1U) {
+    return false;
+  }
+  pw_chrono_avr_StepMillis(1U);
+  return pw::chrono::avr::PollSystemTimers() == 1U && callback_count == 2U;
 }
 
 // 23. Test pw_metric (groups, typed metrics, saturating atomics, & 1/2/4-byte shims)
@@ -674,7 +724,7 @@ int main() {
   RUN_TEST(TestPwTokenizer);
   RUN_TEST(TestPwChrono);
   RUN_TEST(TestPwLog);
-  RUN_TEST(TestPwCooperativeTimer);
+  RUN_TEST(TestPwSystemTimer);
   RUN_TEST(TestPwMetric);
 
   uart::Finish(g_total_tests, g_passed_tests);

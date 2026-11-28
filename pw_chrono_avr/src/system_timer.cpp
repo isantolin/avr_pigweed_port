@@ -1,41 +1,124 @@
 // File: pw_chrono_avr/src/system_timer.cpp
 #include "pw_chrono_avr/system_timer.h"
 
-#include <utility>
+#include <stdint.h>
+
+#include <util/atomic.h>
+
+#include "pw_chrono/system_clock.h"
+#include "pw_chrono_backend/system_timer_native.h"
+
+namespace pw::chrono::backend {
+
+static NativeSystemTimer* g_timer_list = nullptr;
+static uint32_t g_poll_generation = 0;
+static bool g_polling = false;
+
+void RegisterSystemTimer(NativeSystemTimer& timer) {
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    if (timer.registered) return;
+    timer.next = g_timer_list;
+    timer.armed = false;
+    timer.registered = true;
+    timer.last_poll_generation = g_polling ? g_poll_generation : 0U;
+    g_timer_list = &timer;
+  }
+}
+
+void UnregisterSystemTimer(NativeSystemTimer& timer) {
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    if (!timer.registered) return;
+    NativeSystemTimer** current = &g_timer_list;
+    while (*current != nullptr && *current != &timer) {
+      current = &((*current)->next);
+    }
+    if (*current == &timer) {
+      *current = timer.next;
+    }
+    timer.next = nullptr;
+    timer.armed = false;
+    timer.registered = false;
+  }
+}
+
+void ScheduleSystemTimer(NativeSystemTimer& timer,
+                         SystemClock::time_point deadline) {
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    if (timer.registered) {
+      timer.expiry_deadline = deadline;
+      timer.armed = true;
+      if (g_polling) {
+        // A timer re-armed from a callback is eligible on the next poll pass.
+        timer.last_poll_generation = g_poll_generation;
+      }
+    }
+  }
+}
+
+void CancelSystemTimer(NativeSystemTimer& timer) {
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) { timer.armed = false; }
+}
+
+}  // namespace pw::chrono::backend
 
 namespace pw::chrono::avr {
 
-void CooperativeSystemTimer::InvokeAfter(uint32_t delay_ms, Callback callback) {
-  InvokeAt(pw_chrono_avr_GetMillis() + delay_ms, std::move(callback));
-}
+size_t PollSystemTimers() {
+  using pw::chrono::backend::NativeSystemTimer;
 
-void CooperativeSystemTimer::InvokeAt(uint32_t deadline_ms, Callback callback) {
-  deadline_ms_ = deadline_ms;
-  callback_ = std::move(callback);
-  armed_ = static_cast<bool>(callback_);
-}
+  // This is an owner-loop API. Ignore accidental recursive polling from a
+  // callback; re-armed timers are intentionally deferred until the next pass.
+  if (pw::chrono::backend::g_polling) {
+    return 0U;
+  }
 
-void CooperativeSystemTimer::Cancel() {
-  armed_ = false;
-  callback_ = nullptr;
-}
+  pw::chrono::backend::g_polling = true;
+  ++pw::chrono::backend::g_poll_generation;
+  if (pw::chrono::backend::g_poll_generation == 0U) {
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+      for (NativeSystemTimer* timer = pw::chrono::backend::g_timer_list;
+           timer != nullptr;
+           timer = timer->next) {
+        timer->last_poll_generation = 0U;
+      }
+      pw::chrono::backend::g_poll_generation = 1U;
+    }
+  }
 
-bool CooperativeSystemTimer::Poll() {
-  if (!armed_) {
-    return false;
+  size_t callbacks_invoked = 0U;
+  for (;;) {
+    const auto now = SystemClock::now();
+    NativeSystemTimer* expired_timer = nullptr;
+    SystemClock::time_point expired_deadline{};
+
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+      for (NativeSystemTimer* timer = pw::chrono::backend::g_timer_list;
+           timer != nullptr;
+           timer = timer->next) {
+        if (timer->armed &&
+            timer->last_poll_generation !=
+                pw::chrono::backend::g_poll_generation &&
+            timer->expiry_deadline <= now) {
+          timer->armed = false;
+          timer->last_poll_generation =
+              pw::chrono::backend::g_poll_generation;
+          expired_timer = timer;
+          expired_deadline = timer->expiry_deadline;
+          break;
+        }
+      }
+    }
+
+    if (expired_timer == nullptr) {
+      break;
+    }
+
+    ++callbacks_invoked;
+    expired_timer->user_callback(expired_deadline);
   }
-  const uint32_t now_ms = pw_chrono_avr_GetMillis();
-  if (static_cast<int32_t>(now_ms - deadline_ms_) < 0) {
-    return false;
-  }
-  Callback cb = std::move(callback_);
-  armed_ = false;
-  callback_ = nullptr;
-  if (cb) {
-    cb(now_ms);
-    return true;
-  }
-  return false;
+
+  pw::chrono::backend::g_polling = false;
+  return callbacks_invoked;
 }
 
 }  // namespace pw::chrono::avr

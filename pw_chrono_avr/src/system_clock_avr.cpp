@@ -15,13 +15,24 @@
 namespace {
 
 volatile uint32_t g_system_clock_millis = 0;
+volatile uint32_t g_system_clock_epoch_high = 0;
+
+#if defined(ARDUINO)
+volatile uint64_t g_arduino_clock_offset_ms = 0;
+uint32_t g_last_arduino_millis = 0;
+uint32_t g_arduino_epoch_high = 0;
+bool g_arduino_clock_initialized = false;
+#endif
 
 }  // namespace
 
 #if !defined(ARDUINO)
 #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega2560__)
 ISR(TIMER0_COMPA_vect) {
-  g_system_clock_millis++;
+  ++g_system_clock_millis;
+  if (g_system_clock_millis == 0U) {
+    ++g_system_clock_epoch_high;
+  }
 }
 #endif
 #endif
@@ -30,11 +41,10 @@ extern "C" {
 
 void pw_chrono_avr_InitTimer0(void) {
 #if defined(ARDUINO)
-  // Arduino Core initializes Timer0 at startup for millis() and micros()
+  // Arduino Core initializes Timer0 for millis() and micros().
 #else
 #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega2560__)
-  // Timer0 CTC mode (WGM01 = 1), Prescaler 64 (CS01=1, CS00=1)
-  // At 16 MHz: 16000000 / 64 = 250000 ticks/sec -> 250 ticks = 1 ms (OCR0A = 249)
+  // Timer0 CTC mode, prescaler 64: 250 ticks at 16 MHz produce 1 ms.
   TCCR0A = (1 << WGM01);
   OCR0A = 249;
   TIMSK0 |= (1 << OCIE0A);
@@ -44,25 +54,49 @@ void pw_chrono_avr_InitTimer0(void) {
 }
 
 void pw_chrono_avr_StepMillis(uint32_t ms) {
-  // In Arduino builds this is an offset applied to millis(); in bare-metal
-  // builds it advances the software clock driven by TIMER0_COMPA_vect.
   ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-    g_system_clock_millis += ms;
+#if defined(ARDUINO)
+    g_arduino_clock_offset_ms += ms;
+#else
+    const uint64_t current =
+        (static_cast<uint64_t>(g_system_clock_epoch_high) << 32) |
+        g_system_clock_millis;
+    const uint64_t advanced = current + ms;
+    g_system_clock_epoch_high = static_cast<uint32_t>(advanced >> 32);
+    g_system_clock_millis = static_cast<uint32_t>(advanced);
+#endif
   }
 }
 
-uint32_t pw_chrono_avr_GetMillis(void) {
-  uint32_t current_ms = 0;
+uint64_t pw_chrono_avr_GetMillis64(void) {
+  uint64_t current_ms = 0;
 #if defined(ARDUINO)
   ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-    current_ms = static_cast<uint32_t>(millis()) + g_system_clock_millis;
+    const uint32_t raw_millis = static_cast<uint32_t>(millis());
+    if (!g_arduino_clock_initialized) {
+      g_last_arduino_millis = raw_millis;
+      g_arduino_clock_initialized = true;
+    } else if (raw_millis < g_last_arduino_millis) {
+      // Extend Arduino's 32-bit millis() counter across its ~49.7-day wrap.
+      ++g_arduino_epoch_high;
+    }
+    g_last_arduino_millis = raw_millis;
+    current_ms =
+        ((static_cast<uint64_t>(g_arduino_epoch_high) << 32) | raw_millis) +
+        g_arduino_clock_offset_ms;
   }
 #else
   ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
-    current_ms = g_system_clock_millis;
+    current_ms =
+        (static_cast<uint64_t>(g_system_clock_epoch_high) << 32) |
+        g_system_clock_millis;
   }
 #endif
   return current_ms;
+}
+
+uint32_t pw_chrono_avr_GetMillis(void) {
+  return static_cast<uint32_t>(pw_chrono_avr_GetMillis64());
 }
 
 }  // extern "C"
@@ -70,7 +104,7 @@ uint32_t pw_chrono_avr_GetMillis(void) {
 namespace pw::chrono::backend {
 
 int64_t GetSystemClockTickCount() {
-  return static_cast<int64_t>(pw_chrono_avr_GetMillis());
+  return static_cast<int64_t>(pw_chrono_avr_GetMillis64());
 }
 
 }  // namespace pw::chrono::backend

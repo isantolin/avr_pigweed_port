@@ -11,11 +11,14 @@ extern "C" {
 /// If compiling under the Arduino framework, this is a no-op as Arduino already configures Timer0.
 void pw_chrono_avr_InitTimer0(void);
 
-/// Advances the internal millisecond counter manually (useful for simulated tests or deterministic time steps).
+/// Advances the AVR clock by a deterministic number of milliseconds.
 void pw_chrono_avr_StepMillis(uint32_t ms);
 
-/// Returns current milliseconds count with strict atomic protection against word-tearing on 8-bit AVR.
+/// Returns the low 32 bits of the millisecond clock.
 uint32_t pw_chrono_avr_GetMillis(void);
+
+/// Returns the extended monotonic millisecond clock.
+uint64_t pw_chrono_avr_GetMillis64(void);
 
 #ifdef __cplusplus
 }
