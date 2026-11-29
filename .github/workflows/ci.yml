@@ -45,7 +45,7 @@ jobs:
       - name: Build and test AVR peripheral backends against upstream Pigweed
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          bazel test //tests/host:peripheral_backends_upstream_test --test_output=errors
+          bazel test //tests/host:peripheral_backends_upstream_test //tests/host:pw_log_avr_level_filter_test --test_output=errors
 
       - name: Upload resolved Bzlmod lockfile
         if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS' && hashFiles('MODULE.bazel.lock') != ''
