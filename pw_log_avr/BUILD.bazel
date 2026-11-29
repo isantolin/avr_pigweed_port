@@ -11,7 +11,8 @@ cc_library(
     strip_include_prefix = "public",
 )
 
-filegroup(
-    name = "pw_log_avr_sources",
+cc_library(
+    name = "pw_log_avr",
     srcs = ["src/log_avr.cpp"],
+    deps = [":pw_log_avr_headers"],
 )
