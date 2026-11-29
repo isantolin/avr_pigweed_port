@@ -10,3 +10,9 @@ cc_library(
     hdrs = ["public/pw_log_avr/log_avr.h"],
     strip_include_prefix = "public",
 )
+
+cc_library(
+    name = "pw_log_avr",
+    srcs = ["src/log_avr.cpp"],
+    deps = [":pw_log_avr_headers"],
+)
