@@ -35,8 +35,7 @@ cc_test(
     name = "pw_log_avr_level_filter_test",
     srcs = [
         "test_pw_log_avr.cpp",
-        "//pw_log_avr:pw_log_avr_sources",
     ],
     copts = ["-Wall", "-Wextra", "-Werror"],
-    deps = ["//pw_log_avr:pw_log_avr_headers"],
+    deps = ["//pw_log_avr:pw_log_avr"],
 )
