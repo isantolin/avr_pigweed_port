@@ -101,14 +101,17 @@ The existing `FileSystemService.Read` server stream is not automatically equival
 
 ## Remaining release gates
 
-- Complete CI for both CRC configurations after the latest source/export changes.
-- CI compiles and links `tests/arduino_transfer_export_probe` against the exported Arduino library on the minimum supported ATmega2560 target; this catches missing headers and unresolved upstream `pw_transfer` symbols.
-- Measure flash, static SRAM, and worst-case stack on the minimum supported Arduino Mega 2560 target, including the complete Bridge application.
-- Exercise sequential client-to-server and server-to-client role reuse on one `Thread<1, 1>`.
+The following automated gates are complete on the current integrated revision:
 
-- Integrate the validated port revision into `arduino-yun-bridge2`, then test the MCU and MPU implementations together over the real UART/HDLC transport.
+- Both CRC configurations (\`PW_CHECKSUM_CRC32_1BITS\` and \`PW_CHECKSUM_CRC32_4BITS\`) pass.
+- CI compiles and links \`tests/arduino_transfer_export_probe\` against the exported Arduino library for the minimum supported ATmega2560 target.
+- The complete BridgeControl firmware compiles for Mega 2560; CI records Flash and static SRAM usage.
+- simavr runs the Mega BridgeControl firmware and records a runtime stack watermark.
+- The cooperative transfer probe verifies cancellation, retry recovery, queue overflow handling, and sequential client/server role reuse on one \`Thread<1, 1>\`. The two-endpoint transfer probe uses ATmega1284P because its simulated client and server state does not fit in the Mega's SRAM budget.
 
-No production-readiness claim should be made until those gates pass.
+**Remaining release gate:** integrate the MCU and MPU implementations on a physical Arduino Mega 2560 over the real UART/HDLC transport. CI and simavr do not replace this hardware test.
+
+No production-readiness claim should be made until the physical UART/HDLC gate passes.
 
 
 ## AVR memory-class compatibility
@@ -116,9 +119,22 @@ No production-readiness claim should be made until those gates pass.
 Arduino Mega 2560 (ATmega2560) is the minimum supported application target.
 ATmega32U4 is not part of the supported target or CI test matrix.
 
-The ATmega1284P transfer loopback probe is retained as a larger-memory
-simulation harness for exercising both RPC endpoints and transfer roles. It
-does not replace an application-target build or prove that the complete Bridge
-firmware fits on the Mega 2560. The Mega 2560 remains the required target for
-the production integration build, static SRAM/Flash accounting, and worst-case
-stack validation.
+The BridgeControl firmware resource report and simavr stack analysis from
+\`arduino-yun-bridge2\` CI run
+[46211244110](https://github.com/isantolin/arduino-yun-bridge2/actions/runs/46211244110)
+record:
+
+| Measurement | Result |
+|---|---:|
+| Flash used | 140,302 / 253,952 bytes (55.2%) |
+| Static SRAM used | 5,940 / 8,192 bytes (72.5%) |
+| Static SRAM remaining | 2,252 bytes |
+| Runtime stack peak (simavr) | 1,468 bytes |
+| Stack budget reported by simavr | 2,266 bytes |
+| Stack margin reported by simavr | 798 bytes |
+
+The stack figure is an emulated runtime measurement, not a physical-board
+measurement. The transfer loopback probe remains on ATmega1284P; the Mega
+export probe proves the Arduino library compiles and links on the minimum
+application target, but does not claim that a complete two-endpoint transfer
+loopback fits or runs on the Mega.
