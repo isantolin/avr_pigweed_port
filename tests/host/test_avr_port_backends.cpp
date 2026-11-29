@@ -157,6 +157,19 @@ int main() {
     assert(!g_system_timer_fired);
   }
 
+  // Destroyed timers must be unregistered; later polls must never invoke
+  // callbacks through a stale NativeSystemTimer list entry.
+  {
+    g_system_timer_fired = false;
+    for (uint32_t index = 0U; index < 16U; ++index) {
+      pw::chrono::SystemTimer timer(&OnSystemTimerExpiry);
+      timer.InvokeAfter(pw::chrono::SystemClock::duration(5 + index));
+    }
+    host_stub::g_millis += 100U;
+    assert(pw::chrono::avr::PollSystemTimers() == 0U);
+    assert(!g_system_timer_fired);
+  }
+
   // 2. pw_spi_avr: ArduinoInitiator + ChipSelectors
   {
     pw::spi::ArduinoInitiator spi(2000000U, 50U);
