@@ -343,6 +343,7 @@ jobs:
           name: atmega2560-transfer-memory-map
           path: |
             build-mega2560-probes/pw_transfer_upstream_probe.map
+            build-mega2560-probes/pw_transfer_upstream_probe.elf
             build-mega2560-probes/transfer-build.log
             build-mega2560-probes/pw_transfer_gdb.log
             build-mega2560-probes/pw_transfer_gdb_simavr.log
@@ -384,16 +385,15 @@ jobs:
           sleep 2
           set +e
           ss -ltnp || true
+          avr-nm -C build-mega2560-probes/pw_transfer_upstream_probe.elf | grep -E "pw_assert_avr_HandleFailure|TransferThread::Poll"
           timeout 12s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
             -ex "set remotetimeout 3" \
             -ex "target remote localhost:1234" \
-            -ex "break main" \
-            -ex "continue" \
-            -ex "break tests/pw_transfer_upstream_probe.cpp:520" \
+            -ex "break pw_assert_avr_HandleFailure" \
             -ex "continue" \
             -ex "bt" \
-            -ex "step" \
-            -ex "bt" \
+            -ex "info args" \
+            -ex "info locals" \
             -ex "info registers" \
             -ex "x/16i \$pc" \
             > build-mega2560-probes/pw_transfer_gdb.log 2>&1
