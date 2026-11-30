@@ -12,6 +12,10 @@ APPLY="${ROOT}/tools/ci/apply_pigweed_patches.py"
 git -C "${PW_ROOT}" checkout -- .
 git -C "${PW_ROOT}" clean -fdx
 
+# Diagnostic context for the first failing upstream HDLC compatibility hunk.
+echo "=== Pinned upstream pw_hdlc/decoder.cc lines 15-32 ==="
+sed -n '15,32p' "${PW_ROOT}/pw_hdlc/decoder.cc"
+
 # First application
 python3 "${APPLY}"
 first="$(git -C "${PW_ROOT}" diff --full-index)"
