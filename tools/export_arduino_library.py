@@ -247,6 +247,7 @@ def export_library(dest_dir: Path):
     for f in [
         "PigweedAVR.h",
         "arduino_stream.h",
+        "avr_stdio_compat.h",
         "cxx_abi_stubs.cpp",
     ]:
         shutil.copy2(REPO_ROOT / "src" / f, src_dir / f)
