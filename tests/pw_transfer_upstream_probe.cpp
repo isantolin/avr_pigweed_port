@@ -186,7 +186,12 @@ class HdlcFrameQueue final {
       Frame& frame = frames_[head_];
       const pw::Status status =
           client.ProcessPacket(pw::ConstByteSpan(frame.data.data(), frame.size));
-      if (!status.ok()) return status;
+      if (!status.ok()) {
+        EmitProgress('!');
+        EmitHex32(static_cast<uint32_t>(status.code()));
+        EmitProgress('F');
+        return status;
+      }
       Pop();
     }
     return pw::OkStatus();
