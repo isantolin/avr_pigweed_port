@@ -18,6 +18,10 @@ cc_library(
         "third_party/avr-libstdcpp/include/**",
         "third_party/avr-libstdcpp/gcc15/include/**",
     ]),
+    srcs = [
+        "third_party/avr-libstdcpp/examples/common/new.cpp",
+        "third_party/avr-libstdcpp/src/functexcept.cc",
+    ],
     copts = [
         "-std=gnu++17",
         "-fno-exceptions",
