@@ -191,6 +191,7 @@ jobs:
           test -s bazel-bin/pw_rpc_upstream_probe_mega2560.elf
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_transfer_upstream_probe_mega2560
           test -s bazel-bin/pw_transfer_upstream_probe_mega2560.elf
+          avr-size -A bazel-bin/pw_transfer_upstream_probe_mega2560.elf
 
           set +e
           timeout 10s simavr -m atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf > build/bazel-pw-rpc-probe.log 2>&1
