@@ -31,7 +31,7 @@ The cooperative implementation provides:
 
 - `Status Poll(size_t budget = 1)`: process no more than the supplied number of queued events, then check transfer timeouts.
 - A fixed ring queue, default capacity **2**.
-- Per-slot fixed chunk storage, default **128 bytes**, so event payload pointers do not outlive the upstream staging buffer.
+- Per-slot fixed chunk storage, default **64 bytes**, so event payload pointers do not outlive the upstream staging buffer.
 - `Status::Unavailable()` when accepted events remain after the processing budget.
 - `Status::ResourceExhausted()` when the bounded queue overflows or an event payload exceeds its slot storage.
 - Explicit rejection of a second pending stream mutation and a second pending resource-status callback rather than overwriting staged upstream state.
@@ -82,7 +82,7 @@ The Arduino export must contain:
 - Upstream `pw_rpc` server **and client** sources and raw RPC interfaces.
 - Upstream `pw_transfer` public headers and implementation sources.
 - The generated `pw_transfer` PWPB and raw-RPC headers from the CMake build.
-- The AVR cooperative compile definitions: `PW_TRANSFER_COOPERATIVE=1`, queue capacity 2, chunk storage 128 bytes.
+- The AVR cooperative compile definitions: `PW_TRANSFER_COOPERATIVE=1`, queue capacity 2, chunk storage 64 bytes.
 - The upstream HDLC/RPC headers exposed by `PigweedAVR.h`.
 
 The exporter refuses to package `pw_transfer` if the pinned-source cooperative patch or generated protocol headers are missing. This prevents exporting a header-only API that cannot be linked or a blocking upstream thread implementation that is unsuitable for AVR.
