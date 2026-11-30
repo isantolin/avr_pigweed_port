@@ -2,25 +2,37 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-# Public Bazel target for the AVR system-clock and cooperative SystemTimer
-# backend. Consumers link this target directly; source files are not copied
-# into consumer-side repository rules.
+_AVR_HEADERS = glob([
+    "public/**/*.h",
+    "public_overrides/**/*.h",
+])
+
+_AVR_INCLUDE_DIRS = [
+    "public",
+    "public_overrides",
+]
+
+# Host and firmware consumers use the same cooperative timer implementation.
+# It deliberately excludes the hardware clock source so host tests can provide
+# their own deterministic SystemClock backend.
 cc_library(
-    name = "pw_chrono_avr",
-    srcs = [
-        "src/system_clock_avr.cpp",
-        "src/system_timer.cpp",
-    ],
-    hdrs = glob([
-        "public/**/*.h",
-        "public_overrides/**/*.h",
-    ]),
-    includes = [
-        "public",
-        "public_overrides",
-    ],
+    name = "pw_chrono_avr_system_timer",
+    srcs = ["src/system_timer.cpp"],
+    hdrs = _AVR_HEADERS,
+    includes = _AVR_INCLUDE_DIRS,
     deps = [
         "@pigweed//pw_chrono:system_clock",
         "@pigweed//pw_function",
+    ],
+)
+
+# Hardware clock source for AVR firmware builds.
+cc_library(
+    name = "pw_chrono_avr_system_clock",
+    srcs = ["src/system_clock_avr.cpp"],
+    hdrs = _AVR_HEADERS,
+    includes = _AVR_INCLUDE_DIRS,
+    deps = [
+        "@pigweed//pw_chrono:system_clock",
     ],
 )
