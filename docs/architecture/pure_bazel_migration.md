@@ -10,7 +10,7 @@ This is a build-system migration, not a change to the runtime architecture. Keep
 
 The repository already has Bzlmod and Bazel 9.3.3, but Bazel is only used for the host peripheral adapter test:
 
-- `MODULE.bazel` and `MODULE.bazel.lock` resolve Pigweed, rules_cc, platforms, protobuf, and nanopb.
+- `MODULE.bazel` and `MODULE.bazel.lock` resolve Pigweed, rules_cc, platforms, protobuf, nanopb, and the pinned `toolchains_avr` 0.1.2 module.
 - `//tests/host:peripheral_backends_upstream_test` compiles the upstream-Pigweed digital IO, SPI, and analog adapter integration test.
 - `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, and `pw_spi_avr/BUILD.bazel` expose partial Bazel targets.
 - The application firmware, module test runner, RPC/transfer probes, protocol generation, and Arduino export still use the root CMake build. The host AVR-backend regression executable is a Bazel `cc_test`.
