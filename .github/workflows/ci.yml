@@ -357,6 +357,12 @@ jobs:
             dist/PigweedAVR/src/avr_libstdcpp_functexcept.cpp
             dist/PigweedAVR/src/avr_libstdcpp_math.cpp
           )
+          for rpc_source in pw_rpc_call.cpp pw_rpc_client.cpp pw_rpc_raw_method.cpp pw_metric_metric_service_pwpb.cpp; do
+            if ! grep -q "^#define PW_RPC_USE_GLOBAL_MUTEX 0$" "dist/PigweedAVR/src/$rpc_source"; then
+              echo "::error::Missing lockless AVR RPC configuration in $rpc_source"
+              exit 1
+            fi
+          done
           for required_file in "${required_files[@]}"; do
             if [ ! -s "$required_file" ]; then
               echo "::error::Missing or empty Arduino export component: $required_file"
