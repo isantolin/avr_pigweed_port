@@ -278,12 +278,16 @@ jobs:
           ).splitlines()
           argv = None
           for command in commands:
-              candidate = shlex.split(command)
-              if any(arg.endswith("pw_transfer_upstream_probe.cpp") for arg in candidate):
-                  argv = candidate
+              if "pw_transfer_upstream_probe.cpp" in command:
+                  argv = shlex.split(command)
                   break
           if argv is None:
-              raise SystemExit("Could not find pw_transfer probe compile command")
+              related = [command for command in commands
+                         if "pw_transfer_upstream_probe" in command]
+              raise SystemExit(
+                  f"Could not find pw_transfer probe compile command; "
+                  f"related commands: {related[-5:]}"
+              )
 
           compiler_index = next(
               (i for i, arg in enumerate(argv)
