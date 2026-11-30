@@ -17,7 +17,7 @@ int main() {
   std::array<uint16_t, 4> values{{400, 100, 300, 200}};
   std::sort(values.begin(), values.end());
 
-  constexpr std::initializer_list<uint8_t> seeds{1, 2, 3};
+  const std::initializer_list<uint8_t> seeds{1, 2, 3};
   uint8_t total = 0;
   for (uint8_t value : seeds) {
     total = static_cast<uint8_t>(total + value);
