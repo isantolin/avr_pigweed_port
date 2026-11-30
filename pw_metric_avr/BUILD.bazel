@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+# Host-only atomic shim regression coverage. Production AVR compilation is
+# separately gated by __AVR__; the test target opts into its host fallback.
+filegroup(
+    name = "atomic_host_source",
+    srcs = ["src/atomic_avr.cpp"],
+)
