@@ -50,3 +50,15 @@ diff --git a/pw_status/BUILD.bazel b/pw_status/BUILD.bazel
 +        "//conditions:default": [],
 +    }),
  )
+diff --git a/pw_chrono/BUILD.bazel b/pw_chrono/BUILD.bazel
+--- a/pw_chrono/BUILD.bazel
++++ b/pw_chrono/BUILD.bazel
+@@ -58,4 +58,7 @@ cc_library(
+         "//pw_numeric:saturating_arithmetic",
+         "//pw_preprocessor",
+-    ],
++    ] + select({
++        "@avr//avr/platform:atmega2560": ["@avr_libstdcpp//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
+ )
