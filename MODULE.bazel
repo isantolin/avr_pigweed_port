@@ -28,14 +28,21 @@ local_path_override(
     path = "third_party/pigweed",
 )
 
-# Upstream AVR C/C++ toolchain. ATmega2560 is selected by the root platform;
-# the module supplies compiler, binutils, AVR-LibC, ELF and HEX generation.
-avr = use_extension("@avr//avr:extensions.bzl", "avr")
-avr.cc_toolchain(
+# Upstream toolchains_avr 0.1.2 C/C++ toolchain. ATmega2560 is selected
+# through the root platform; the module supplies compiler, binutils and
+# AVR-LibC and its avr_cc_binary rule emits ELF/HEX firmware.
+avr_gcc = use_extension("@avr//cc:extensions.bzl", "avr")
+avr_gcc.toolchain(
     distro = "avr-toolchain-gcc15.2.0-libc2.3.1-binutils2.46",
 )
-use_repo(avr, "avr_cc_toolchains")
-register_toolchains("@avr_cc_toolchains//:all")
+use_repo(
+    avr_gcc,
+    "avr_gcc_linux_x86",
+    "avr_gcc_linux_arm64",
+    "avr_gcc_darwin_arm64",
+    "avr_gcc_host_tools",
+)
+register_toolchains("@avr//cc/toolchain:all")
 
 new_local_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:local.bzl",
