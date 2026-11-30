@@ -2,15 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'work/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
 
-# Keep only the newest run per PR. Feature branches are validated by the PR
-# event (not by a duplicate push run); main pushes and manual runs use the ref.
+# Keep only the newest run per branch/PR. PR and direct branch-push events share
+# the head-branch key, so API-driven branch updates cannot bypass validation.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
