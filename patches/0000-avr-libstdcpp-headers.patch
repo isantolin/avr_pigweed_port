@@ -1,3 +1,9 @@
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -44,1 +44,3 @@ bazel_dep(name = "platforms", version = "1.1.0")
++bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")
++bazel_dep(name = "avr_libstdcpp", version = "0.1.0")
 diff --git a/pw_span/BUILD.bazel b/pw_span/BUILD.bazel
 --- a/pw_span/BUILD.bazel
 +++ b/pw_span/BUILD.bazel
@@ -7,7 +13,7 @@ diff --git a/pw_span/BUILD.bazel b/pw_span/BUILD.bazel
 -        ":config",
 -    ],
 +    deps = [":config"] + select({
-+        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "@avr//avr/platform:atmega2560": ["@avr_libstdcpp//:avr_libstdcpp"],
 +        "//conditions:default": [],
 +    }),
  )
@@ -21,7 +27,7 @@ diff --git a/pw_bytes/BUILD.bazel b/pw_bytes/BUILD.bazel
          "//pw_status",
 -    ],
 +    ] + select({
-+        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "@avr//avr/platform:atmega2560": ["@avr_libstdcpp//:avr_libstdcpp"],
 +        "//conditions:default": [],
 +    }),
  )
@@ -33,7 +39,7 @@ diff --git a/pw_containers/BUILD.bazel b/pw_containers/BUILD.bazel
      implementation_deps = ["//pw_assert:check"],
      strip_include_prefix = "public",
 +    deps = select({
-+        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "@avr//avr/platform:atmega2560": ["@avr_libstdcpp//:avr_libstdcpp"],
 +        "//conditions:default": [],
 +    }),
  )
@@ -46,7 +52,7 @@ diff --git a/pw_status/BUILD.bazel b/pw_status/BUILD.bazel
          "//pw_enum",
 -    ],
 +    ] + select({
-+        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "@avr//avr/platform:atmega2560": ["@avr_libstdcpp//:avr_libstdcpp"],
 +        "//conditions:default": [],
 +    }),
  )

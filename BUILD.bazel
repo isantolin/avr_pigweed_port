@@ -9,32 +9,6 @@ exports_files([
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
 
-# Pinned upstream AVR libstdc++ headers. This target deliberately stays
-# header-only until the isolated ATmega2560 probe establishes which runtime
-# objects are actually required; no namespace std shims or local replacements.
-cc_library(
-    name = "avr_libstdcpp",
-    hdrs = glob([
-        "third_party/avr-libstdcpp/include/**",
-        "third_party/avr-libstdcpp/gcc15/include/**",
-    ]),
-    srcs = [
-        "third_party/avr-libstdcpp/examples/common/new.cpp",
-        "third_party/avr-libstdcpp/gcc15/src/functexcept.cc",
-    ],
-    copts = [
-        "-std=gnu++17",
-        "-fno-exceptions",
-        "-fno-rtti",
-        "-fno-threadsafe-statics",
-    ],
-    includes = [
-        "third_party/avr-libstdcpp/include",
-        "third_party/avr-libstdcpp/gcc15/include",
-    ],
-    visibility = ["//visibility:public"],
-)
-
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
 platform(
     name = "atmega2560",
@@ -46,15 +20,6 @@ platform(
         "@pigweed//pw_rpc:yield_mode_busy_loop",
     ],
 )
-
-# Expose AVR-only standard-library headers to Pigweed without making host
-# builds depend on the AVR runtime.
-config_setting(
-    name = "is_atmega2560",
-    constraint_values = ["@avr//avr/platform:atmega2560"],
-    visibility = ["//visibility:public"],
-)
-
 
 # Select the CRC implementation through a Bazel build define so the same
 # production target is compiled independently in both CI matrix variants.
@@ -112,7 +77,7 @@ avr_cc_binary(
         "@pigweed//pw_stream",
         "@pigweed//pw_varint",
         "@pigweed//pw_build:default_link_extra_lib",
-        ":avr_libstdcpp",
+        "@avr_libstdcpp//:avr_libstdcpp",
     ],
 )
 
@@ -173,7 +138,7 @@ avr_cc_binary(
         "@pigweed//pw_stream",
         "@pigweed//pw_sync:no_lock",
         "@pigweed//pw_build:default_link_extra_lib",
-        ":avr_libstdcpp",
+        "@avr_libstdcpp//:avr_libstdcpp",
     ],
 )
 
@@ -232,7 +197,7 @@ avr_cc_binary(
         "@pigweed//pw_stream",
         "@pigweed//pw_sync:no_lock",
         "@pigweed//pw_build:default_link_extra_lib",
-        ":avr_libstdcpp",
+        "@avr_libstdcpp//:avr_libstdcpp",
     ],
 )
 
@@ -257,5 +222,5 @@ avr_cc_binary(
         "-Werror",
     ],
     linkopts = ["-Wl,--gc-sections"],
-    deps = [":avr_libstdcpp"],
+    deps = ["@avr_libstdcpp//:avr_libstdcpp"],
 )
