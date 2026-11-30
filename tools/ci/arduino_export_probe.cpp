@@ -26,7 +26,7 @@ int main() {
   static_assert(std::numeric_limits<uint16_t>::max() == 65535U);
   std::array<uint16_t, 3> std_values{{300, 100, 200}};
   std::sort(std_values.begin(), std_values.end());
-  constexpr std::initializer_list<uint8_t> std_seeds{1, 2, 3};
+  const std::initializer_list<uint8_t> std_seeds{1, 2, 3};
   uint8_t std_total = 0;
   for (uint8_t value : std_seeds) {
     std_total = static_cast<uint8_t>(std_total + value);
