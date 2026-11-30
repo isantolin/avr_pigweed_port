@@ -187,17 +187,19 @@ class HdlcFrameQueue final {
       const pw::Status status =
           client.ProcessPacket(pw::ConstByteSpan(frame.data.data(), frame.size));
       if (!status.ok()) {
-        // Preserve the exact response bytes when the upstream RPC decoder
-        // rejects a server frame. This probe-only trace distinguishes a
-        // malformed protobuf packet from HDLC framing or queue corruption.
-        EmitProgress('!');
-        EmitHex32(static_cast<uint32_t>(status.code()));
-        EmitProgress('D');
-        EmitHex32(static_cast<uint32_t>(frame.size));
-        for (size_t i = 0; i < frame.size; ++i) {
-          EmitHex32(static_cast<uint8_t>(frame.data[i]));
+        // Preserve one exact rejected response for the probe diagnostics.
+        static bool decode_trace_emitted = false;
+        if (!decode_trace_emitted) {
+          decode_trace_emitted = true;
+          EmitProgress('!');
+          EmitHex32(static_cast<uint32_t>(status.code()));
+          EmitProgress('D');
+          EmitHex32(static_cast<uint32_t>(frame.size));
+          for (size_t i = 0; i < frame.size; ++i) {
+            EmitHex32(static_cast<uint8_t>(frame.data[i]));
+          }
+          EmitProgress('F');
         }
-        EmitProgress('F');
         return status;
       }
       Pop();
@@ -242,6 +244,14 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
 
  private:
   pw::Status DoWrite(pw::ConstByteSpan data) override {
+    if (client_ != nullptr && g_server_to_client_frames == 0) {
+      EmitProgress('W');
+      EmitHex32(static_cast<uint32_t>(data.size()));
+      for (std::byte byte : data) {
+        EmitHex32(static_cast<uint8_t>(byte));
+      }
+      EmitProgress('w');
+    }
     if (drop_all_frames_ || frames_to_drop_ > 0) {
       if (frames_to_drop_ > 0) --frames_to_drop_;
       ++dropped_frames_;
