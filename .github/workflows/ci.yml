@@ -340,6 +340,7 @@ jobs:
             dist/PigweedAVR/src/pw_containers/vector.h
             dist/PigweedAVR/src/pw_protobuf/encoder.h
             dist/PigweedAVR/src/pw_transfer/transfer_thread.h
+            dist/PigweedAVR/src/pw_sync_backend/mutex_native.h
             dist/PigweedAVR/src/pw_transfer/transfer.pwpb.h
             dist/PigweedAVR/src/pw_transfer/cooperative_handler_registration.h
             dist/PigweedAVR/src/assert_avr.cpp
