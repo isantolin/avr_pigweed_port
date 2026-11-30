@@ -271,7 +271,7 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
   g_server_process_packets = 0;
   g_server_process_status = 0;
   for (size_t i = 0; i < 2048 && !complete; ++i) {
-    if ((i & 0xFFU) == 0) EmitProgress('.');
+    if ((i & 0x0FU) == 0) EmitProgress('.');
     if (i == 0) EmitProgress('a');
     const pw::Status client_status = transfer_thread.Poll(1);
     if (i == 0) EmitProgress('b');
