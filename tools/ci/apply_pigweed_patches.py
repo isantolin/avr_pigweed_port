@@ -13,7 +13,6 @@ PATCH_FILES = [
     ROOT / "patches" / "0003-avr-pw-base64-no-string-view.patch",
     ROOT / "patches" / "0004-avr-pw-status-no-stl.patch",
     ROOT / "patches" / "0005-avr-pw-span-hdlc-no-stl.patch",
-    ROOT / "patches" / "0006-avr-pw-byte-primitives-no-stl.patch",
 ]
 EXPECTED_PIGWEED_SHA = "247492d08e49dc912bc60e855b57c542a84257df"
 

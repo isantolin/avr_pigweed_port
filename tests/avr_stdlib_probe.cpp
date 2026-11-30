@@ -18,5 +18,11 @@ int main() {
   std::optional<std::uint8_t> value{bytes[1]};
   const std::uint8_t previous = std::exchange(*value, bytes[2]);
 
-  return previous == 2 && *value == 3 && text.size() == 13 ? 0 : 1;
+  ByteVector dynamic_bytes;
+  dynamic_bytes.push_back(previous);
+  dynamic_bytes.push_back(*value);
+  return dynamic_bytes.size() == 2 && dynamic_bytes[0] == 2 &&
+                 dynamic_bytes[1] == 3 && text.size() == 13
+             ? 0
+             : 1;
 }

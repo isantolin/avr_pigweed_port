@@ -100,6 +100,7 @@ avr_cc_binary(
         "@pigweed//pw_stream",
         "@pigweed//pw_varint",
         "@pigweed//pw_build:default_link_extra_lib",
+        ":avr_libstdcpp",
     ],
 )
 
@@ -160,6 +161,7 @@ avr_cc_binary(
         "@pigweed//pw_stream",
         "@pigweed//pw_sync:no_lock",
         "@pigweed//pw_build:default_link_extra_lib",
+        ":avr_libstdcpp",
     ],
 )
 
@@ -218,6 +220,7 @@ avr_cc_binary(
         "@pigweed//pw_stream",
         "@pigweed//pw_sync:no_lock",
         "@pigweed//pw_build:default_link_extra_lib",
+        ":avr_libstdcpp",
     ],
 )
 
