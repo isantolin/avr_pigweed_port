@@ -17,6 +17,23 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 `247492d08e49dc912bc60e855b57c542a84257df`
 
+## AVR standard library integration (restoration in progress)
+
+The port now consumes the real `avr-libstdcpp` headers through a normal
+`-Ithird_party/avr-libstdcpp/include` include path and links its small
+compiled support sources from `third_party/avr-libstdcpp/src/*.cc`.
+The CMake target `avr_libstdcpp` owns those sources; the isolated
+`avr_libstdcpp_probe.elf` verifies standard `std::array`, algorithms,
+type traits, initializer lists and numeric limits by compiling and linking
+for the selected AVR MCU.
+
+The heap-backed `runtime/new.cpp` and `runtime/atomic.cpp` are deliberately
+not included. Production remains statically allocated; the existing
+`pw_metric_avr` backend owns the AVR atomic ABI shims. This probe proves
+library/header integration, not completion of the wider migration of
+production code away from local STL substitutions.
+
+
 ## Bazel AVR toolchain integration
 
 The pw_emu ATmega2560 firmware now uses the upstream [toolchains_avr](https://registry.bazel.build/modules/toolchains_avr) Bzlmod module (version 0.1.2). Bazel selects the supported MCU through the root `//:atmega2560` platform; the module provides the AVR C/C++ compiler toolchain and emits ELF and HEX outputs. The former hand-written AVR compiler archive and compiler action have been removed.
@@ -149,7 +166,7 @@ python3 tools/export_arduino_library.py
 
 Run the CMake configure/build steps above first, including the ATmega2560 transfer probe, so the generated `pw_transfer` PWPB and raw-RPC headers exist. Host-only and non-Mega exports may omit those generated bindings; the exporter warns when they are absent. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
-The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Port-owned headers, sketches, and probes avoid STL containers (`std::array`, `std::vector`) and `PigweedAVR.h` intentionally omits `pw_containers/vector.h`. Because upstream Google Pigweed C++17 internals rely on freestanding `<new>`, `<array>`, and `<type_traits>`, Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++17 `<new>` takes precedence over the Arduino AVR core's C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
+The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding headers take precedence over the Arduino AVR core's incompatible C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
 
 ## `pw_emu` + simavr
 
