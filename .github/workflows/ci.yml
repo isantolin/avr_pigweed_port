@@ -387,18 +387,15 @@ jobs:
           timeout 12s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
             -ex "set remotetimeout 3" \
             -ex "target remote localhost:1234" \
-            -ex "rbreak PumpTransfers" \
+            -ex "break main" \
+            -ex "continue" \
+            -ex "break tests/pw_transfer_upstream_probe.cpp:520" \
             -ex "continue" \
             -ex "bt" \
-            -ex "info registers" \
-            -ex "x/12i \$pc" \
-            -ex "next" \
-            -ex "next" \
-            -ex "next" \
-            -ex "next" \
+            -ex "step" \
             -ex "bt" \
             -ex "info registers" \
-            -ex "x/12i \$pc" \
+            -ex "x/16i \$pc" \
             > build-mega2560-probes/pw_transfer_gdb.log 2>&1
           gdb_status=$?
           set -e
