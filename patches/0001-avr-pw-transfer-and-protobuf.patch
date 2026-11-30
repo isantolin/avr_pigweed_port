@@ -1068,7 +1068,14 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +#endif  // !PW_TRANSFER_COOPERATIVE
 +
 +#if defined(PW_TRANSFER_COOPERATIVE)
++#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
++extern "C" void pw_transfer_probe_marker(char marker);
++#define PW_TRANSFER_PROBE_MARKER(marker) pw_transfer_probe_marker(marker)
++#else
++#define PW_TRANSFER_PROBE_MARKER(marker) ((void)0)
++#endif
 +Status TransferThread::Poll(size_t budget) {
++  PW_TRANSFER_PROBE_MARKER('P');
 +  if (event_overflowed_) {
 +    // Preserve accepted event ordering and consume staged objects before
 +    // aborting sessions after a dropped event. The initial count bounds work.
@@ -1121,6 +1128,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +
 +  size_t processed = 0;
 +  while (event_queue_size_ != 0 && processed < budget) {
++    PW_TRANSFER_PROBE_MARKER('E');
 +    // Detach the head slot before dispatch. HandleEvent may synchronously
 +    // enqueue another event (for example while a transfer context installs
 +    // its stream). Dispatching from the live ring slot would either report a
@@ -1140,10 +1148,15 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +      current.event.new_transfer.raw_chunk_data = current.chunk_storage;
 +    }
 +    HandleEvent(current.event);
++    PW_TRANSFER_PROBE_MARKER('e');
 +    ++processed;
 +  }
++  PW_TRANSFER_PROBE_MARKER('H');
 +  (void)HandleTimeouts();
++  PW_TRANSFER_PROBE_MARKER('h');
++  PW_TRANSFER_PROBE_MARKER('U');
 +  UpdateCooperativeRole();
++  PW_TRANSFER_PROBE_MARKER('u');
 +  return event_queue_size_ != 0 ? Status::Unavailable() : OkStatus();
 +}
 +
