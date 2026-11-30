@@ -134,17 +134,18 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-
 
-      - name: Build host-side pw_emu simavr runner
+      - name: Build host-side pw_emu simavr runner with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          cmake -S tools/pw_emu_avr -B build/pw_emu_avr -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache
-          cmake --build build/pw_emu_avr
+          bazel build //tools/pw_emu_avr:simavr_pty_runner
 
       - name: Test pw_emu simavr runner and full pw_emu_avr suite
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           python3 -m py_compile tools/pw_emu_avr/python/pw_emu_avr/*.py tools/pw_emu_avr/tests/*.py
-          PYTHONPATH="$GITHUB_WORKSPACE/tools/pw_emu_avr/python:$GITHUB_WORKSPACE/third_party/pigweed/pw_emu/py:$GITHUB_WORKSPACE/third_party/pigweed/pw_env_setup/py" python3 -m unittest discover -s tools/pw_emu_avr/tests -v
+          PW_EMU_AVR_RUNNER="$GITHUB_WORKSPACE/bazel-bin/tools/pw_emu_avr/simavr_pty_runner" \
+            PYTHONPATH="$GITHUB_WORKSPACE/tools/pw_emu_avr/python:$GITHUB_WORKSPACE/third_party/pigweed/pw_emu/py:$GITHUB_WORKSPACE/third_party/pigweed/pw_env_setup/py" \
+            python3 -m unittest discover -s tools/pw_emu_avr/tests -v
 
       - name: Build and run host C++ backend and atomic shim tests with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
