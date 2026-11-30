@@ -174,7 +174,9 @@ class HdlcFrameQueue final {
       if (g_server_process_packets == 1) EmitProgress('y');
       g_server_process_status = static_cast<uint8_t>(status.code());
       if (!status.ok()) return status;
+      if (g_server_process_packets == 1) EmitProgress('z');
       Pop();
+      if (g_server_process_packets == 1) EmitProgress('w');
     }
     return pw::OkStatus();
   }
