@@ -1,0 +1,16 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "pw_assert_avr",
+    srcs = ["src/assert_avr.cpp"],
+    hdrs = glob(["public/**/*.h"]),
+    includes = ["public"],
+)
+
+# The same AVR implementation backs both upstream assert and check facades.
+alias(
+    name = "pw_assert_avr_backend",
+    actual = ":pw_assert_avr",
+)
