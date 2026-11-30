@@ -1,4 +1,4 @@
-"""Small, hermetic AVR C firmware action backed by a pinned AVR GCC toolchain."""
+"""ATmega2560 C firmware action backed by a pinned AVR GCC toolchain."""
 
 def _avr_firmware_impl(ctx):
     output = ctx.actions.declare_file(ctx.label.name + ".elf")
