@@ -19,12 +19,16 @@ echo "=== Pinned upstream pw_hdlc/encoder.h lines 10-25 ==="
 sed -n '10,25p' "${PW_ROOT}/pw_hdlc/public/pw_hdlc/encoder.h"
 echo "=== Pinned upstream pw_hdlc/encoder.h include line numbers ==="
 grep -n -E '^#pragma once|^#include <(cstddef|cstdint)>' "${PW_ROOT}/pw_hdlc/public/pw_hdlc/encoder.h"
+sed -n '14,20l' "${PW_ROOT}/pw_hdlc/public/pw_hdlc/encoder.h"
+git -C "${PW_ROOT}" status --short -- pw_hdlc/public/pw_hdlc/encoder.h
 echo "=== Pinned upstream pw_hdlc/encoder.cc lines 1-30 ==="
 sed -n '1,30p' "${PW_ROOT}/pw_hdlc/encoder.cc"
 echo "=== Pinned upstream pw_stream/stream.h lines 55-75 ==="
 sed -n '55,75p' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
 echo "=== Pinned upstream pw_stream/stream.h include line numbers ==="
 grep -n -E '^#pragma once|^#include <(array|cstddef|cstdint|limits)>' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
+sed -n '14,22l' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
+git -C "${PW_ROOT}" status --short -- pw_stream/public/pw_stream/stream.h
 echo "=== Pinned upstream pw_stream/stream.h target declarations ==="
 grep -n -C 3 -E 'kUnlimited|kUnknownPosition|Status Write\(const std::byte' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
 

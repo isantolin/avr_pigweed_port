@@ -50,7 +50,6 @@ jobs:
         run: |
           bazel build --config=avr //:avr_stdlib_probe_mega2560
           test -s bazel-bin/avr_stdlib_probe_mega2560.elf
-          avr-size --format=avr --mcu=atmega2560 bazel-bin/avr_stdlib_probe_mega2560.elf
 
       # Apply the currently reviewed patches before any Bazel command resolves
       # @pigweed; Bzlmod caches the local_path_override source snapshot.
