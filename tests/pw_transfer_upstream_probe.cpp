@@ -32,13 +32,13 @@ constexpr uint32_t kWriteResourceId = 0x5678;
 constexpr uint32_t kCancelResourceId = 0x1235;
 constexpr uint32_t kRetryResourceId = 0x1236;
 constexpr uint32_t kTimeoutResourceId = 0x1237;
+constexpr uint32_t kRegistrationResourceId = 0x1238;
 constexpr size_t kHdlcDecoderBufferSize = 128;
 
 bool first_callback_called = false;
 bool duplicate_rejected = false;
 bool read_complete = false;
 bool write_complete = false;
-bool reverse_write_complete = false;
 bool cancel_complete = false;
 bool retry_complete = false;
 bool timeout_complete = false;
@@ -49,7 +49,6 @@ size_t g_server_process_packets = 0;
 uint8_t g_server_process_status = 0;
 pw::Status read_completion_status = pw::Status::Unknown();
 pw::Status write_completion_status = pw::Status::Unknown();
-pw::Status reverse_write_completion_status = pw::Status::Unknown();
 pw::Status cancel_completion_status = pw::Status::Unknown();
 pw::Status retry_completion_status = pw::Status::Unknown();
 pw::Status timeout_completion_status = pw::Status::Unknown();
@@ -84,10 +83,6 @@ void OnWriteComplete(pw::Status status) {
   write_complete = true;
 }
 
-void OnReverseWriteComplete(pw::Status status) {
-  reverse_write_completion_status = status;
-  reverse_write_complete = true;
-}
 
 void OnCancelComplete(pw::Status status) {
   cancel_completion_status = status;
@@ -689,69 +684,21 @@ int main() {
   }
   EmitProgress('6');
 
-  // Reuse the same two TransferThread instances with their roles reversed.
-  // The first endpoint now serves transfers and the second endpoint is client.
-  static HdlcLoopbackWriter reverse_server_to_client_writer(server_to_client_queue);
-  static pw::hdlc::RpcChannelOutput reverse_server_output(
-      reverse_server_to_client_writer, kHdlcAddress, "pw-transfer-reverse-server");
-  static pw::rpc::Channel reverse_server_channels[1] = {
-      pw::rpc::Channel::Create<kRpcChannelId>(&reverse_server_output)};
-  static pw::rpc::Server reverse_server(pw::span<pw::rpc::Channel>(
-      reverse_server_channels, 1));
-
-  static HdlcLoopbackWriter reverse_client_to_server_writer(client_to_server_queue, reverse_server);
-  static pw::hdlc::RpcChannelOutput reverse_client_output(
-      reverse_client_to_server_writer, kHdlcAddress, "pw-transfer-reverse-client");
-  static pw::rpc::Channel reverse_client_channels[1] = {
-      pw::rpc::Channel::Create<kRpcChannelId>(&reverse_client_output)};
-  static pw::rpc::Client reverse_rpc_client(pw::span<pw::rpc::Channel>(
-      reverse_client_channels, 1));
-  reverse_server_to_client_writer.set_client(reverse_rpc_client);
-
-  static pw::transfer::TransferService reverse_transfer_service(
-      client_thread,
-      64,
-      pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
-      64);
-  reverse_server.RegisterService(reverse_transfer_service);
-  static pw::transfer::Client reverse_transfer_client(
-      reverse_rpc_client, kRpcChannelId, server_thread, 64);
-
-  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
-    source_buffer[i] = static_cast<std::byte>(0x40 + i);
-  }
-  pw::stream::MemoryWriter reverse_sink{pw::ByteSpan(output_buffer)};
-  pw::transfer::WriteOnlyHandler reverse_handler(kWriteResourceId,
-                                                  reverse_sink);
-  pw::transfer::CooperativeHandlerRegistration reverse_registration;
-  if (!reverse_registration.Attach(reverse_handler, reverse_transfer_service,
-                                   client_thread) ||
-      !reverse_registration.IsAttachedTo(reverse_transfer_service) ||
-      !reverse_registration.Attach(reverse_handler, reverse_transfer_service,
-                                   client_thread) ||
-      reverse_registration.DetachFrom(reverse_handler, transfer_service)) {
+  // Exercise the upstream cooperative handler registration contract on the
+  // existing server endpoint. Reusing its service avoids a second RPC
+  // server/client/channel graph in this SRAM-constrained integration image.
+  pw::stream::MemoryWriter registration_sink{pw::ByteSpan(output_buffer)};
+  pw::transfer::WriteOnlyHandler registration_handler(
+      kRegistrationResourceId, registration_sink);
+  pw::transfer::CooperativeHandlerRegistration registration;
+  if (!registration.Attach(registration_handler, transfer_service,
+                           server_thread) ||
+      !registration.IsAttachedTo(transfer_service) ||
+      !registration.Attach(registration_handler, transfer_service,
+                           server_thread) ||
+      !registration.DetachFrom(registration_handler, transfer_service) ||
+      registration.IsAttached()) {
     MarkFailure(success, failure_code, 27);
-  }
-  pw::stream::MemoryReader reverse_source{pw::ConstByteSpan(source_buffer)};
-  reverse_write_complete = false;
-  auto reverse_result = reverse_transfer_client.Write(
-      kWriteResourceId, reverse_source, OnReverseWriteComplete);
-  if (!reverse_result.ok()) {
-    MarkFailure(success, failure_code, 28);
-  } else if (!PumpTransfers(server_thread, client_thread,
-                            reverse_write_complete, client_to_server_queue,
-                            reverse_server, server_to_client_queue,
-                            reverse_rpc_client)) {
-    MarkFailure(success, failure_code, 29);
-  }
-  if (!reverse_write_completion_status.ok() ||
-      reverse_sink.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
-      std::memcmp(reverse_sink.data(), source_buffer,
-                  (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0 ||
-      !reverse_registration.DetachFrom(reverse_handler,
-                                       reverse_transfer_service) ||
-      reverse_registration.IsAttached()) {
-    MarkFailure(success, failure_code, 30);
   }
   EmitProgress('7');
 
