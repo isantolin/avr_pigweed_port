@@ -135,12 +135,12 @@ The host runner is still not hermetic: CI installs `libsimavr-dev`, and the targ
 
 ## Incremental migration record — ATmega2560-only pw_emu coverage
 
-The simulator target matrix and integration suite now use ATmega2560 exclusively. The former ATmega328P test firmware was removed after its UART lifecycle, GPIO, EEPROM and crash-diagnostic behaviors were consolidated into the ATmega2560 firmware; UART1 coverage remains in the same image. CI builds only this firmware target. This removes smaller-MCU simulator configurations and the emulator CMake subproject. The firmware is now Bazel-owned; the direct Python test invocation and system SimAVR dependency remain to be migrated.
+The simulator target matrix and integration suite now use ATmega2560 exclusively. The former ATmega328P test firmware was removed after its UART lifecycle, GPIO, EEPROM and crash-diagnostic behaviors were consolidated into the ATmega2560 firmware; UART1 coverage remains in the same image. CI builds only this firmware target. This removes smaller-MCU simulator configurations and the emulator CMake subproject. The firmware and Python test suite are now Bazel-owned; the system SimAVR dependency remains to be migrated.
 
 
 ## Incremental migration record — pinned AVR compiler action
 
-A Bazel `avr_firmware` rule now builds the ATmega2560 pw_emu C test image using the pinned AVR GCC 16.1.0 Linux toolchain archive. The archive is pinned by SHA-256 (`8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6`), and all extracted toolchain files are declared inputs to the action. CI builds the image and runs the complete pw_emu SimAVR suite successfully. This is not yet a registered C/C++ toolchain: production C++ firmware and Pigweed targets still use the root CMake toolchain and system AVR compiler.
+A Bazel `avr_firmware` rule now builds the ATmega2560 pw_emu C test image using the pinned AVR GCC 16.1.0 Linux toolchain archive. The archive is pinned by SHA-256 (`8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6`), and all extracted toolchain files are declared inputs to the action. CI builds the image and runs the complete Bazel `pw_py_test` SimAVR suite successfully. This is not yet a registered C/C++ toolchain: production C++ firmware and Pigweed targets still use the root CMake toolchain and system AVR compiler.
 
 
 ## Incremental migration record — Bazel-owned pw_emu Python suite
