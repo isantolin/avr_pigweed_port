@@ -74,7 +74,8 @@ avr_cc_binary(
         "@pigweed//pw_result",
         "@pigweed//pw_span",
         "@pigweed//pw_status",
-        "@pigweed//pw_stream:stream",
+        "@pigweed//pw_stream",
         "@pigweed//pw_varint",
+        "@pigweed//pw_build:default_link_extra_lib",
     ],
 )
