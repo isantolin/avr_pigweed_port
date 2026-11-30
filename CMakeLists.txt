@@ -16,11 +16,25 @@ set(AVR_CRC32_IMPL "PW_CHECKSUM_CRC32_4BITS" CACHE STRING
 
 # Define compile definitions globally before evaluating Pigweed subdirectories
 add_compile_definitions(PW_CHECKSUM_CRC32_DEFAULT_IMPL=${AVR_CRC32_IMPL})
+add_compile_definitions(__cpp_lib_endian=201907L)
 add_compile_definitions(PW_RPC_DYNAMIC_ALLOCATION=0)
 
 # 2. Locate Pigweed root and import its CMake utilities
 set(PW_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pigweed")
 set(ENV{PW_ROOT} "${PW_ROOT}")
+
+# avr-libstdcpp is a real header + compiled-source dependency. Keep its small
+# support sources in a separate archive; heap and atomic runtimes stay excluded.
+set(AVR_LIBSTDCPP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/avr-libstdcpp")
+file(GLOB AVR_LIBSTDCPP_SOURCES CONFIGURE_DEPENDS
+  "${AVR_LIBSTDCPP_ROOT}/src/*.cc"
+)
+if(NOT AVR_LIBSTDCPP_SOURCES)
+  message(FATAL_ERROR "avr-libstdcpp sources are missing; initialize its submodule")
+endif()
+add_library(avr_libstdcpp STATIC ${AVR_LIBSTDCPP_SOURCES})
+target_include_directories(avr_libstdcpp PUBLIC "${AVR_LIBSTDCPP_ROOT}/include")
+target_link_libraries(avr_libstdcpp PUBLIC m)
 
 # Apply only the reviewed compatibility delta for the pinned Pigweed revision.
 find_program(AVR_PYTHON3_EXECUTABLE NAMES python3 REQUIRED)
@@ -319,6 +333,7 @@ add_executable(firmware.elf
 target_include_directories(firmware.elf PRIVATE src)
 
 target_link_libraries(firmware.elf PRIVATE
+  avr_libstdcpp
   pw_status
   pw_result
   pw_span
@@ -330,6 +345,12 @@ target_link_libraries(firmware.elf PRIVATE
   pw_hdlc.encoder
 )
 
+# Compile/link a real avr-libstdcpp probe independently of firmware.
+add_executable(avr_libstdcpp_probe.elf EXCLUDE_FROM_ALL
+  tests/avr_libstdcpp_probe.cpp
+)
+target_link_libraries(avr_libstdcpp_probe.elf PRIVATE avr_libstdcpp)
+
 # 6a. Isolated upstream pw_rpc + Pigweed HDLC integration proof.
 # Kept separate from firmware until ingress and streaming tests pass.
 add_executable(pw_rpc_upstream_probe.elf EXCLUDE_FROM_ALL
@@ -338,6 +359,7 @@ add_executable(pw_rpc_upstream_probe.elf EXCLUDE_FROM_ALL
 )
 target_include_directories(pw_rpc_upstream_probe.elf PRIVATE src)
 target_link_libraries(pw_rpc_upstream_probe.elf PRIVATE
+  avr_libstdcpp
   pw_rpc.server
   pw_rpc.client
   pw_rpc.raw.server_api
@@ -373,6 +395,7 @@ target_include_directories(pw_transfer_upstream_probe.elf PRIVATE
   pw_transfer_avr/public
 )
 target_link_libraries(pw_transfer_upstream_probe.elf PRIVATE
+  avr_libstdcpp
   pw_transfer
   pw_rpc.server
   pw_rpc.client
@@ -407,6 +430,7 @@ add_executable(test_runner.elf
 target_include_directories(test_runner.elf PRIVATE src)
 
 target_link_libraries(test_runner.elf PRIVATE
+  avr_libstdcpp
   pw_status
   pw_result
   pw_span
