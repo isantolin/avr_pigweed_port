@@ -44,11 +44,22 @@ int64_t GetSystemClockTickCount() {
 namespace {
 bool g_system_timer_fired = false;
 uint64_t g_system_timer_deadline_ms = 0U;
+pw::chrono::SystemTimer* g_rearming_timer = nullptr;
+size_t g_rearm_callback_count = 0U;
+size_t g_recursive_poll_result = 0U;
 
 void OnSystemTimerExpiry(pw::chrono::SystemClock::time_point deadline) {
   g_system_timer_fired = true;
   g_system_timer_deadline_ms =
       static_cast<uint64_t>(deadline.time_since_epoch().count());
+}
+
+void RearmTimerFromCallback(pw::chrono::SystemClock::time_point) {
+  ++g_rearm_callback_count;
+  g_recursive_poll_result = pw::chrono::avr::PollSystemTimers();
+  if (g_rearm_callback_count == 1U && g_rearming_timer != nullptr) {
+    g_rearming_timer->InvokeAt(pw::chrono::SystemClock::now());
+  }
 }
 }  // namespace
 
@@ -155,6 +166,24 @@ int main() {
     host_stub::g_millis += 20U;
     assert(pw::chrono::avr::PollSystemTimers() == 0U);
     assert(!g_system_timer_fired);
+  }
+
+  // A callback that re-arms itself is deferred to the next owner-loop
+  // pass, and recursive polling from the callback is a harmless no-op.
+  {
+    g_rearm_callback_count = 0U;
+    g_recursive_poll_result = 99U;
+    pw::chrono::SystemTimer timer(&RearmTimerFromCallback);
+    g_rearming_timer = &timer;
+    timer.InvokeAt(pw::chrono::SystemClock::now());
+    assert(pw::chrono::avr::PollSystemTimers() == 1U);
+    assert(g_rearm_callback_count == 1U);
+    assert(g_recursive_poll_result == 0U);
+    assert(pw::chrono::avr::PollSystemTimers() == 1U);
+    assert(g_rearm_callback_count == 2U);
+    assert(g_recursive_poll_result == 0U);
+    assert(pw::chrono::avr::PollSystemTimers() == 0U);
+    g_rearming_timer = nullptr;
   }
 
   // Destroyed timers must be unregistered; later polls must never invoke
