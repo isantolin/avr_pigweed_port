@@ -165,6 +165,7 @@ jobs:
             -DAVR_MCU=atmega2560 \
             -DAVR_F_CPU=16000000UL \
             -DAVR_CRC32_IMPL=${{ matrix.crc_impl }} \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
@@ -268,26 +269,22 @@ jobs:
       - name: Report ATmega2560 transfer probe stack usage
         run: |
           python3 - <<'PY'
+          import json
           import pathlib
           import shlex
           import subprocess
 
-          commands = subprocess.check_output(
-              ["ninja", "-C", "build-mega2560-probes", "-t", "commands"],
-              text=True,
-          ).splitlines()
-          argv = None
-          for command in commands:
-              if "pw_transfer_upstream_probe.cpp" in command:
-                  argv = shlex.split(command)
-                  break
-          if argv is None:
-              related = [command for command in commands
-                         if "pw_transfer_upstream_probe" in command]
-              raise SystemExit(
-                  f"Could not find pw_transfer probe compile command; "
-                  f"related commands: {related[-5:]}"
-              )
+          compile_commands = json.loads(
+              pathlib.Path("build-mega2560-probes/compile_commands.json").read_text()
+          )
+          entry = next(
+              (item for item in compile_commands
+               if item["file"].endswith("tests/pw_transfer_upstream_probe.cpp")),
+              None,
+          )
+          if entry is None:
+              raise SystemExit("Could not find pw_transfer probe in compile_commands.json")
+          argv = entry.get("arguments") or shlex.split(entry["command"])
 
           compiler_index = next(
               (i for i, arg in enumerate(argv)
