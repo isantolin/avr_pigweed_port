@@ -18,7 +18,7 @@ new file mode 100644
 index 0000000..d4c88d2
 --- /dev/null
 +++ b/simavr/sim/sim_core_decl.h
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,23 @@
 +#ifndef SIM_CORE_DECL_H
 +#define SIM_CORE_DECL_H
 +
