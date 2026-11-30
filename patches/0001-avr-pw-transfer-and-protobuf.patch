@@ -1125,10 +1125,10 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +    const CooperativeRole requested_role =
 +        is_client_transfer ? CooperativeRole::kClient
 +                           : CooperativeRole::kServer;
-+    if (cooperative_role_ != CooperativeRole::kIdle &&
-+        (cooperative_role_ != requested_role ||
-+         cooperative_session_id_ != session_id ||
-+         cooperative_start_pending_)) {
++    // A cooperative thread may own client and server contexts at the
++    // same time. Only reject a second start while another start event is
++    // still staged in the single producer slot.
++    if (cooperative_start_pending_) {
 +      if (is_client_transfer) {
 +        if (staged_on_completion_) {
 +          staged_on_completion_(Status::Unavailable());
