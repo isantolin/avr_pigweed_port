@@ -25,16 +25,16 @@
 #include <termios.h>
 #include <unistd.h>
 
-#include "avr_adc.h"
-#include "avr_eeprom.h"
-#include "avr_ioport.h"
-#include "avr_uart.h"
-#include "sim_avr.h"
-#include "sim_elf.h"
-#include "sim_gdb.h"
-#include "sim_hex.h"
-#include "sim_io.h"
-#include "sim_irq.h"
+#include "simavr/avr_adc.h"
+#include "simavr/avr_eeprom.h"
+#include "simavr/avr_ioport.h"
+#include "simavr/avr_uart.h"
+#include "simavr/sim_avr.h"
+#include "simavr/sim_elf.h"
+#include "simavr/sim_gdb.h"
+#include "simavr/sim_hex.h"
+#include "simavr/sim_io.h"
+#include "simavr/sim_irq.h"
 
 enum {
   MAX_UART_CHANNELS = 4,
