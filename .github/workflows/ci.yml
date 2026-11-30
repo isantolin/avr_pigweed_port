@@ -344,6 +344,8 @@ jobs:
           path: |
             build-mega2560-probes/pw_transfer_upstream_probe.map
             build-mega2560-probes/transfer-build.log
+            build-mega2560-probes/pw_transfer_gdb.log
+            build-mega2560-probes/pw_transfer_gdb_simavr.log
           if-no-files-found: warn
 
       - name: Run upstream pw_rpc unary and bidirectional probe (ATmega2560)
@@ -366,7 +368,35 @@ jobs:
           set -e
           cat build-mega2560-probes/pw_transfer_probe.log
           echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          grep -q "PW_TRANSFER_PROBE_PASS" build-mega2560-probes/pw_transfer_probe.log
+          if grep -q "PW_TRANSFER_PROBE_PASS" build-mega2560-probes/pw_transfer_probe.log; then
+            exit 0
+          fi
+          if grep -q "PW_TRANSFER_PROBE_FAIL" build-mega2560-probes/pw_transfer_probe.log; then
+            echo "Transfer assertions completed with a failure marker; skipping GDB attach"
+            exit 1
+          fi
+
+          # Re-run the stuck image and attach GDB to capture the exact AVR PC
+          # and call stack instead of inferring the blocked Poll path.
+          simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf \
+            > build-mega2560-probes/pw_transfer_gdb_simavr.log 2>&1 &
+          simavr_pid=$!
+          sleep 2
+          set +e
+          timeout 8s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
+            -ex "target remote :1234" \
+            -ex "interrupt" \
+            -ex "bt" \
+            -ex "info registers" \
+            -ex "x/12i \\$pc" \
+            > build-mega2560-probes/pw_transfer_gdb.log 2>&1
+          gdb_status=$?
+          set -e
+          cat build-mega2560-probes/pw_transfer_gdb.log
+          echo "avr-gdb exit status: ${gdb_status}"
+          kill "${simavr_pid}" 2>/dev/null || true
+          wait "${simavr_pid}" 2>/dev/null || true
+          exit 1
 
       - name: Run Pigweed AVR Test Suite in simavr
         run: |
