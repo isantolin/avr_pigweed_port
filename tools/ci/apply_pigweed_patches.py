@@ -12,6 +12,7 @@ PATCH_FILES = [
     ROOT / "patches" / "0002-avr-pw-metric-no-stl.patch",
     ROOT / "patches" / "0003-avr-pw-base64-no-string-view.patch",
     ROOT / "patches" / "0004-avr-pw-status-no-stl.patch",
+    ROOT / "patches" / "0005-avr-pw-span-hdlc-no-stl.patch",
 ]
 EXPECTED_PIGWEED_SHA = "247492d08e49dc912bc60e855b57c542a84257df"
 
@@ -40,6 +41,14 @@ def main() -> int:
             status_base = PW_ROOT / "pw_status" / "public" / "pw_status" / "status_base.h"
             if status_base.is_file() and (
                 'return ok() ? "OK" : "NOT OK";' in status_base.read_text()
+            ):
+                print(f"[apply_pigweed_patches] {patch_file.name} already applied.")
+                continue
+
+        if patch_file.name == "0005-avr-pw-span-hdlc-no-stl.patch":
+            span_impl = PW_ROOT / "pw_span" / "public" / "pw_span" / "internal" / "span_impl.h"
+            if span_impl.is_file() and (
+                "AVR implementation deliberately avoids the C++ standard library." in span_impl.read_text()
             ):
                 print(f"[apply_pigweed_patches] {patch_file.name} already applied.")
                 continue
