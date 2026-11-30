@@ -33,6 +33,7 @@ config_setting(
 avr_cc_binary(
     name = "firmware_mega2560",
     srcs = [
+        "src/avr_stdio_compat.h",
         "src/cxx_abi_stubs.cpp",
         "src/main.cpp",
     ],
@@ -84,6 +85,7 @@ avr_cc_binary(
 avr_cc_binary(
     name = "pw_rpc_upstream_probe_mega2560",
     srcs = [
+        "src/avr_stdio_compat.h",
         "src/cxx_abi_stubs.cpp",
         "//tests:pw_rpc_upstream_probe.cpp",
     ],
@@ -145,6 +147,7 @@ avr_cc_binary(
 avr_cc_binary(
     name = "pw_transfer_upstream_probe_mega2560",
     srcs = [
+        "src/avr_stdio_compat.h",
         "src/cxx_abi_stubs.cpp",
         "//tests:pw_transfer_upstream_probe.cpp",
     ],
