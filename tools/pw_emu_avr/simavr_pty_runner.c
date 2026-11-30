@@ -2523,10 +2523,30 @@ int main(int argc, char **argv) {
   }
 
   if (monitor_port >= 0) {
-    g_monitor.listen_fd =
-        create_loopback_listener((uint16_t)monitor_port, &g_monitor.port);
+    /*
+     * The Python launcher allocates the GDB port before this process starts.
+     * Its reservation socket is necessarily closed before exec, so a port-0
+     * monitor bind can receive that same ephemeral port. In that case GDB
+     * initialization below fails with EADDRINUSE and the emulator exits
+     * before publishing channels.json. Retry monitor allocation when the
+     * kernel selected the reserved GDB port.
+     */
+    for (unsigned attempt = 0; attempt < 16U; ++attempt) {
+      g_monitor.listen_fd =
+          create_loopback_listener((uint16_t)monitor_port, &g_monitor.port);
+      if (g_monitor.listen_fd < 0) {
+        break;
+      }
+      if (g_gdb_port == 0 || g_monitor.port != (uint16_t)g_gdb_port) {
+        break;
+      }
+      close(g_monitor.listen_fd);
+      g_monitor.listen_fd = -1;
+    }
     if (g_monitor.listen_fd < 0) {
-      fprintf(stderr, "Unable to open monitor socket on port %d: %s\n",
+      fprintf(stderr,
+              "Unable to open monitor socket on a port distinct from GDB "
+              "(requested %d): %s\n",
               monitor_port, strerror(errno));
       close_uart_channels();
       avr_terminate(avr);
