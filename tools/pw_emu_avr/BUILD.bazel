@@ -15,6 +15,10 @@ cc_binary(
         "-Werror",
         "-Wconversion",
         "-Wno-sign-conversion",
+        # SimAVR is a third-party C library. Keep strict warnings for this
+        # runner while not promoting diagnostics inside its public headers.
+        "-Wno-undef",
+        "-Wno-implicit-int-conversion",
     ],
     linkopts = ["-lutil"],
     deps = ["@simavr_system//:simavr"],
