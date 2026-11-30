@@ -580,12 +580,6 @@ diff --git a/pw_transfer/context.cc b/pw_transfer/context.cc
 index db7642e0e0d162801c301e46033e7513863b87c5..865d1c4f8fe2f7ccaaa5f7358ce93f6488699162 100644
 --- a/pw_transfer/context.cc
 +++ b/pw_transfer/context.cc
-@@ -0,0 +1,5 @@
-+#include <stdint.h>
-+#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
-+extern "C" void pw_transfer_probe_values(uint32_t, uint32_t);
-+#endif
-+
 @@ -478,6 +478,9 @@ void Context::PerformInitialHandshake(const Chunk& chunk) {
        start_ack.set_initial_offset(offset_);
  
@@ -741,6 +735,10 @@ index db7642e0e0d162801c301e46033e7513863b87c5..865d1c4f8fe2f7ccaaa5f7358ce93f64
  }
  
  uint32_t Context::MaxWriteChunkSize(uint32_t max_chunk_size_bytes,
+@@ -1344,0 +1347,3 @@
++#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
++extern "C" void pw_transfer_probe_values(uint32_t, uint32_t);
++#endif
 @@ -1348,4 +1351,8 @@
    max_size -= 3;
    max_size -= varint::EncodedSize(session_id_);
