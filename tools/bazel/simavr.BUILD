@@ -19,6 +19,8 @@ cc_library(
         "simavr/cores",
     ],
     copts = [
+        "-std=gnu99",
+        "-DAVR_CORE=1",
         "-DHAVE_LIBELF=1",
         "-pthread",
     ],
