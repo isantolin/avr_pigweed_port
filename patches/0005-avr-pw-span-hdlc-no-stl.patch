@@ -1,0 +1,237 @@
+diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_span/internal/span_impl.h
+--- a/pw_span/public/pw_span/internal/span_impl.h
++++ b/pw_span/public/pw_span/internal/span_impl.h
+@@ -35,0 +36,146 @@
++#if defined(__AVR__)
++
++// AVR implementation deliberately avoids the C++ standard library. It keeps
++// the upstream pw::span API needed by Pigweed while storing only a pointer and
++// a size for dynamic extents.
++#include <cstddef>
++#include "pw_span/internal/config.h"
++
++namespace pw {
++inline constexpr size_t dynamic_extent = static_cast<size_t>(-1);
++template <typename T> struct AvrSpanValueType { using type = T; };
++template <typename T> struct AvrSpanValueType<const T> { using type = T; };
++template <size_t Extent>
++class ExtentStorage {
++ public:
++  constexpr explicit ExtentStorage(size_t) noexcept {}
++  constexpr size_t size() const noexcept { return Extent; }
++};
++template <>
++class ExtentStorage<dynamic_extent> {
++ public:
++  constexpr explicit ExtentStorage(size_t size) noexcept : size_(size) {}
++  constexpr size_t size() const noexcept { return size_; }
++ private:
++  size_t size_;
++};
++template <typename T, size_t Extent = dynamic_extent>
++class span : private ExtentStorage<Extent> {
++  using Storage = ExtentStorage<Extent>;
++ public:
++  using element_type = T;
++  using value_type = typename AvrSpanValueType<T>::type;
++  using size_type = size_t;
++  using difference_type = ptrdiff_t;
++  using pointer = T*;
++  using reference = T&;
++  using iterator = T*;
++  static constexpr size_t extent = Extent;
++
++  constexpr span() noexcept : Storage(0), data_(nullptr) {
++    static_assert(Extent == dynamic_extent || Extent == 0,
++                  "A fixed-extent span must have a zero default extent");
++  }
++  constexpr span(T* data, size_t size) noexcept : Storage(size), data_(data) {
++    _PW_SPAN_ASSERT(Extent == dynamic_extent || Extent == size);
++  }
++  template <typename = void>
++  constexpr span(T* first, T* last) noexcept
++      : span(first, static_cast<size_t>(last - first)) {
++    _PW_SPAN_ASSERT(first <= last);
++  }
++  template <size_t N>
++  constexpr span(T (&array)[N]) noexcept : span(array, N) {
++    static_assert(Extent == dynamic_extent || Extent == N,
++                  "Array extent does not match span extent");
++  }
++  template <typename U, size_t OtherExtent>
++  constexpr span(const span<U, OtherExtent>& other) noexcept
++      : span(other.data(), other.size()) {
++    static_assert(Extent == dynamic_extent || Extent == OtherExtent,
++                  "Span extents are not compatible");
++  }
++  template <typename Container>
++  constexpr span(Container& container) noexcept
++      : span(container.data(), container.size()) {}
++  template <typename Container>
++  constexpr span(const Container& container) noexcept
++      : span(container.data(), container.size()) {}
++
++  constexpr span(const span&) noexcept = default;
++  constexpr span& operator=(const span&) noexcept = default;
++
++  template <size_t Count>
++  constexpr span<T, Count> first() const noexcept {
++    static_assert(Count <= Extent, "Count exceeds span extent");
++    _PW_SPAN_ASSERT(Count <= size());
++    return {data(), Count};
++  }
++  template <size_t Count>
++  constexpr span<T, Count> last() const noexcept {
++    static_assert(Count <= Extent, "Count exceeds span extent");
++    _PW_SPAN_ASSERT(Count <= size());
++    return {data() + (size() - Count), Count};
++  }
++  template <size_t Offset, size_t Count = dynamic_extent>
++  constexpr span<T, (Count != dynamic_extent
++                         ? Count
++                         : (Extent != dynamic_extent ? Extent - Offset
++                                                     : dynamic_extent))>
++  subspan() const noexcept {
++    static_assert(Offset <= Extent, "Offset exceeds span extent");
++    static_assert(Count == dynamic_extent || Count <= Extent - Offset,
++                  "Subspan exceeds span extent");
++    _PW_SPAN_ASSERT(Offset <= size());
++    const size_t count = Count == dynamic_extent ? size() - Offset : Count;
++    return {data() + Offset, count};
++  }
++  constexpr span<T> first(size_t count) const noexcept {
++    _PW_SPAN_ASSERT(count <= size());
++    return {data(), count};
++  }
++  constexpr span<T> last(size_t count) const noexcept {
++    _PW_SPAN_ASSERT(count <= size());
++    return {data() + (size() - count), count};
++  }
++  constexpr span<T> subspan(size_t offset,
++                            size_t count = dynamic_extent) const noexcept {
++    _PW_SPAN_ASSERT(offset <= size());
++    _PW_SPAN_ASSERT(count == dynamic_extent || count <= size() - offset);
++    return {data() + offset,
++            count == dynamic_extent ? size() - offset : count};
++  }
++
++  constexpr size_t size() const noexcept { return Storage::size(); }
++  constexpr size_t size_bytes() const noexcept { return size() * sizeof(T); }
++  [[nodiscard]] constexpr bool empty() const noexcept { return size() == 0; }
++  constexpr T& operator[](size_t index) const noexcept {
++    _PW_SPAN_ASSERT(index < size());
++    return data_[index];
++  }
++  constexpr T& front() const noexcept { return data_[0]; }
++  constexpr T& back() const noexcept { return data_[size() - 1]; }
++  constexpr T* data() const noexcept { return data_; }
++  constexpr iterator begin() const noexcept { return data_; }
++  constexpr iterator end() const noexcept { return data_ + size(); }
++
++ private:
++  T* data_;
++};
++
++template <typename T, size_t Extent>
++span<const std::byte,
++     (Extent == dynamic_extent ? dynamic_extent : sizeof(T) * Extent)>
++as_bytes(span<T, Extent> view) noexcept {
++  return {reinterpret_cast<const std::byte*>(view.data()),
++          view.size_bytes()};
++}
++template <typename T, size_t Extent>
++span<std::byte,
++     (Extent == dynamic_extent ? dynamic_extent : sizeof(T) * Extent)>
++as_writable_bytes(span<T, Extent> view) noexcept {
++  return {reinterpret_cast<std::byte*>(view.data()), view.size_bytes()};
++}
++}  // namespace pw
++
++#else
+@@ -474,0 +620,1 @@
++#endif  // defined(__AVR__)
+diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
+--- a/pw_hdlc/public/pw_hdlc/decoder.h
++++ b/pw_hdlc/public/pw_hdlc/decoder.h
+@@ -14,8 +14,5 @@
+ #pragma once
+ 
+-#include <algorithm>
+-#include <array>
+ #include <cstddef>
+ #include <cstring>
+-#include <functional>  // std::invoke
+ 
+@@ -68,6 +65,5 @@
+   constexpr Decoder(ByteSpan buffer)
+       : buffer_(buffer),
+-        last_read_bytes_({}),
+         last_read_bytes_index_(0),
+         current_frame_size_(0),
+         state_(State::kInterFrame) {}
+@@ -107,8 +103,8 @@
+   void Process(ConstByteSpan data, F&& callback, Args&&... args) {
+     for (std::byte b : data) {
+       auto result = Process(b);
+       if (result.status() != Status::Unavailable()) {
+-        callback(std::forward<Args>(args)..., result);
++        callback(static_cast<Args&&>(args)..., result);
+       }
+     }
+   }
+@@ -148,5 +144,5 @@
+   // calculating the frame's CRC incrementally. As data is evicted from this
+   // buffer, it is added to the running CRC. Once a frame is complete, the
+   // buffer contains the frame's FCS.
+-  std::array<std::byte, sizeof(uint32_t)> last_read_bytes_;
++  std::byte last_read_bytes_[sizeof(uint32_t)]{};
+   size_t last_read_bytes_index_;
+@@ -179,6 +175,6 @@
+ 
+  private:
+   static_assert(kSizeBytes >= Frame::kMinContentSizeBytes);
+ 
+-  std::array<std::byte, kSizeBytes> frame_buffer_;
++  std::byte frame_buffer_[kSizeBytes];
+ };
+diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
+--- a/pw_hdlc/decoder.cc
++++ b/pw_hdlc/decoder.cc
+@@ -104,17 +104,17 @@
+ void Decoder::AppendByte(byte new_byte) {
+   if (current_frame_size_ < max_size()) {
+     buffer_[current_frame_size_] = new_byte;
+   }
+ 
+-  if (current_frame_size_ >= last_read_bytes_.size()) {
++  if (current_frame_size_ >= sizeof(last_read_bytes_)) {
+     // A byte will be ejected. Add it to the running checksum.
+     fcs_.Update(last_read_bytes_[last_read_bytes_index_]);
+   }
+ 
+   last_read_bytes_[last_read_bytes_index_] = new_byte;
+   last_read_bytes_index_ =
+-      (last_read_bytes_index_ + 1) % last_read_bytes_.size();
++      (last_read_bytes_index_ + 1) % sizeof(last_read_bytes_);
+ 
+   // Always increase size: if it is larger than the buffer, overflow occurred.
+   current_frame_size_ += 1;
+ }
+@@ -149,13 +149,13 @@
+ bool Decoder::VerifyFrameCheckSequence() const {
+   // De-ring the last four bytes read, which at this point contain the FCS.
+-  std::array<std::byte, sizeof(uint32_t)> fcs_buffer;
++  std::byte fcs_buffer[sizeof(uint32_t)];
+   size_t index = last_read_bytes_index_;
+ 
+-  for (size_t i = 0; i < fcs_buffer.size(); ++i) {
++  for (size_t i = 0; i < sizeof(fcs_buffer); ++i) {
+     fcs_buffer[i] = last_read_bytes_[index];
+-    index = (index + 1) % last_read_bytes_.size();
++    index = (index + 1) % sizeof(last_read_bytes_);
+   }
+ 
+   uint32_t actual_fcs =
+       bytes::ReadInOrder<uint32_t>(endian::little, fcs_buffer);
+   return actual_fcs == fcs_.value();
+ }

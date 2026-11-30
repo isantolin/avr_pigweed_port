@@ -29,9 +29,6 @@ build --host_cxxopt=-std=c++20
 
 # Select the single supported AVR MCU when building firmware targets.
 build:avr --platforms=//:atmega2560
-# avr-gcc ships avr-libc but no C++ standard library; use the pinned libstdc++ headers.
-build:avr --cxxopt=-Ithird_party/avr-libstdcpp/include
-build:avr --linkopt=-lm
 # Select the AVR assertion/check backend for the MCU; both facades use the
 # same implementation, and default_link_extra_lib pulls it into final ELFs.
 build:avr --@pigweed//pw_assert:backend=//pw_assert_avr:pw_assert_avr
