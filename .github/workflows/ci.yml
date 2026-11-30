@@ -170,9 +170,24 @@ jobs:
           rpc_header="$(bazel cquery --output=files //tests:rpc_probe_raw_rpc | grep -E 'rpc_probe.*raw_rpc[.]pb[.]h$' | head -n 1)"
           test -n "$rpc_header"
           test -s "$rpc_header"
+          bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_rpc_upstream_probe_mega2560
+          test -s bazel-bin/pw_rpc_upstream_probe_mega2560.elf
           test -s bazel-bin/pw_rpc_upstream_probe_mega2560.elf
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_transfer_upstream_probe_mega2560
           test -s bazel-bin/pw_transfer_upstream_probe_mega2560.elf
+
+          set +e
+          timeout 10s simavr -m atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf > build/bazel-pw-rpc-probe.log 2>&1
+          rpc_simavr_status=$?
+          timeout 30s simavr -m atmega2560 bazel-bin/pw_transfer_upstream_probe_mega2560.elf > build/bazel-pw-transfer-probe.log 2>&1
+          transfer_simavr_status=$?
+          set -e
+          cat build/bazel-pw-rpc-probe.log
+          cat build/bazel-pw-transfer-probe.log
+          echo "Bazel RPC SimAVR exit: ${rpc_simavr_status}; Transfer SimAVR exit: ${transfer_simavr_status}"
+          grep -q "PW_RPC_PROBE_PASS" build/bazel-pw-rpc-probe.log
+          grep -q "PW_TRANSFER_PROBE_PASS" build/bazel-pw-transfer-probe.log
+          avr-size --format=avr --mcu=atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf bazel-bin/pw_transfer_upstream_probe_mega2560.elf
 
       - name: Build production firmware with Bazel
         run: |
