@@ -32,24 +32,7 @@ diff --git a/pw_containers/public/pw_containers/vector.h b/pw_containers/public/
 index 2656395d8a5d72302452c7215ddaa95167b08159..3f2e831e537698500df8dd149cab5b5aa954d38c 100644
 --- a/pw_containers/public/pw_containers/vector.h
 +++ b/pw_containers/public/pw_containers/vector.h
-@@ -171,7 +171,7 @@ struct VectorStorage<T, kMaxSize, true>
-   using Base = Vector<T, vector_impl::kGeneric>;
- 
-  protected:
--  VectorStorage() : Base(kMaxSize) {}
-+  VectorStorage() noexcept : Base(kMaxSize) {}
- 
-   constexpr VectorStorage(ConstexprTag /*constexpr_tag*/)
-       : Base(kMaxSize), array_{} {}
-@@ -223,7 +223,7 @@ struct VectorStorage<T, kMaxSize, false>
-   }
- 
-  protected:
--  VectorStorage() : Base(kMaxSize) {}
-+  VectorStorage() noexcept : Base(kMaxSize) {}
- 
-   constexpr VectorStorage(ConstexprTag /*constexpr_tag*/)
-       : Base(kMaxSize), array_{} {}
+
 diff --git a/pw_protobuf/public/pw_protobuf/buffer_encoder.h b/pw_protobuf/public/pw_protobuf/buffer_encoder.h
 index 9a9a0c7212c5d4889260f51276da27551860d926..b16b17a602e068cc2403f6cbed61d90ef6ad48fc 100644
 --- a/pw_protobuf/public/pw_protobuf/buffer_encoder.h
@@ -455,14 +438,6 @@ diff --git a/pw_rpc/public/pw_rpc/internal/config.h b/pw_rpc/public/pw_rpc/inter
 index 74f4ed0f86cfff85d5661f216319edf4d484ada1..ce44d2c9a7a737d16529976e5c2b24531548ee9e 100644
 --- a/pw_rpc/public/pw_rpc/internal/config.h
 +++ b/pw_rpc/public/pw_rpc/internal/config.h
-@@ -88,7 +88,7 @@
- ///   - `@pigweed//pw_rpc:use_global_mutex_true` (the default)
- ///   - `@pigweed//pw_rpc:use_global_mutex_false`
- #ifndef PW_RPC_USE_GLOBAL_MUTEX
--#define PW_RPC_USE_GLOBAL_MUTEX 1
-+#define PW_RPC_USE_GLOBAL_MUTEX 0
- #endif  // PW_RPC_USE_GLOBAL_MUTEX
- 
  /// pw_rpc must yield the current thread when waiting for a callback to complete
 @@ -280,7 +280,11 @@ static_assert(
  /// packet size and for `pw::rpc::MaxSafePayloadSize()`. It is also used by test
