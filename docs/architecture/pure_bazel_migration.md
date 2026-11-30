@@ -36,13 +36,13 @@ Bazel targets must own the full build graph, including toolchain selection, comp
 
 3. **Firmware and probes**
    - Build `firmware.elf`, `test_runner.elf`, `pw_rpc_upstream_probe.elf`, and `pw_transfer_upstream_probe.elf` with Bazel.
-   - Use explicit target configurations for ATmega2560 application firmware and ATmega1284P isolated RPC/transfer probes.
+   - Use ATmega2560 for application firmware, test runner, and all RPC/transfer integration probes. Do not use ATmega1284P as an alternate validation target.
    - Keep probes and all tests out of production firmware dependencies.
 
 4. **Simulation and tests**
    - Build the host-side simavr PTY runner with Bazel.
    - Keep the existing `pw_emu` Python launcher/connector and its unit tests; use Bazel Python rules to package/run them and declare the simavr runtime dependency.
-   - Run the full ATmega2560 Pigweed module test suite and the isolated ATmega1284P RPC/transfer probes under simavr.
+   - Run the full ATmega2560 Pigweed module test suite and the RPC/transfer integration probes under simavr.
    - Replace ad-hoc host `g++` test compilation with `cc_test` targets using upstream Pigweed dependencies.
 
 5. **Generated code and Arduino export**
@@ -59,7 +59,7 @@ Bazel targets must own the full build graph, including toolchain selection, comp
 | Stage | Deliverable | Exit criteria |
 |---|---|---|
 | 0 | Inventory and Bazel toolchain design | Every current CMake target, source, compile definition, include path, generated file, and CI command is mapped to a Bazel target/action |
-| 1 | AVR toolchain and configuration | Bazel can compile/link a minimal AVR C and C++17 firmware for ATmega2560 and ATmega1284P |
+| 1 | AVR toolchain and configuration | Bazel can compile/link a minimal AVR C and C++17 firmware for ATmega2560 |
 | 2 | Pigweed and backend graph | All currently selected upstream modules and local AVR backends build as Bazel targets with the same backend/configuration semantics |
 | 3 | Firmware and test binaries | Firmware and test runner match the CMake build's required sources/flags; simavr suite passes in both CRC variants |
 | 4 | RPC/transfer probes and generated bindings | Both upstream probes compile/run under simavr; protobuf generation is fully declared |
@@ -71,7 +71,7 @@ Stages may be split across multiple PRs, but stage 7 is the completion condition
 
 ## Non-negotiable constraints
 
-- Keep ATmega2560 as the minimum supported application target. Smaller AVRs remain allowed only for isolated probes where explicitly documented.
+- Use ATmega2560 as the sole supported and validated MCU target in this migration. Do not add ATmega1284P or smaller AVR targets as alternate validation platforms.
 - Preserve both CRC32 configurations: `PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS`.
 - Do not replace upstream Pigweed APIs with port-local duplicates.
 - Do not add test code or test dependencies to production targets.
@@ -106,7 +106,7 @@ The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic
 
 ### Remaining work, in execution order
 
-1. Implement and register a reproducible AVR GCC toolchain in Bazel for ATmega2560 and the explicitly isolated ATmega1284P probes. The toolchain must own compiler, assembler, linker, sysroot/headers, MCU flags and linker options.
+1. Implement and register a reproducible AVR GCC toolchain in Bazel for ATmega2560 only. The toolchain must own compiler, assembler, linker, sysroot/headers, MCU flags and linker options.
 2. Convert every selected Pigweed module and local AVR backend needed by production firmware and test binaries into Bazel targets. Preserve both CRC32 configurations, no-heap/cooperative constraints and the reviewed upstream patch.
 3. Build the complete ATmega2560 firmware and test runner with Bazel, then prove parity against the current CMake build (sources, defines, include paths, link flags and output/resource budgets).
 4. Migrate upstream RPC/transfer probes and Nanopb/PWPB/raw-RPC code generation to declared Bazel actions with explicit inputs/outputs.
