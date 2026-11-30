@@ -25,3 +25,5 @@ build:avr --platforms=//:atmega2560
 # Select the native AVR logger for both the facade and its linked implementation.
 build:avr --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
 build:avr --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
+build:avr --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_avr:pw_chrono_avr_system_clock
+build:avr --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_avr:pw_chrono_avr_system_timer
