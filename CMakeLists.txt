@@ -234,6 +234,9 @@ avr_remove_target_deps(pw_metric.metric_service_pwpb
 target_link_libraries(pw_transfer PUBLIC pw_sync.no_lock)
 # The Mega integration probe uses the Arduino AVR assertion policy:
 # keep failure reporting, but omit bulky file/expression strings from SRAM.
+target_compile_definitions(pw_transfer.core PRIVATE
+  PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS=1
+)
 target_compile_definitions(pw_transfer.core PUBLIC
   ARDUINO=10819
   PW_TRANSFER_COOPERATIVE=1
