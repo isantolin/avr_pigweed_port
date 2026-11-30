@@ -4,7 +4,6 @@ load("@avr//cc:defs.bzl", "avr_cc_binary")
 exports_files([
     "pigweed.json",
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
-    "patches/0002-avr-pw-metric-no-stl.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
 
@@ -26,6 +25,25 @@ platform(
 config_setting(
     name = "crc32_1bits",
     define_values = {"AVR_CRC32_IMPL": "PW_CHECKSUM_CRC32_1BITS"},
+)
+
+# Verify the pinned AVR libstdc++ subset supplies the C++17 facilities used by
+# upstream Pigweed. This target intentionally uses the same headers as firmware.
+avr_cc_binary(
+    name = "avr_stdlib_probe_mega2560",
+    srcs = ["//tests:avr_stdlib_probe.cpp"],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++17",
+        "-DF_CPU=16000000UL",
+        "-Os",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    includes = ["third_party/avr-libstdcpp/include"],
 )
 
 # Production telemetry firmware. This is the first production C/C++ target
