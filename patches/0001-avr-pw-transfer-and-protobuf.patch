@@ -1447,39 +1447,3 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
  }
  
  rpc::Writer& TransferThread::stream_for(TransferStream stream) {
-diff --git a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-index 37f0de1cc47de16249aed698fa01e3ea736732dd..900b2a3e3393c550965735ccdc4bc24ad922f56d 100644
---- a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-+++ b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-@@ -173,7 +173,7 @@ using std::endian;
- 
- #else  // Provide polyfill for endian enum.
- 
--enum class endian {
-+enum class endian : std::uint32_t {
-   little = 0x11771E,
-   big = 0xB16,
-   native = internal::native_endianess<little, big>(),
-diff --git a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h
-index 62f046a747c3473844752a67d0f15f53d4220bf2..079d488eca689b51057f593f889e05d11061f5f4 100644
---- a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h
-+++ b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h
-@@ -5,6 +5,7 @@
- #ifndef LIB_STDCOMPAT_INTERNAL_BIT_H_
- #define LIB_STDCOMPAT_INTERNAL_BIT_H_
- 
-+#include <cstdint>
- #include <limits>
- #include <type_traits>
- 
-@@ -212,8 +213,8 @@ constexpr std::enable_if_t<is_bit_type<T>::value, T> bit_floor(T value) {
-   return value == 0 ? 0 : static_cast<T>(T(1) << (static_cast<T>(bit_width(value)) - T(1)));
- }
- 
--template <unsigned little, unsigned big>
--constexpr unsigned native_endianess() {
-+template <std::uint32_t little, std::uint32_t big>
-+constexpr std::uint32_t native_endianess() {
-   auto curr = __BYTE_ORDER__;
-   if (curr == __ORDER_LITTLE_ENDIAN__) {
-     return little;
