@@ -187,8 +187,16 @@ class HdlcFrameQueue final {
       const pw::Status status =
           client.ProcessPacket(pw::ConstByteSpan(frame.data.data(), frame.size));
       if (!status.ok()) {
+        // Preserve the exact response bytes when the upstream RPC decoder
+        // rejects a server frame. This probe-only trace distinguishes a
+        // malformed protobuf packet from HDLC framing or queue corruption.
         EmitProgress('!');
         EmitHex32(static_cast<uint32_t>(status.code()));
+        EmitProgress('D');
+        EmitHex32(static_cast<uint32_t>(frame.size));
+        for (size_t i = 0; i < frame.size; ++i) {
+          EmitHex32(static_cast<uint8_t>(frame.data[i]));
+        }
         EmitProgress('F');
         return status;
       }
