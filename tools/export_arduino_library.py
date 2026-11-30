@@ -405,9 +405,9 @@ def export_library(dest_dir: Path):
                     # header so pw_rpc does not select pw_sync's native mutex.
                     source = cc_file.read_text(encoding="utf-8")
                     config = (
-                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\\n"
-                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\\n"
-                        "#endif\\n"
+                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
+                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
+                        "#endif\n"
                     )
                     if "PW_RPC_USE_GLOBAL_MUTEX" not in source:
                         destination.write_text(config + source, encoding="utf-8")
