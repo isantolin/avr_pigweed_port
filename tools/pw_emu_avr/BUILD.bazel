@@ -5,8 +5,8 @@ load("@pigweed//pw_build:python.bzl", "pw_py_library", "pw_py_test")
 
 package(default_visibility = ["//visibility:public"])
 
-# Build the pinned upstream SimAVR sources for ATmega2560; only libelf remains
-# a host package dependency for ELF parsing.
+# Build pinned upstream SimAVR and elfutils sources for ATmega2560 with Bazel.
+# ELF parsing is hermetic and does not depend on host libelf packages.
 cc_binary(
     name = "simavr_pty_runner",
     srcs = ["simavr_pty_runner.c"],
@@ -26,7 +26,6 @@ cc_binary(
     ],
     linkopts = ["-lutil"],
     deps = ["@simavr_source//:simavr"],
-    tags = ["requires-libelf-system-deps"],
 )
 
 # Canonical ATmega2560 firmware. toolchains_avr supplies the AVR C/C++
@@ -83,5 +82,4 @@ pw_py_test(
     ],
     size = "large",
     timeout = "long",
-    tags = ["requires-libelf-system-deps"],
 )
