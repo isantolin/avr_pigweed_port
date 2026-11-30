@@ -1,5 +1,6 @@
 // File: src/main.cpp
 #include <avr/io.h>
+#include <array>
 #include <stddef.h>
 #include <stdint.h>
 #include <util/delay.h>
@@ -76,14 +77,15 @@ int main() {
   InitAdc();
 
   avr_port::AvrUartStream serial_stream(115200);
-  std::byte packet_payload[kMaxTelemetryPayloadBytes]{};
+  std::array<std::byte, kMaxTelemetryPayloadBytes> packet_payload{};
   uint16_t sequence_counter = 0;
 
   for (;;) {
     const pw::Result<size_t> payload_len = BuildTelemetryPayload(
-        sequence_counter++, pw::ByteSpan(packet_payload));
+        sequence_counter++,
+        pw::ByteSpan(packet_payload.data(), packet_payload.size()));
     if (payload_len.ok()) {
-      const pw::ConstByteSpan payload_span(packet_payload,
+      const pw::ConstByteSpan payload_span(packet_payload.data(),
                                            payload_len.value());
 
       // Send HDLC frame with address 1 and CRC-32 checksum
