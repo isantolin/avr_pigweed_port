@@ -10,12 +10,20 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 
 static_assert(std::is_same_v<std::remove_cv_t<const std::uint16_t>,
                              std::uint16_t>);
 static_assert(std::numeric_limits<std::uint16_t>::max() == 65535U);
 
 int main() {
+  char formatted[4]{};
+  const int formatted_size = std::snprintf(formatted, sizeof(formatted), "%u", 123U);
+  if (formatted_size != 3 || formatted[0] != '1' || formatted[1] != '2' ||
+      formatted[2] != '3' || formatted[3] != '\0') {
+    return 2;
+  }
+
   std::array<std::uint16_t, 4> values{{400, 100, 300, 200}};
   std::sort(values.begin(), values.end());
 
