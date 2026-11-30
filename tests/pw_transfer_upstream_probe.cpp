@@ -557,11 +557,13 @@ int main() {
   server_to_client_writer.set_client(rpc_client);
   EmitProgress('A');
 
+  // Server retries are disabled so an unanswered request expires and
+  // releases the server context; client retries remain independently tested.
   static pw::transfer::TransferService transfer_service(
       transfer_thread,
       64,
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
-      64);
+      0);
   server.RegisterService(transfer_service);
   EmitProgress('B');
   static pw::transfer::Client transfer_client(
