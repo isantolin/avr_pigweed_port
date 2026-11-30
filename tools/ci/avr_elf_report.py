@@ -53,9 +53,14 @@ def main() -> int:
         parser.error("no .elf input was provided")
     for path in elf_inputs:
         sec = sections(path)
-        size = {name: sec.get(name, (0, 0))[0] for name in
+        size = {name: sec.get(name, (0, 0, 0))[0] for name in
                 (".text", ".data", ".bss", ".noinit", ".rodata", ".eeprom")}
-        flash = size[".text"] + size[".data"] + size[".rodata"]
+        non_flash = {".eeprom", ".fuse", ".lock", ".signature"}
+        flash = sum(
+            section_size
+            for name, (section_size, flags, section_type) in sec.items()
+            if flags & 0x2 and section_type == 1 and name not in non_flash
+        )
         static_sram = size[".data"] + size[".bss"] + size[".noinit"]
         lines.extend([
             f"ELF: {path.name}",
