@@ -1,7 +1,7 @@
 # AVR simulator backend for `pw_emu`
 
 This directory contains the host-side `libsimavr` runner and Pigweed `pw_emu`
-adapter (`pw_emu_avr`) for AVR targets.
+adapter (`pw_emu_avr`) for the ATmega2560 target.
 
 ## Boundary
 
@@ -24,7 +24,7 @@ On Debian/Ubuntu:
 ```sh
 sudo apt-get install libsimavr-dev cmake build-essential gdb-avr
 cmake -S tools/pw_emu_avr -B build/pw_emu_avr
-cmake --build build/pw_emu_avr
+cmake --build build/pw_emu_avr --target pw_emu_test_firmware_mega2560
 ```
 
 ## Run standalone
@@ -74,8 +74,7 @@ pw emu gdb -e build/test_runner.elf
 pw emu stop
 ```
 
-Configured targets in `tools/pw_emu_avr/targets.json`: `atmega328p`,
-`atmega2560`, `atmega1284p`, and `atmega32u4`.
+The only configured simulator target in `tools/pw_emu_avr/targets.json` is `atmega2560`.
 
 > Note on multi-emulator `pigweed.json` configurations: upstream
 > `pw_emu.core.Config` merges top-level `emulators` shallowly. Projects using
