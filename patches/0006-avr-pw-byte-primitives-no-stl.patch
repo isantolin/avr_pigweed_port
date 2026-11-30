@@ -205,7 +205,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/internal/protocol.h b/pw_hdlc/public/pw_hdlc
 diff --git a/pw_hdlc/public/pw_hdlc/encoder.h b/pw_hdlc/public/pw_hdlc/encoder.h
 --- a/pw_hdlc/public/pw_hdlc/encoder.h
 +++ b/pw_hdlc/public/pw_hdlc/encoder.h
-@@ -13,4 +13,4 @@
+@@ -14,4 +14,4 @@
  #pragma once
  
 -#include <cstddef>
@@ -299,10 +299,12 @@ diff --git a/pw_stream/public/pw_stream/stream.h b/pw_stream/public/pw_stream/st
 +#include <stddef.h>
 +#include <stdint.h>
  
-@@ -66,1 +64,1 @@
+@@ -65,5 +63,5 @@
+   /// Value returned from read/write limit if unlimited.
 -  static constexpr size_t kUnlimited = std::numeric_limits<size_t>::max();
 +  static constexpr size_t kUnlimited = static_cast<size_t>(-1);
-@@ -69,1 +67,1 @@
+ 
+   /// Returned by Tell() if getting the position is not supported.
 -  static constexpr size_t kUnknownPosition = std::numeric_limits<size_t>::max();
 +  static constexpr size_t kUnknownPosition = static_cast<size_t>(-1);
 @@ -183,1 +181,1 @@
