@@ -29,6 +29,9 @@ build --host_cxxopt=-std=c++20
 
 # Select the single supported AVR MCU when building firmware targets.
 build:avr --platforms=//:atmega2560
+# Pigweed and port targets must share the CMake project's AVR C++17 ABI.
+# Override the host-oriented global C++20 setting for every AVR dependency.
+build:avr --cxxopt=-std=gnu++17
 # Bound upstream RPC encoding buffers for the 8-bit AVR SRAM budget.
 build:avr --cxxopt=-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256
 # Match the CMake freestanding RPC configuration across all upstream deps.
