@@ -11,7 +11,7 @@ cc_library(
         "gcc15/src/functexcept.cc",
     ],
     copts = [
-        "-std=gnu++17",
+        "-std=gnu++20",
         "-fno-exceptions",
         "-fno-rtti",
         "-fno-threadsafe-statics",
