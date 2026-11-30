@@ -33,6 +33,7 @@ From the repository root:
 
 ```sh
 bazel build //tools/pw_emu_avr:simavr_pty_runner //tools/pw_emu_avr:test_firmware_mega2560
+bazel test //tools/pw_emu_avr:simavr_integration_test --test_output=errors
 ```
 
 The resulting files are
@@ -64,11 +65,13 @@ shutdown and atomic `--diagnostics-file` emission.
 ## `pw_emu` integration
 
 The repository registers `simavr` in the root `pigweed.json` and provides the
-Python package at `tools/pw_emu_avr/python/pw_emu_avr`. The host runner and
-ATmega2560 test firmware are Bazel targets; the Python integration suite is
-currently invoked directly by CI.
+Python adapter as `//tools/pw_emu_avr:pw_emu_avr_py`. The host runner, firmware,
+and complete integration suite are Bazel targets; CI executes the suite through
+`pw_py_test`. The test target supplies the runner and firmware paths through
+Bazel runfiles.
 
-Install the pinned Pigweed environment packages and the local adapter:
+For interactive use of the `pw_emu` CLI outside Bazel, install the pinned
+Pigweed environment packages and the local adapter:
 
 ```sh
 python3 -m pip install -e third_party/pigweed/pw_env_setup/py
@@ -77,9 +80,11 @@ python3 -m pip install -e third_party/pigweed/pw_emu/py
 python3 -m pip install --no-build-isolation --no-deps -e tools/pw_emu_avr
 ```
 
-Launch an ELF through the standard `pw_emu` frontend or CLI:
+Launch an ELF through the standard `pw_emu` frontend or CLI. The root config
+resolves the runner from `PW_EMU_AVR_RUNNER`:
 
 ```sh
+export PW_EMU_AVR_RUNNER="$PWD/bazel-bin/tools/pw_emu_avr/simavr_pty_runner"
 pw emu start --file bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf --pause atmega2560
 pw emu prop-get /cpu mcu
 pw emu resume
