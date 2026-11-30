@@ -304,6 +304,6 @@ diff --git a/pw_stream/public/pw_stream/stream.h b/pw_stream/public/pw_stream/st
 @@ -69,1 +67,1 @@
 -  static constexpr size_t kUnknownPosition = std::numeric_limits<size_t>::max();
 +  static constexpr size_t kUnknownPosition = static_cast<size_t>(-1);
-@@ -183,2 +181,2 @@
+@@ -183,1 +181,1 @@
 -  Status Write(const std::byte b) { return Write(&b, 1); }
 +  Status Write(const byte b) { return Write(&b, 1); }

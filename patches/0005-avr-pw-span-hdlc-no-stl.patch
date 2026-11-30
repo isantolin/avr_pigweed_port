@@ -223,7 +223,7 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
    // Always increase size: if it is larger than the buffer, overflow occurred.
    current_frame_size_ += 1;
  }
-@@ -149,15 +149,15 @@
+@@ -149,14 +149,14 @@
  bool Decoder::VerifyFrameCheckSequence() const {
    // De-ring the last four bytes read, which at this point contain the FCS.
 -  std::array<std::byte, sizeof(uint32_t)> fcs_buffer;
