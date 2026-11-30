@@ -8,6 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 PW_ROOT = ROOT / "third_party" / "pigweed"
 PATCH_FILES = [
+    ROOT / "patches" / "0000-avr-libstdcpp-headers.patch",
     ROOT / "patches" / "0001-avr-pw-transfer-and-protobuf.patch",
     ROOT / "patches" / "0002-avr-pw-metric-no-stl.patch",
     ROOT / "patches" / "0003-avr-pw-base64-no-string-view.patch",

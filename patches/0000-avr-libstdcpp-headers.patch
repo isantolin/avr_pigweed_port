@@ -1,0 +1,40 @@
+diff --git a/pw_span/BUILD.bazel b/pw_span/BUILD.bazel
+--- a/pw_span/BUILD.bazel
++++ b/pw_span/BUILD.bazel
+@@ -39,6 +39,7 @@ cc_library(
+     strip_include_prefix = "public",
+     deps = [
+         ":config",
++        "@//:avr_libstdcpp",
+     ],
+ )
+diff --git a/pw_bytes/BUILD.bazel b/pw_bytes/BUILD.bazel
+--- a/pw_bytes/BUILD.bazel
++++ b/pw_bytes/BUILD.bazel
+@@ -43,6 +43,7 @@ cc_library(
+         "//pw_preprocessor",
+         "//pw_span",
+         "//pw_status",
++        "@//:avr_libstdcpp",
+     ],
+ )
+diff --git a/pw_containers/BUILD.bazel b/pw_containers/BUILD.bazel
+--- a/pw_containers/BUILD.bazel
++++ b/pw_containers/BUILD.bazel
+@@ -73,6 +73,7 @@ cc_library(
+     hdrs = ["public/pw_containers/internal/intrusive_item.h"],
+     implementation_deps = ["//pw_assert:check"],
+     strip_include_prefix = "public",
++    deps = ["@//:avr_libstdcpp"],
+ )
+diff --git a/pw_status/BUILD.bazel b/pw_status/BUILD.bazel
+--- a/pw_status/BUILD.bazel
++++ b/pw_status/BUILD.bazel
+@@ -36,6 +36,7 @@ cc_library(
+     deps = [
+         ":config_override",
+         ":message_config",
+         "//pw_enum",
++        "@//:avr_libstdcpp",
+     ],
+ )
