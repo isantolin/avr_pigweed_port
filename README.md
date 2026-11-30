@@ -92,7 +92,7 @@ timer service).
 AVR cannot run Pigweed's blocking transfer-thread loop. The port applies an idempotent patch to the exact pinned Pigweed source and exposes a bounded cooperative poll API:
 
 ```cpp
-pw::byte chunk_storage[128]{};
+pw::byte chunk_storage[64]{};
 pw::byte encode_storage[128]{};
 
 pw::transfer::Thread<1, 1> transfer_thread{
