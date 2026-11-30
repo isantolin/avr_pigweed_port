@@ -31,7 +31,7 @@ local_path_override(
 # declared virtual include inputs instead of adding /usr/include to compiler
 # search paths. Replace this with a pinned source-built dependency before
 # claiming hermeticity.
-use_repo_rule(
+new_local_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:local.bzl",
     "new_local_repository",
 )
