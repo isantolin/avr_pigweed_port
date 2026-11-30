@@ -2,8 +2,8 @@
 // This deliberately uses only fixed-capacity storage: STL availability must
 // not silently introduce heap allocation into the production AVR runtime.
 #include <algorithm>
-#include <cstdarg>
 #include <array>
+#include <cstdarg>
 #include <initializer_list>
 #include <limits>
 #include <type_traits>
@@ -11,7 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <stdio.h>
 
 static_assert(std::is_same_v<std::remove_cv_t<const std::uint16_t>,
                              std::uint16_t>);
@@ -20,7 +20,7 @@ static_assert(std::numeric_limits<std::uint16_t>::max() == 65535U);
 static int FormatV(char* buffer, std::size_t size, const char* format, ...) {
   va_list args;
   va_start(args, format);
-  const int result = std::vsnprintf(buffer, size, format, args);
+  const int result = ::vsnprintf(buffer, size, format, args);
   va_end(args);
   return result;
 }
