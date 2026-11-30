@@ -1,10 +1,11 @@
 package(default_visibility = ["//visibility:public"])
 
-# Host regression target compiles the same cooperative timer implementation
-# used by AVR firmware, with the test's deterministic single-threaded clock.
+// Host regression target compiles the same cooperative timer implementation
+// used by AVR firmware, with the test's deterministic single-threaded clock.
 filegroup(
     name = "system_timer_host_source",
     srcs = [
+        "public/pw_chrono_avr/system_clock_avr.h",
         "public/pw_chrono_avr/system_timer.h",
         "public_overrides/pw_chrono_backend/system_timer_native.h",
         "public_overrides/pw_chrono_backend/system_timer_inline.h",
