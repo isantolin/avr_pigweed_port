@@ -202,9 +202,13 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
 --- a/pw_hdlc/decoder.cc
 +++ b/pw_hdlc/decoder.cc
-@@ -23,1 +23,1 @@
+@@ -21,5 +21,5 @@
+ #include "pw_varint/varint.h"
+ 
 -using std::byte;
 +using byte = pw::byte;
+ 
+ namespace pw::hdlc {
 @@ -104,17 +104,17 @@
  void Decoder::AppendByte(byte new_byte) {
    if (current_frame_size_ < max_size()) {
