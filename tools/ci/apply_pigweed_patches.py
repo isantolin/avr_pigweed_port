@@ -36,7 +36,7 @@ def patch_pigweed_module_dependencies() -> None:
     anchor = 'bazel_dep(name = "platforms", version = "1.1.0")'
     if anchor not in content:
         raise RuntimeError("Pigweed MODULE.bazel platforms dependency anchor changed")
-    content = content.replace(anchor, anchor + "\\n" + "\\n".join(required), 1)
+    content = content.replace(anchor, anchor + "\n" + "\n".join(required), 1)
     module_file.write_text(content)
 
 
