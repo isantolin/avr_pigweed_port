@@ -27,6 +27,34 @@ local_path_override(
     path = "third_party/pigweed",
 )
 
+# Pin the complete AVR compiler/binutils/avr-libc installation as a Bazel
+# repository. No system avr-gcc or /usr toolchain lookup is used by AVR actions.
+http_archive = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:http.bzl",
+    "http_archive",
+)
+
+http_archive(
+    name = "avr_gcc_16_1",
+    urls = [
+        "https://github.com/ZakKemble/avr-gcc-build/releases/download/v16.1.0-1/avr-gcc-16.1.0-x64-linux.tar.bz2",
+    ],
+    sha256 = "8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6",
+    strip_prefix = "avr-gcc-16.1.0-x64-linux",
+    build_file_content = """
+filegroup(
+    name = "toolchain_files",
+    srcs = glob(["**"]),
+    visibility = ["//visibility:public"],
+)
+
+exports_files(
+    ["bin/avr-gcc"],
+    visibility = ["//visibility:public"],
+)
+""",
+)
+
 # Transitional only: consume Ubuntu's packaged SimAVR. Headers are exposed as
 # declared virtual include inputs instead of adding /usr/include to compiler
 # search paths. Replace this with a pinned source-built dependency before
