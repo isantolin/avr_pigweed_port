@@ -42,19 +42,21 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
-      # Apply AVR adaptations before the first Bazel command resolves @pigweed.
-      # Bzlmod's local_path_override is cached by Bazel, so patching afterwards
-      # would leave external/pigweed+ pointing at the unpatched source snapshot.
-      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
-        run: |
-          bash tools/ci/check_pigweed_patches.sh
-
+      # Validate the real AVR standard library independently before applying
+      # any compatibility patch to the pinned Pigweed checkout. This probe does
+      # not resolve or compile @pigweed and therefore cannot inherit patched code.
       - name: Build isolated avr-libstdcpp ATmega2560 probe
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           bazel build --config=avr //:avr_stdlib_probe_mega2560
           test -s bazel-bin/avr_stdlib_probe_mega2560.elf
           avr-size --format=avr --mcu=atmega2560 bazel-bin/avr_stdlib_probe_mega2560.elf
+
+      # Apply the currently reviewed patches before any Bazel command resolves
+      # @pigweed; Bzlmod caches the local_path_override source snapshot.
+      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
+        run: |
+          bash tools/ci/check_pigweed_patches.sh
 
       - name: Build and test AVR peripheral backends against upstream Pigweed
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
