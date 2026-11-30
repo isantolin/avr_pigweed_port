@@ -36,10 +36,8 @@ void EmitResult(uint8_t failure_code) {
   UBRR0L = static_cast<uint8_t>(ubrr & 0xFF);
   UCSR0B = (1 << TXEN0);
   UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
-  std::array<char, sizeof("PW_RPC_PROBE_FAIL_00\r
-")> failure_marker =
-      {"PW_RPC_PROBE_FAIL_00\r
-"};
+  std::array<char, sizeof("PW_RPC_PROBE_FAIL_00\r\n")> failure_marker{
+      "PW_RPC_PROBE_FAIL_00\r\n"};
   const size_t code_index = sizeof("PW_RPC_PROBE_FAIL_") - 1;
   failure_marker[code_index] = static_cast<char>('0' + (failure_code / 10U));
   failure_marker[code_index + 1] = static_cast<char>('0' + (failure_code % 10U));
@@ -181,7 +179,7 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
       : server_(&server), decoder_(pw::ByteSpan(decoder_storage_.data(), decoder_storage_.size())) {}
 
   HdlcLoopbackWriter()
-      : decoder_(pw::ByteSpan(decoder_storage_)) {}
+      : decoder_(pw::ByteSpan(decoder_storage_.data(), decoder_storage_.size())) {}
 
   void set_client(pw::rpc::Client& client) { client_ = &client; }
 
@@ -267,7 +265,7 @@ int main() {
 
   auto bidi_call = raw_client.Bidi();
   bidi_call.set_on_next(OnBidiResponse);
-  if (!bidi_call.Write(pw::ConstByteSpan(request, sizeof(request))).ok() && failure_code == 0) failure_code = 4;
+  if (!bidi_call.Write(pw::ConstByteSpan(request.data(), request.size())).ok() && failure_code == 0) failure_code = 4;
   if (!service.bidi_server_received() && failure_code == 0) failure_code = 5;
   if (!bidi_server_write_ok && failure_code == 0) failure_code = 6;
   if (!bidi_response_called && failure_code == 0) failure_code = 7;
