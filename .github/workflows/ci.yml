@@ -364,7 +364,8 @@ jobs:
             exit 1
           fi
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -fsyntax-only -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
+            -D__cpp_lib_endian=201907L -fsyntax-only \
+            -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
           # Use the same modern AVR toolchain as the CMake port build. The
           # Arduino AVR core's bundled GCC 7.3 is too old for avr-libstdcpp.
           AVR_TOOLCHAIN_DIR="$(dirname "$(command -v avr-g++)")"
