@@ -14,7 +14,7 @@ The repository already has Bzlmod and Bazel 9.3.3, but Bazel is only used for th
 - `//tests/host:peripheral_backends_upstream_test` compiles the upstream-Pigweed digital IO, SPI, and analog adapter integration test.
 - `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, and `pw_spi_avr/BUILD.bazel` expose partial Bazel targets.
 - The actual firmware, module test runner, RPC/transfer probes, and simavr PTY runner are still configured or built through CMake or direct compiler commands. The host AVR-backend regression executable is now declared as `//tests/host:avr_port_backends_test` and invoked through Bazel CI.
-- `tools/pw_emu_avr/CMakeLists.txt` is a second independent CMake project.
+- `tools/pw_emu_avr/CMakeLists.txt` remains temporarily for AVR pw_emu test-firmware images; the host `simavr_pty_runner` is now a Bazel target.
 - CI installs CMake/Ninja, configures the AVR toolchain with `avr-toolchain.cmake`, and uses `cmake --build`.
 
 Therefore the port is **not yet Bazel-native**. Existing Bazel files are partial integration and do not satisfy the pure-Bazel requirement.
@@ -102,7 +102,7 @@ This status is based on the repository files inspected on this date. It records 
 
 ### CI boundary
 
-The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, and lockfile reproducibility check. It separately installs `cmake`, `ninja-build`, AVR GCC, simavr and protocol tooling, then builds/runs the AVR firmware and emulator through the existing CMake/Python flow. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
+The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, the host simavr PTY runner, and lockfile reproducibility check. It separately installs `cmake`, `ninja-build`, AVR GCC, simavr and protocol tooling; CMake still builds AVR firmware and pw_emu test-firmware images, while the Python pw_emu suite is still invoked directly. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
 
 ### Remaining work, in execution order
 
@@ -124,3 +124,10 @@ Pure Bazel is complete only when a clean checkout can build, test, simulate, gen
 The CI step that previously invoked a hand-written `g++` command for `tests/host/test_avr_port_backends.cpp` now runs `bazel test //tests/host:avr_port_backends_test`. The test target owns its source list, test-only stub headers, compile definitions, and include flags; the timer, SPI, GPIO, and atomic-shim implementation sources are exposed by small Bazel filegroups. This is a host-only test target and does not add test code or dependencies to production firmware.
 
 This is an incremental conversion only. It does not migrate the AVR cross toolchain, firmware/test-runner link, protocol generation, simavr runner, Arduino export, or resource reports. The PR's Bazel CI result is the first validation gate; no successful Bazel execution is claimed until that run completes successfully.
+
+
+## Incremental migration record — simavr host runner
+
+The host-only `simavr_pty_runner` is now declared as `//tools/pw_emu_avr:simavr_pty_runner` and CI builds it with Bazel. The Python integration suite accepts the Bazel-produced executable through `PW_EMU_AVR_RUNNER`. The old CMake target for the host runner was removed; `tools/pw_emu_avr/CMakeLists.txt` remains only to produce the AVR test-firmware ELF images.
+
+This is a transitional host target, not yet a hermetic simavr toolchain: CI installs `libsimavr-dev`, and the target currently consumes the runner's system headers and libraries. The Python suite is still launched directly, and the AVR test firmware is still built by CMake. Those are explicit remaining migrations, not completed Bazel work.
