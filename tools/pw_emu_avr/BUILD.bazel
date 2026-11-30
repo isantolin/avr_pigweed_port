@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("//tools/bazel:avr_firmware.bzl", "avr_firmware")
+load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@pigweed//pw_build:python.bzl", "pw_py_library", "pw_py_test")
 
 package(default_visibility = ["//visibility:public"])
@@ -20,13 +21,31 @@ cc_binary(
         # runner while not promoting diagnostics inside its public headers.
         "-Wno-undef",
         "-Wno-implicit-int-conversion",
+        # sim_hex.h gates ihex_chunk_p and its helpers on this feature macro.
+        "-DHAVE_LIBELF=1",
     ],
     linkopts = ["-lutil"],
     deps = ["@simavr_source//:simavr"],
     tags = ["requires-libelf-system-deps"],
 )
 
-# ATmega2560-only pw_emu test firmware. The complete pinned compiler runtime
+# ATmega2560 firmware built with the upstream toolchains_avr C/C++ rule.
+# This is the canonical Bazel toolchain path; it emits both ELF and HEX.
+avr_cc_binary(
+    name = "test_firmware_mega2560_toolchain",
+    srcs = ["test_firmware_mega2560.c"],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-DF_CPU=16000000UL",
+        "-Os",
+        "-g",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+)
+
+# Transitional pw_emu test firmware. The complete pinned compiler runtime
 # is an input to the Bazel action; this target never reads /usr/bin/avr-gcc.
 avr_firmware(
     name = "test_firmware_mega2560",
