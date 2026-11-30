@@ -32,7 +32,7 @@ constexpr uint32_t kWriteResourceId = 0x5678;
 constexpr uint32_t kCancelResourceId = 0x1235;
 constexpr uint32_t kRetryResourceId = 0x1236;
 constexpr uint32_t kTimeoutResourceId = 0x1237;
-constexpr size_t kHdlcDecoderBufferSize = 64;
+constexpr size_t kHdlcDecoderBufferSize = 128;
 
 bool first_callback_called = false;
 bool duplicate_rejected = false;
@@ -425,14 +425,14 @@ int main() {
   pw_chrono_avr_InitTimer0();
   sei();
 
-  static std::byte client_chunk[24] {};
-  static std::byte client_encode[64] {};
-  static std::byte server_chunk[24] {};
-  static std::byte server_encode[64] {};
+  static std::byte client_chunk[64] {};
+  static std::byte client_encode[128] {};
+  static std::byte server_chunk[64] {};
+  static std::byte server_encode[128] {};
   // Reuse the same bounded scratch storage across sequential transfer cases.
   // This keeps the combined client/server probe's stack below the Mega SRAM budget.
-  std::byte source_buffer[32] {};
-  std::byte output_buffer[64] {};
+  static std::byte source_buffer[80] {};
+  static std::byte output_buffer[96] {};
   static_assert(sizeof(source_buffer) > PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE,
                 "transfer cancellation must span multiple chunks");
   static_assert(sizeof(client_encode) > sizeof(client_chunk));
@@ -498,13 +498,13 @@ int main() {
 
   static pw::transfer::TransferService transfer_service(
       server_thread,
-      24,
+      64,
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
       0);
   server.RegisterService(transfer_service);
   EmitProgress('B');
   static pw::transfer::Client transfer_client(
-      rpc_client, kRpcChannelId, client_thread, 24);
+      rpc_client, kRpcChannelId, client_thread, 64);
 
   for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
     source_buffer[i] = static_cast<std::byte>(i + 1);
@@ -675,10 +675,10 @@ int main() {
   reverse_server_to_client_writer.set_client(reverse_rpc_client);
 
   static pw::transfer::TransferService reverse_transfer_service(
-      client_thread, 24);
+      client_thread, 64);
   reverse_server.RegisterService(reverse_transfer_service);
   static pw::transfer::Client reverse_transfer_client(
-      reverse_rpc_client, kRpcChannelId, server_thread, 24);
+      reverse_rpc_client, kRpcChannelId, server_thread, 64);
 
   for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
     source_buffer[i] = static_cast<std::byte>(0x40 + i);
