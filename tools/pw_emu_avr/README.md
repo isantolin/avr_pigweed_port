@@ -42,8 +42,8 @@ The resulting files are
 ## Run standalone
 
 ```sh
-build/pw_emu_avr/simavr_pty_runner \
-  --firmware build/test_runner.elf \
+bazel-bin/tools/pw_emu_avr/simavr_pty_runner \
+  --firmware bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf \
   --mcu atmega2560 \
   --frequency 16000000 \
   --uart-channel uart0:0:pty \
