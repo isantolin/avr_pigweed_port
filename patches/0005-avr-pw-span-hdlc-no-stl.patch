@@ -184,7 +184,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 -  std::array<std::byte, sizeof(uint32_t)> last_read_bytes_;
 +  std::byte last_read_bytes_[sizeof(uint32_t)]{};
    size_t last_read_bytes_index_;
-@@ -181,7 +178,7 @@
+@@ -181,6 +178,6 @@
  
   private:
    static_assert(kSizeBytes >= Frame::kMinContentSizeBytes);
