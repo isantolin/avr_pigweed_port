@@ -95,6 +95,7 @@ cc_test(
     ],
     deps = [
         ":host_backend_test_stubs",
+        "//pw_analog_avr:pw_analog_avr",
         "//pw_digital_io_avr:pw_digital_io_avr",
         "//pw_spi_avr:pw_spi_avr",
     ],
