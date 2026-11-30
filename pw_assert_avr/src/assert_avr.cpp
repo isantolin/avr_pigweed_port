@@ -31,6 +31,13 @@ void TxString_P(const char* str) {
   }
 }
 
+void TxStringRam(const char* str) {
+  if (str == nullptr) return;
+  while (*str != '\0') {
+    TxChar(*str++);
+  }
+}
+
 void TxInt(int value) {
   // Convert through the unsigned domain so INT_MIN is representable. Negating
   // INT_MIN in the signed domain is undefined behavior on both AVR and host.
@@ -79,11 +86,11 @@ void pw_assert_avr_HandleFailure(const char* file, int line, const char* express
   // Bare-metal builds may use UART0 for diagnostics. Arduino builds must opt
   // in explicitly because the active HardwareSerial stream may carry HDLC.
   TxString_P(kMsgHeader);
-  TxString_P(file);
+  TxStringRam(file);
   TxString_P(kFileSeparator);
   TxInt(line);
   TxString_P(kExpressionSeparator);
-  TxString_P(expression);
+  TxStringRam(expression);
   TxString_P(kMsgEnd);
 #else
   // Diagnostics are intentionally disabled on Arduino to protect framed UART.
