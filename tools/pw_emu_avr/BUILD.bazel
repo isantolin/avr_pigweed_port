@@ -3,8 +3,8 @@ load("@rules_cc//cc:defs.bzl", "cc_binary")
 package(default_visibility = ["//visibility:public"])
 
 # Transitional host target using the runner image's packaged SimAVR through a
-# Bazel external repository. This removes undeclared absolute paths from the
-# compile/link action; the dependency itself is not yet hermetic or pinned.
+# Bazel external repository. Header files are declared inputs and exposed via
+# virtual includes; the package itself is still host-image-dependent.
 cc_binary(
     name = "simavr_pty_runner",
     srcs = ["simavr_pty_runner.c"],
