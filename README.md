@@ -17,22 +17,36 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 `247492d08e49dc912bc60e855b57c542a84257df`
 
-## AVR standard library integration (restoration in progress)
+## AVR standard library integration
 
-The port now consumes the real `avr-libstdcpp` headers through a normal
-`-Ithird_party/avr-libstdcpp/include` include path and links its small
-compiled support sources from `third_party/avr-libstdcpp/src/*.cc`.
-The CMake target `avr_libstdcpp` owns those sources; the isolated
-`avr_libstdcpp_probe.elf` verifies standard `std::array`, algorithms,
-type traits, initializer lists and numeric limits by compiling and linking
-for the selected AVR MCU.
+The port consumes the pinned `avr-libstdcpp` headers through a normal
+`-Ithird_party/avr-libstdcpp/include` include path and compiles the support
+sources in `third_party/avr-libstdcpp/src/*.cc` as the `avr_libstdcpp` static
+target. The AVR compile/link probe exercises `std::array`, algorithms,
+initializer lists, type traits, numeric limits, move utilities, `<cstdint>`,
+and `<cstdio>` formatting on the target compiler.
+
+Fixed-capacity production buffers now use `std::array` in the firmware,
+SHA-256 context/schedule, cooperative `pw_transfer` queue, and assert
+formatting path. These changes retain static storage; no heap-backed
+containers are introduced. The SHA-256 constant table remains in AVR
+`PROGMEM`, and CI reports stack usage and ATmega2560 Flash/SRAM consumption.
+
+The exported `pw::Vector` remains Pigweed's bounded container; it is not
+confused with or substituted for `std::vector`. The export audit permits
+freestanding/fixed-capacity standard-library facilities and rejects
+heap-backed standard containers and hosted runtime dependencies.
+
+The one narrow exception is `src/avr_stdio_compat.h`: the freestanding AVR
+libstdc++ profile disables `_GLIBCXX_USE_C99_STDIO`, while upstream
+`pw_string` requires `std::vsnprintf`. The shim imports only AVR libc's
+existing `snprintf` and `vsnprintf` declarations into `std`; it does not
+implement a replacement runtime. This is tested by the real AVR
+`std::snprintf` probe.
 
 The heap-backed `runtime/new.cpp` and `runtime/atomic.cpp` are deliberately
-not included. Production remains statically allocated; the existing
-`pw_metric_avr` backend owns the AVR atomic ABI shims. This probe proves
-library/header integration, not completion of the wider migration of
-production code away from local STL substitutions.
-
+not included. Production remains statically allocated; `pw_metric_avr`
+retains ownership of the AVR atomic ABI shims.
 
 ## Bazel AVR toolchain integration
 
