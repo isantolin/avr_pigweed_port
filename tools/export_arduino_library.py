@@ -488,9 +488,35 @@ def export_library(dest_dir: Path):
         "#define PW_RPC_USE_GLOBAL_MUTEX 0\\n"
         "#endif\\n"
     )
-    for source_path in sorted(src_dir.glob("*.cpp")):
+    for source_path in sorted(src_dir.rglob("*.cpp")):
         source = source_path.read_text(encoding="utf-8")
-        source_path.write_text(rpc_config + source, encoding="utf-8")
+        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source.splitlines():
+            source_path.write_text(rpc_config + source, encoding="utf-8")
+
+    # These are the RPC translation units compiled by the Arduino export
+    # probes. Validate the exported artifacts themselves, not just the source
+    # selection above, so a missing or overwritten translation unit is clear.
+    required_rpc_sources = (
+        "pw_rpc_call.cpp",
+        "pw_rpc_client.cpp",
+        "pw_rpc_raw_method.cpp",
+        "pw_metric_metric_service_pwpb.cpp",
+    )
+    for source_name in required_rpc_sources:
+        source_path = src_dir / source_name
+        if not source_path.is_file():
+            raise FileNotFoundError(
+                f"Required upstream RPC translation unit was not exported: {source_path}"
+            )
+        source = source_path.read_text(encoding="utf-8")
+        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source.splitlines():
+            source_path.write_text(rpc_config + source, encoding="utf-8")
+        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source_path.read_text(
+            encoding="utf-8"
+        ).splitlines():
+            raise RuntimeError(
+                f"Failed to apply lockless AVR RPC configuration to {source_path}"
+            )
 
     # Upstream module headers are copied after the first backend pass above.
     # Re-apply the selected AVR backend headers last so Pigweed's generic
