@@ -4,7 +4,8 @@
 #include <avr/interrupt.h>
 #include <avr/io.h>
 #include <avr/pgmspace.h>
-#include <stdint.h>
+#include <array>
+#include <cstdint>
 
 namespace {
 
@@ -48,7 +49,7 @@ void TxInt(int value) {
     TxChar('-');
   }
 
-  char buf[sizeof(unsigned int) * 3U + 1U];
+  std::array<char, sizeof(unsigned int) * 3U + 1U> buf{};
   size_t i = 0U;
   do {
     buf[i++] = static_cast<char>('0' + (magnitude % 10U));
