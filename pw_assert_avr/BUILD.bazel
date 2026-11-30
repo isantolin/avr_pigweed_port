@@ -7,6 +7,9 @@ cc_library(
     srcs = ["src/assert_avr.cpp"],
     hdrs = glob(["public/**/*.h"]),
     includes = ["public"],
+    deps = [
+        "@avr_libstdcpp//:avr_libstdcpp",
+    ],
 )
 
 # The same AVR implementation backs both upstream assert and check facades.
