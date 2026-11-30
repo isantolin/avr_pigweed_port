@@ -2352,6 +2352,14 @@ static void write_startup_error_file(const char *channels_file_path,
 }
 
 int main(int argc, char **argv) {
+  const char *startup_channels_path = NULL;
+  for (int arg = 1; arg + 1 < argc; ++arg) {
+    if (strcmp(argv[arg], "--channels-file") == 0) {
+      startup_channels_path = argv[arg + 1];
+      break;
+    }
+  }
+  write_startup_error_file(startup_channels_path, "stage: main entered");
   const char *firmware_path = NULL;
   const char *eeprom_path = NULL;
   const char *channels_file_path = NULL;
