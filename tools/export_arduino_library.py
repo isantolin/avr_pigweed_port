@@ -591,7 +591,7 @@ _HOSTED_STL_INCLUDE_RE = re.compile(
     r"#\s*include\s*<("
     r"vector|string|iostream|sstream|fstream|thread|condition_variable|"
     r"future|map|set|unordered_map|unordered_set|list|deque|queue|stack|"
-    r"stdexcept|regex"
+    r"stdexcept|regex|memory|functional"
     r")>"
 )
 
