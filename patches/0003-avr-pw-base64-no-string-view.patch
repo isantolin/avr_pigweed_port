@@ -1,7 +1,7 @@
 diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/base64.h
 --- a/pw_base64/public/pw_base64/base64.h
 +++ b/pw_base64/public/pw_base64/base64.h
-@@ -68,8 +68,9 @@ bool pw_Base64IsValid(const char* base64_data, size_t base64_size);
+@@ -68,7 +68,8 @@ bool pw_Base64IsValid(const char* base64_data, size_t base64_size);
  }  // extern "C"
  
 -#include <string_view>
@@ -12,7 +12,7 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
  
  #include "pw_span/span.h"
  #include "pw_string/string.h"
-@@ -150,7 +151,8 @@ constexpr size_t MaxDecodedSize(size_t base64_size_bytes) {
+@@ -150,16 +151,22 @@ constexpr size_t MaxDecodedSize(size_t base64_size_bytes) {
  /// @returns The size of the Base64-encoded data represented by
  /// `valid_base64` after decoding. Returns 0 if `valid_base64.size()` is not a multiple of 4,
  /// since Base64 encodes 3-byte groups into 4-character strings.
@@ -94,7 +94,7 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
 diff --git a/pw_base64/base64.cc b/pw_base64/base64.cc
 --- a/pw_base64/base64.cc
 +++ b/pw_base64/base64.cc
-@@ -201,11 +201,11 @@ size_t Encode(span<const std::byte> binary, span<char> output_buffer) {
+@@ -201,10 +201,10 @@ size_t Encode(span<const std::byte> binary, span<char> output_buffer) {
    return required_size;
  }
  
