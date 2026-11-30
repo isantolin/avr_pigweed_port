@@ -19,13 +19,25 @@ adapter (`pw_emu_avr`) for the ATmega2560 target.
 
 ## Build
 
-On Debian/Ubuntu:
+The host runner and the ATmega2560 test firmware are built by Bazel. The
+AVR compiler is downloaded from the pinned, SHA-256-verified toolchain archive;
+the host runner still links against the Ubuntu image's system SimAVR library.
+
+On Debian/Ubuntu, install the host SimAVR development package and GDB:
 
 ```sh
-sudo apt-get install libsimavr-dev cmake build-essential gdb-avr
-cmake -S tools/pw_emu_avr -B build/pw_emu_avr
-cmake --build build/pw_emu_avr --target pw_emu_test_firmware_mega2560
+sudo apt-get install libsimavr-dev build-essential gdb-avr
 ```
+
+From the repository root:
+
+```sh
+bazel build //tools/pw_emu_avr:simavr_pty_runner //tools/pw_emu_avr:test_firmware_mega2560
+```
+
+The resulting files are
+`bazel-bin/tools/pw_emu_avr/simavr_pty_runner` and
+`bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf`.
 
 ## Run standalone
 
@@ -52,7 +64,9 @@ shutdown and atomic `--diagnostics-file` emission.
 ## `pw_emu` integration
 
 The repository registers `simavr` in the root `pigweed.json` and provides the
-Python package at `tools/pw_emu_avr/python/pw_emu_avr`.
+Python package at `tools/pw_emu_avr/python/pw_emu_avr`. The host runner and
+ATmega2560 test firmware are Bazel targets; the Python integration suite is
+currently invoked directly by CI.
 
 Install the pinned Pigweed environment packages and the local adapter:
 
