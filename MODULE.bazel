@@ -27,10 +27,10 @@ local_path_override(
     path = "third_party/pigweed",
 )
 
-# Transitional bridge to the Ubuntu runner's packaged SimAVR. The repository
-# is materialized under Bazel's external execution root; no absolute include
-# or library paths are passed to compiler actions. Replace with a pinned
-# source-built SimAVR repository before claiming hermeticity.
+# Transitional only: consume Ubuntu's packaged SimAVR. Headers are exposed as
+# declared virtual include inputs instead of adding /usr/include to compiler
+# search paths. Replace this with a pinned source-built dependency before
+# claiming hermeticity.
 use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:local.bzl",
     "new_local_repository",
@@ -41,10 +41,24 @@ new_local_repository(
     path = "/usr",
     build_file_content = """
 cc_import(
-    name = "simavr",
-    hdrs = glob(["include/simavr/**/*.h"]),
-    includes = ["include"],
+    name = "simavr_shared",
     shared_library = "lib/x86_64-linux-gnu/libsimavr.so",
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "simavr_headers",
+    hdrs = glob(["include/simavr/**/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "simavr",
+    deps = [
+        ":simavr_headers",
+        ":simavr_shared",
+    ],
     visibility = ["//visibility:public"],
 )
 """,
