@@ -386,10 +386,15 @@ jobs:
           set +e
           ss -ltnp || true
           avr-nm -C build-mega2560-probes/pw_transfer_upstream_probe.elf | grep -E "pw_assert_avr_HandleFailure|TransferThread::Poll"
+          assert_addr=$(avr-nm build-mega2560-probes/pw_transfer_upstream_probe.elf | awk '$3 == "pw_assert_avr_HandleFailure" { print "0x" $1; exit }')
+          if [[ -z "${assert_addr}" ]]; then
+            echo "Could not resolve pw_assert_avr_HandleFailure address"
+            exit 1
+          fi
           timeout 12s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
             -ex "set remotetimeout 3" \
             -ex "target remote localhost:1234" \
-            -ex "break pw_assert_avr_HandleFailure" \
+            -ex "break *${assert_addr}" \
             -ex "continue" \
             -ex "bt" \
             -ex "info args" \
