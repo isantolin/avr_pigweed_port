@@ -54,6 +54,26 @@ register_toolchains("@avr//cc/toolchain:all")
 
 # Pin SimAVR source and build only its ATmega2560 core with Bazel.
 # The upstream core registry is patched to this port's single supported MCU.
+# Bazel packages for Pigweed modules whose pinned upstream revision only
+# exposes CMake targets. Keep their implementation and public headers sourced
+# directly from the pinned Pigweed checkout.
+new_local_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:local.bzl",
+    "new_local_repository",
+)
+
+new_local_repository(
+    name = "pigweed_pw_crypto",
+    path = "third_party/pigweed/pw_crypto",
+    build_file = "//tools/bazel:pw_crypto.BUILD",
+)
+
+new_local_repository(
+    name = "pigweed_pw_ring_buffer",
+    path = "third_party/pigweed/pw_ring_buffer",
+    build_file = "//tools/bazel:pw_ring_buffer.BUILD",
+)
+
 git_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:git.bzl",
     "git_repository",
