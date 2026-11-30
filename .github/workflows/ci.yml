@@ -556,9 +556,6 @@ jobs:
             echo "::error::Exported transfer_thread.h is missing the cooperative upstream patch"
             exit 1
           fi
-          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -D__cpp_lib_endian=201907L -D_GLIBCXX_USE_C99_STDIO=1 \
-            -fsyntax-only -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
           # Use the same modern AVR toolchain as the CMake port build. The
           # Arduino AVR core's bundled GCC 7.3 is too old for avr-libstdcpp.
           AVR_TOOLCHAIN_DIR="$(dirname "$(command -v avr-g++)")"
@@ -586,6 +583,12 @@ jobs:
             AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc10/include"
           fi
           test -d "$AVR_STDCPP_INC"
+          # Validate the exported umbrella header against the exact pinned
+          # avr-libstdcpp headers selected for this AVR GCC version.
+          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
+            -D__cpp_lib_endian=201907L -D_GLIBCXX_USE_C99_STDIO=1 \
+            -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
+            tools/ci/arduino_export_probe.cpp
           # Compile a consumer translation unit that instantiates upstream
           # pw::Vector from the exported headers and the selected C++17 AVR
           # standard-library headers. This is a test-only probe, not production.
