@@ -4,6 +4,7 @@
 #include <avr/sleep.h>
 #include <avr/pgmspace.h>
 #include <stdint.h>
+#include <array>
 #include <utility>
 #include <stddef.h>
 #include <cstring>
@@ -68,7 +69,7 @@ void PutInt(int32_t val) {
     Putc('-');
     val = -val;
   }
-  char buf[12];
+  std::array<char, 12> buf{};
   int idx = 0;
   if (val == 0) {
     buf[idx++] = '0';
@@ -214,7 +215,7 @@ bool TestPwBytes() {
 
 // 5. Test pw_varint
 bool TestPwVarint() {
-  std::byte buf[10];
+  std::array<std::byte, 10> buf{};
 
   // Unsigned 0U -> 1 byte (0x00)
   size_t len = pw::varint::Encode(0U, buf);
@@ -350,15 +351,15 @@ bool TestPwContainersVector() {
 
 // 7. Test pw_stream
 bool TestPwStream() {
-  std::byte buffer[16];
-  pw::stream::MemoryWriter writer(buffer);
+  std::array<std::byte, 16> buffer{};
+  pw::stream::MemoryWriter writer(pw::ByteSpan(buffer.data(), buffer.size()));
 
   const std::byte payload[] = {std::byte{0xDE}, std::byte{0xAD}, std::byte{0xBE}, std::byte{0xEF}};
   if (!writer.Write(payload).ok()) return false;
   if (writer.bytes_written() != 4) return false;
 
   pw::stream::MemoryReader reader(writer.WrittenData());
-  std::byte read_buf[4];
+  std::array<std::byte, 4> read_buf{};
   if (!reader.Read(read_buf).ok()) return false;
 
   if (read_buf[0] != std::byte{0xDE} ||
@@ -403,8 +404,8 @@ bool TestPwCrc16() {
 
 // 10. Test pw_hdlc (Encoder + Decoder full round-trip verification)
 bool TestPwHdlcRoundtrip() {
-  std::byte raw_stream[64];
-  pw::stream::MemoryWriter writer(raw_stream);
+  std::array<std::byte, 64> raw_stream{};
+  pw::stream::MemoryWriter writer(pw::ByteSpan(raw_stream.data(), raw_stream.size()));
 
   const char* kTestData = "PIGWEED_AVR_OK";
   const uint64_t kAddress = 42;
@@ -455,8 +456,8 @@ bool TestPwAssert() {
 // 12. Test C++17 ABI (Polymorphism and static guard runtime)
 bool TestCxxAbi() {
   // Test polymorphism via base class reference
-  std::byte buf[16];
-  pw::stream::MemoryWriter writer(buf);
+  std::array<std::byte, 16> buf{};
+  pw::stream::MemoryWriter writer(pw::ByteSpan(buf.data(), buf.size()));
   pw::stream::Writer& writer_ref = writer;
   const std::byte b{0x55};
   if (!writer_ref.Write(pw::span(&b, 1)).ok()) return false;
@@ -476,40 +477,40 @@ bool TestCxxAbi() {
 // 13. Test pw_crypto (SHA-256 NIST vectors, including two-block finalization)
 bool TestPwCryptoSha256() {
   const char* msg = "abc";
-  std::byte digest[pw::crypto::sha256::kDigestSizeBytes];
+  std::array<std::byte, pw::crypto::sha256::kDigestSizeBytes> digest{};
   auto status = pw::crypto::sha256::Hash(
-      pw::as_bytes(pw::span(msg, 3)), pw::span(digest));
+      pw::as_bytes(pw::span(msg, 3)), pw::span(digest.data(), digest.size()));
   if (!status.ok()) return false;
 
-  const uint8_t abc_expected[32] = {
+  const std::array<uint8_t, 32> abc_expected = {
       0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea,
       0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
       0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c,
       0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad};
-  if (std::memcmp(digest, abc_expected, sizeof(abc_expected)) != 0) {
+  if (std::memcmp(digest.data(), abc_expected.data(), abc_expected.size()) != 0) {
     return false;
   }
 
   // 56 bytes forces SHA-256 padding into a second compression block.
-  char boundary_message[56];
-  std::memset(boundary_message, 'a', sizeof(boundary_message));
+  std::array<char, 56> boundary_message{};
+  boundary_message.fill('a');
   status = pw::crypto::sha256::Hash(
-      pw::as_bytes(pw::span(boundary_message)), pw::span(digest));
+      pw::as_bytes(pw::span(boundary_message.data(), boundary_message.size())), pw::span(digest.data(), digest.size()));
   if (!status.ok()) return false;
 
-  const uint8_t boundary_expected[32] = {
+  const std::array<uint8_t, 32> boundary_expected = {
       0xb3, 0x54, 0x39, 0xa4, 0xac, 0x6f, 0x09, 0x48,
       0xb6, 0xd6, 0xf9, 0xe3, 0xc6, 0xaf, 0x0f, 0x5f,
       0x59, 0x0c, 0xe2, 0x0f, 0x1b, 0xde, 0x70, 0x90,
       0xef, 0x79, 0x70, 0x68, 0x6e, 0xc6, 0x73, 0x8a};
-  return std::memcmp(digest, boundary_expected, sizeof(boundary_expected)) == 0;
+  return std::memcmp(digest.data(), boundary_expected.data(), boundary_expected.size()) == 0;
 }
 
 // 15. Test pw_ring_buffer
 bool TestPwRingBuffer() {
-  std::byte raw_buffer[64];
+  std::array<std::byte, 64> raw_buffer{};
   pw::ring_buffer::PrefixedEntryRingBuffer ring;
-  if (!ring.SetBuffer(raw_buffer).ok()) return false;
+  if (!ring.SetBuffer(pw::ByteSpan(raw_buffer.data(), raw_buffer.size())).ok()) return false;
 
   const std::byte entry1[] = {std::byte{0xAA}, std::byte{0xBB}};
   const std::byte entry2[] = {std::byte{0xCC}, std::byte{0xDD}, std::byte{0xEE}};
@@ -518,13 +519,13 @@ bool TestPwRingBuffer() {
   if (!ring.PushBack(pw::span(entry2)).ok()) return false;
   if (ring.EntryCount() != 2) return false;
 
-  std::byte read_buf[8];
+  std::array<std::byte, 8> read_buf{};
   size_t bytes_read = 0;
-  if (!ring.PeekFront(pw::span(read_buf), &bytes_read).ok()) return false;
+  if (!ring.PeekFront(pw::span(read_buf.data(), read_buf.size()), &bytes_read).ok()) return false;
   if (bytes_read != 2 || read_buf[0] != std::byte{0xAA} || read_buf[1] != std::byte{0xBB}) return false;
   if (!ring.PopFront().ok()) return false;
 
-  if (!ring.PeekFront(pw::span(read_buf), &bytes_read).ok()) return false;
+  if (!ring.PeekFront(pw::span(read_buf.data(), read_buf.size()), &bytes_read).ok()) return false;
   if (bytes_read != 3 || read_buf[0] != std::byte{0xCC}) return false;
   if (!ring.PopFront().ok()) return false;
 
@@ -557,25 +558,25 @@ bool TestPwString() {
 // 18. Test pw_base64 (Encoding and decoding)
 bool TestPwBase64() {
   const char* plain = "Pigweed";
-  char encoded[16];
+  std::array<char, 16> encoded{};
   const size_t encoded_len = pw::base64::Encode(
-      pw::as_bytes(pw::span(plain, 7)), pw::span(encoded));
+      pw::as_bytes(pw::span(plain, 7)), pw::span(encoded.data(), encoded.size()));
   if (encoded_len != 12) {
     uart::Puts_P(PSTR("Base64: encoded length mismatch\r\n"));
     return false;
   }
-  if (std::memcmp(encoded, "UGlnd2VlZA==", 12) != 0) {
+  if (std::memcmp(encoded.data(), "UGlnd2VlZA==", 12) != 0) {
     uart::Puts_P(PSTR("Base64: encoded payload mismatch\r\n"));
     return false;
   }
 
-  std::byte decoded[16]{};
+  std::array<std::byte, 16> decoded{};
   // Check the C entry point separately from the C++ span/string_view wrapper.
-  const size_t c_decoded_len = pw_Base64Decode(encoded, encoded_len, decoded);
+  const size_t c_decoded_len = pw_Base64Decode(encoded.data(), encoded_len, decoded.data());
   if (c_decoded_len != 7 ||
-      std::memcmp(decoded, plain, 7) != 0) {
+      std::memcmp(decoded.data(), plain, 7) != 0) {
     uart::Puts_P(PSTR("Base64: C decoder mismatch: "));
-    for (size_t i = 0; i < c_decoded_len && i < sizeof(decoded); ++i) {
+    for (size_t i = 0; i < c_decoded_len && i < decoded.size(); ++i) {
       uart::PutInt(std::to_integer<uint8_t>(decoded[i]));
       uart::Putc(' ');
     }
@@ -583,14 +584,14 @@ bool TestPwBase64() {
     return false;
   }
 
-  std::memset(decoded, 0, sizeof(decoded));
+  decoded.fill(std::byte{0});
   const size_t decoded_len = pw::base64::Decode(
-      std::string_view(encoded, encoded_len), pw::span(decoded));
+      std::string_view(encoded, encoded_len), pw::span(decoded.data(), decoded.size()));
   if (decoded_len != 7) {
     uart::Puts_P(PSTR("Base64: C++ decoded length mismatch\r\n"));
     return false;
   }
-  if (std::memcmp(decoded, plain, 7) != 0) {
+  if (std::memcmp(decoded.data(), plain, 7) != 0) {
     uart::Puts_P(PSTR("Base64: C++ decoded payload mismatch: "));
     for (size_t i = 0; i < decoded_len; ++i) {
       uart::PutInt(std::to_integer<uint8_t>(decoded[i]));
