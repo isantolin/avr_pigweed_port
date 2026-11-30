@@ -1177,19 +1177,35 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +#undef PW_TRANSFER_PROBE_MARKER
 +
 +bool TransferThread::HandleTimeouts() {
++#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
++  extern "C" void pw_transfer_probe_marker(char marker);
++#define PW_TRANSFER_TIMEOUT_MARKER(marker) pw_transfer_probe_marker(marker)
++#else
++#define PW_TRANSFER_TIMEOUT_MARKER(marker) ((void)0)
++#endif
 +  bool did_work = false;
++  PW_TRANSFER_TIMEOUT_MARKER('T');
 +  for (Context& context : client_transfers_) {
++    PW_TRANSFER_TIMEOUT_MARKER('c');
 +    if (context.timed_out()) {
++      PW_TRANSFER_TIMEOUT_MARKER('C');
 +      context.HandleEvent({.type = EventType::kClientTimeout});
++      PW_TRANSFER_TIMEOUT_MARKER('d');
 +      did_work = true;
 +    }
 +  }
++  PW_TRANSFER_TIMEOUT_MARKER('s');
 +  for (Context& context : server_transfers_) {
++    PW_TRANSFER_TIMEOUT_MARKER('v');
 +    if (context.timed_out()) {
++      PW_TRANSFER_TIMEOUT_MARKER('V');
 +      context.HandleEvent({.type = EventType::kServerTimeout});
++      PW_TRANSFER_TIMEOUT_MARKER('w');
 +      did_work = true;
 +    }
 +  }
++  PW_TRANSFER_TIMEOUT_MARKER('t');
++#undef PW_TRANSFER_TIMEOUT_MARKER
 +  return did_work;
 +}
  
