@@ -15,6 +15,7 @@ platform(
         "@avr//avr/platform:os_none",
         "@avr//avr/platform:atmega2560",
         "@pigweed//pw_rpc:use_global_mutex_false",
+        "@pigweed//pw_rpc:yield_mode_busy_loop",
     ],
 )
 
