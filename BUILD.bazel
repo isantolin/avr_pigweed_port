@@ -21,6 +21,7 @@ cc_library(
     srcs = [
         "third_party/avr-libstdcpp/examples/common/new.cpp",
         "third_party/avr-libstdcpp/src/functexcept.cc",
+        "third_party/avr-libstdcpp/gcc15/src/functexcept.cc",
     ],
     copts = [
         "-std=gnu++17",
