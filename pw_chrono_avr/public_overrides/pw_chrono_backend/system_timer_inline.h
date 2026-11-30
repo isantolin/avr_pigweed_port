@@ -2,15 +2,13 @@
 // Inline implementation of the upstream Pigweed SystemTimer facade.
 #pragma once
 
-#include <utility>
-
 #include "pw_chrono/system_timer.h"
 #include "pw_chrono_backend/system_timer_native.h"
 
 namespace pw::chrono {
 
 inline SystemTimer::SystemTimer(ExpiryCallback&& callback) : native_type_{} {
-  native_type_.user_callback = std::move(callback);
+  native_type_.user_callback = static_cast<ExpiryCallback&&>(callback);
   backend::RegisterSystemTimer(native_type_);
 }
 
