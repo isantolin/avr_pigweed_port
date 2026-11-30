@@ -64,28 +64,6 @@ def main() -> int:
         print(f"[apply_pigweed_patches] Applied {patch_file.name}.")
     return 0
 
-    # Verify that the patch applies cleanly
-    fwd_check = subprocess.run(
-        ["git", "-C", str(PW_ROOT), "apply", "--check", str(PATCH_FILE)],
-        capture_output=True,
-        text=True,
-    )
-    if fwd_check.returncode != 0:
-        print(
-            f"ERROR: Pigweed AVR patch cannot be applied cleanly:\n{fwd_check.stderr}",
-            file=sys.stderr,
-        )
-        return 1
-
-    # Apply the patch using git apply
-    subprocess.run(
-        ["git", "-C", str(PW_ROOT), "apply", str(PATCH_FILE)],
-        check=True,
-        capture_output=True,
-    )
-    print(f"[apply_pigweed_patches] Applied {PATCH_FILE.name} successfully.")
-    return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
