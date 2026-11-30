@@ -38,7 +38,7 @@ cc_library(
     defines = [
         "PW_TRANSFER_COOPERATIVE=1",
         "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
-        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=128",
+        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=24",
     ],
     deps = [
         "@pigweed//pw_assert:assert",
