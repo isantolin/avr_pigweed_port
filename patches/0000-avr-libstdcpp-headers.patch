@@ -3,37 +3,50 @@ diff --git a/pw_span/BUILD.bazel b/pw_span/BUILD.bazel
 +++ b/pw_span/BUILD.bazel
 @@ -39,5 +39,6 @@ cc_library(
      strip_include_prefix = "public",
-     deps = [
-         ":config",
-+        "@avr_pigweed_port//:avr_libstdcpp",
-     ],
+-    deps = [
+-        ":config",
+-    ],
++    deps = [":config"] + select({
++        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
  )
 diff --git a/pw_bytes/BUILD.bazel b/pw_bytes/BUILD.bazel
 --- a/pw_bytes/BUILD.bazel
 +++ b/pw_bytes/BUILD.bazel
-@@ -43,5 +43,6 @@ cc_library(
+@@ -43,9 +43,12 @@ cc_library(
+         "//pw_polyfill",
          "//pw_preprocessor",
          "//pw_span",
          "//pw_status",
-+        "@avr_pigweed_port//:avr_libstdcpp",
-     ],
+-    ],
++    ] + select({
++        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
  )
 diff --git a/pw_containers/BUILD.bazel b/pw_containers/BUILD.bazel
 --- a/pw_containers/BUILD.bazel
 +++ b/pw_containers/BUILD.bazel
-@@ -73,4 +73,5 @@ cc_library(
+@@ -73,4 +73,8 @@ cc_library(
      hdrs = ["public/pw_containers/internal/intrusive_item.h"],
      implementation_deps = ["//pw_assert:check"],
      strip_include_prefix = "public",
-+    deps = ["@avr_pigweed_port//:avr_libstdcpp"],
++    deps = select({
++        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
  )
 diff --git a/pw_status/BUILD.bazel b/pw_status/BUILD.bazel
 --- a/pw_status/BUILD.bazel
 +++ b/pw_status/BUILD.bazel
-@@ -36,5 +36,6 @@ cc_library(
+@@ -36,5 +36,8 @@ cc_library(
          ":config_override",
          ":message_config",
          "//pw_enum",
-+        "@avr_pigweed_port//:avr_libstdcpp",
-     ],
+-    ],
++    ] + select({
++        "@avr_pigweed_port//:is_atmega2560": ["@avr_pigweed_port//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
  )

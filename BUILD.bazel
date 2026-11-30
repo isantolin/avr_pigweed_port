@@ -47,6 +47,14 @@ platform(
     ],
 )
 
+# Expose AVR-only standard-library headers to Pigweed without making host
+# builds depend on the AVR runtime.
+config_setting(
+    name = "is_atmega2560",
+    constraint_values = ["@avr//avr/platform:atmega2560"],
+    visibility = ["//visibility:public"],
+)
+
 
 # Select the CRC implementation through a Bazel build define so the same
 # production target is compiled independently in both CI matrix variants.
