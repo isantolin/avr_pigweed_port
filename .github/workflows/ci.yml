@@ -161,7 +161,10 @@ jobs:
 
       - name: Generate RPC protocol bindings with Bazel
         run: |
-          bazel build //tests:rpc_probe_raw_rpc
+          bazel build \
+            //tests:rpc_probe_raw_rpc \
+            @pigweed//pw_metric:metric_service_pwpb \
+            @pigweed//pw_metric:metric_service_nanopb
           test -s bazel-bin/tests/rpc_probe.raw_rpc.pb.h
 
       - name: Build production firmware with Bazel
