@@ -303,7 +303,8 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
                    HdlcFrameQueue& client_to_server_queue,
                    pw::rpc::Server& server,
                    HdlcFrameQueue& server_to_client_queue,
-                   pw::rpc::Client& client) {
+                   pw::rpc::Client& client,
+                   HdlcLoopbackWriter* client_to_server_writer = nullptr) {
   g_pump_failure_reason = 0;
   g_client_to_server_frames = 0;
   g_server_to_client_frames = 0;
@@ -347,6 +348,15 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
       g_pump_failure_reason = 4;
       return false;
     }
+    // Once the server has accepted the initial request, stop client-side
+    // retransmissions in the timeout probe. Repeated start packets can refresh
+    // the server's handshake deadline and prevent this test from isolating
+    // the server timeout behavior.
+    if (client_to_server_writer != nullptr &&
+        transfer_thread.ActiveServerTransfersForTest() != 0) {
+      client_to_server_writer->SetDropAll(true);
+    }
+
     const pw::Status server_delivery =
         server_to_client_queue.DeliverToClient(client);
     if (g_timeout_trace && i < 3) EmitProgress('w');
@@ -718,7 +728,7 @@ int main() {
     g_timeout_trace = true;
     const bool timeout_pumped = PumpTransfers(
         transfer_thread, timeout_complete, client_to_server_queue, server,
-        server_to_client_queue, rpc_client);
+        server_to_client_queue, rpc_client, &client_to_server_writer);
     g_timeout_trace = false;
     EmitProgress('f');
     EmitHex32(g_pump_failure_reason);
@@ -728,6 +738,7 @@ int main() {
                   static_cast<uint8_t>(50U + g_pump_failure_reason));
     }
   }
+  client_to_server_writer.SetDropAll(false);
   server_to_client_writer.SetDropAll(false);
   if (timeout_completion_status != pw::Status::DeadlineExceeded()) {
     MarkFailure(success, failure_code, 26);
