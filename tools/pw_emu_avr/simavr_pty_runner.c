@@ -2343,7 +2343,7 @@ static void write_startup_error_file(const char *channels_file_path,
   if (written < 0 || (size_t)written >= sizeof(error_path)) {
     return;
   }
-  FILE *file = fopen(error_path, "a");
+  FILE *file = fopen(error_path, "w");
   if (!file) {
     return;
   }
@@ -2352,14 +2352,6 @@ static void write_startup_error_file(const char *channels_file_path,
 }
 
 int main(int argc, char **argv) {
-  const char *startup_channels_path = NULL;
-  for (int arg = 1; arg + 1 < argc; ++arg) {
-    if (strcmp(argv[arg], "--channels-file") == 0) {
-      startup_channels_path = argv[arg + 1];
-      break;
-    }
-  }
-  write_startup_error_file(startup_channels_path, "stage: main entered");
   const char *firmware_path = NULL;
   const char *eeprom_path = NULL;
   const char *channels_file_path = NULL;
@@ -2519,7 +2511,6 @@ int main(int argc, char **argv) {
     avr_terminate(avr);
     return 1;
   }
-  write_startup_error_file(channels_file_path, "stage: MCU initialized");
   avr->log = (uint8_t)((unsigned)g_log_level & 0x0FU);
   avr->vcc = g_vcc_mv;
   avr->avcc = g_avcc_mv;
@@ -2532,7 +2523,6 @@ int main(int argc, char **argv) {
       return 1;
     }
   }
-  write_startup_error_file(channels_file_path, "stage: firmware loaded");
   if (eeprom_path) {
     if (load_eeprom_image(avr, eeprom_path) != 0) {
       write_startup_error_file(channels_file_path, "Unable to load EEPROM image");
@@ -2597,7 +2587,6 @@ int main(int argc, char **argv) {
     }
   }
 
-  write_startup_error_file(channels_file_path, "stage: UART and monitor initialized");
   if (g_gdb_port > 0) {
     avr->gdb_port = g_gdb_port;
     if (avr_gdb_init(avr) != 0) {
@@ -2613,7 +2602,6 @@ int main(int argc, char **argv) {
       avr_terminate(avr);
       return 1;
     }
-    write_startup_error_file(channels_file_path, "stage: GDB initialized");
   }
 
   // Override sleep AFTER avr_init and avr_gdb_init so SLEEP_MODE_IDLE remains
