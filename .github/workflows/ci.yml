@@ -369,6 +369,8 @@ jobs:
           set -e
           cat build-mega2560-probes/pw_transfer_probe.log
           echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
+          echo "=== Pigweed context assertion source ==="
+          sed -n '1340,1360p' third_party/pigweed/pw_transfer/context.cc || true
           if grep -q "PW_TRANSFER_PROBE_PASS" build-mega2560-probes/pw_transfer_probe.log; then
             exit 0
           fi
