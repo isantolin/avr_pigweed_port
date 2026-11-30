@@ -139,6 +139,12 @@ jobs:
         run: |
           bazel build //tools/pw_emu_avr:simavr_pty_runner
 
+      - name: Build pw_emu AVR test firmware images
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          cmake -S tools/pw_emu_avr -B build/pw_emu_avr -G Ninja
+          cmake --build build/pw_emu_avr --target pw_emu_test_firmware pw_emu_test_firmware_mega2560
+
       - name: Test pw_emu simavr runner and full pw_emu_avr suite
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
