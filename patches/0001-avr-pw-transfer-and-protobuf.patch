@@ -433,7 +433,6 @@ diff --git a/pw_rpc/public/pw_rpc/internal/config.h b/pw_rpc/public/pw_rpc/inter
 index 74f4ed0f86cfff85d5661f216319edf4d484ada1..ce44d2c9a7a737d16529976e5c2b24531548ee9e 100644
 --- a/pw_rpc/public/pw_rpc/internal/config.h
 +++ b/pw_rpc/public/pw_rpc/internal/config.h
- /// pw_rpc must yield the current thread when waiting for a callback to complete
 @@ -280,7 +280,11 @@ static_assert(
  /// packet size and for `pw::rpc::MaxSafePayloadSize()`. It is also used by test
  /// helpers that allocate RPC encoding buffers.
