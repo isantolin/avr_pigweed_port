@@ -53,6 +53,9 @@ cc_library(
         "stubs",
         "arduino_stubs",
     ],
+    deps = [
+        "@pigweed//pw_chrono:system_clock",
+    ],
 )
 
 cc_test(
