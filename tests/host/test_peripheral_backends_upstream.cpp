@@ -55,6 +55,20 @@ void TestDigitalIo() {
   assert(observed.value() == pw::digital_io::State::kActive);
   assert(pw_avr_bazel_test::pin_mode[11] == OUTPUT);
   assert(pw_avr_bazel_test::pin_value[11] == HIGH);
+
+  // InOut can operate on a pin whose direction is owned by another layer.
+  // SetState may update the output latch, but must not silently reconfigure it.
+  pw_avr_bazel_test::pin_mode[13] = INPUT_PULLUP;
+  pw_avr_bazel_test::pin_value[13] = HIGH;
+  pw::digital_io::ArduinoDigitalInOut shared_pin(
+      13U, true, pw::digital_io::State::kInactive, false);
+  assert(shared_pin.Enable().ok());
+  assert(pw_avr_bazel_test::pin_mode[13] == INPUT_PULLUP);
+  assert(shared_pin.SetState(pw::digital_io::State::kInactive).ok());
+  assert(pw_avr_bazel_test::pin_mode[13] == INPUT_PULLUP);
+  assert(pw_avr_bazel_test::pin_value[13] == LOW);
+  assert(shared_pin.Disable().ok());
+  assert(pw_avr_bazel_test::pin_mode[13] == INPUT_PULLUP);
 }
 
 void TestSpi() {
