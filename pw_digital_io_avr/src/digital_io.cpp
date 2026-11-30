@@ -72,7 +72,9 @@ Status ArduinoDigitalInOut::DoSetState(State state) {
   if (!enabled_) {
     return Status::FailedPrecondition();
   }
-  ::pinMode(pin_, OUTPUT);
+  if (configure_pin_) {
+    ::pinMode(pin_, OUTPUT);
+  }
   ::digitalWrite(pin_, (state == State::kActive) ? HIGH : LOW);
   return OkStatus();
 }
