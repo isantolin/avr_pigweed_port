@@ -39,7 +39,7 @@ avr_cc_binary(
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
-        "-std=gnu++20",
+        "-std=gnu++17",
         "-DF_CPU=16000000UL",
                 "-DARDUINO=10819",
         "-Os",
@@ -70,7 +70,10 @@ avr_cc_binary(
     ],
     deps = [
         "@pigweed//pw_bytes",
+        "@pigweed//pw_checksum",
+        "@pigweed//pw_containers:vector",
         "@pigweed//pw_hdlc:pw_hdlc",
+        "@pigweed//pw_result",
         "@pigweed//pw_span",
         "@pigweed//pw_status",
         "@pigweed//pw_stream",
@@ -94,7 +97,7 @@ avr_cc_binary(
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
-        "-std=gnu++20",
+        "-std=gnu++17",
         "-DF_CPU=16000000UL",
                 "-DARDUINO=10819",
         "-DPW_RPC_DYNAMIC_ALLOCATION=0",
@@ -161,7 +164,7 @@ avr_cc_binary(
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
-        "-std=gnu++20",
+        "-std=gnu++17",
         "-DF_CPU=16000000UL",
                 "-DARDUINO=10819",
         "-DPW_TRANSFER_COOPERATIVE=1",
@@ -223,7 +226,7 @@ avr_cc_binary(
     srcs = ["//tests:avr_stdlib_probe.cpp"],
     compatible_mcus = ["atmega2560"],
     copts = [
-        "-std=gnu++20",
+        "-std=gnu++17",
         "-Os",
         "-fno-exceptions",
         "-fno-rtti",
