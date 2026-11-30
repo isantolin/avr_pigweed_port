@@ -42,6 +42,7 @@ cc_library(
         "-Wno-undef",
         "-Wno-sign-compare",
         "-Wno-unused-parameter",
+        "-Wno-cast-qual",
     ],
     deps = ["@libelf_system//:libelf"],
 )
