@@ -35,6 +35,7 @@ avr_cc_binary(
     srcs = [
         "src/cxx_abi_stubs.cpp",
         "src/main.cpp",
+        "src/avr_uart_stream.h",
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
