@@ -138,7 +138,7 @@ Status DoUpdate(NativeSha256Context& ctx, ConstByteSpan data) {
     len -= to_copy;
 
     if (ctx.buffer_len == 64) {
-      Transform(ctx, ctx.buffer);
+      Transform(ctx, ctx.buffer.data());
       ctx.buffer_len = 0;
     }
   }
@@ -155,7 +155,7 @@ Status DoFinal(NativeSha256Context& ctx, ByteSpan out_digest) {
   ctx.buffer[ctx.buffer_len++] = 0x80;
   if (ctx.buffer_len > 56) {
     memset(&ctx.buffer[ctx.buffer_len], 0, 64 - ctx.buffer_len);
-    Transform(ctx, ctx.buffer);
+    Transform(ctx, ctx.buffer.data());
     ctx.buffer_len = 0;
   }
   memset(&ctx.buffer[ctx.buffer_len], 0, 56 - ctx.buffer_len);
@@ -164,7 +164,7 @@ Status DoFinal(NativeSha256Context& ctx, ByteSpan out_digest) {
   for (uint8_t i = 0; i < 8; ++i) {
     ctx.buffer[63 - i] = static_cast<uint8_t>(ctx.total_bits >> (i * 8));
   }
-  Transform(ctx, ctx.buffer);
+  Transform(ctx, ctx.buffer.data());
 
   // Store output digest (big endian)
   uint8_t* out = reinterpret_cast<uint8_t*>(out_digest.data());
