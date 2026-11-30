@@ -42,7 +42,7 @@ from serial import SerialException
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / 'pigweed.json'
 RUNNER_BIN = Path(os.environ.get('PW_EMU_AVR_RUNNER', ROOT / 'bazel-bin/tools/pw_emu_avr/simavr_pty_runner'))
-FIRMWARE_2560 = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware_mega2560.elf'
+FIRMWARE_2560 = Path(os.environ.get('PW_EMU_AVR_FIRMWARE', ROOT / 'bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf'))
 
 
 def _write_temp_config(directory: Path, pw_emu_cfg: dict[str, Any]) -> Path:
