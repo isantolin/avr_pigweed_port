@@ -122,6 +122,8 @@ void InitializeUart() {
 void EmitProgress(char marker) {
   while (!(UCSR0A & (1 << UDRE0))) {}
   UDR0 = static_cast<uint8_t>(marker);
+  while (!(UCSR0A & (1 << UDRE0))) {}
+  UDR0 = static_cast<uint8_t>('\n');
 }
 
 void EmitResult(bool success, uint8_t failure_code) {
@@ -332,6 +334,8 @@ int main() {
   // This keeps the combined client/server probe's stack below the Mega SRAM budget.
   std::byte source_buffer[32] {};
   std::byte output_buffer[64] {};
+  static_assert(sizeof(source_buffer) > PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE,
+                "transfer cancellation must span multiple chunks");
   static_assert(sizeof(client_encode) > sizeof(client_chunk));
   static_assert(sizeof(server_encode) > sizeof(server_chunk));
   static pw::transfer::Thread<1, 1> client_thread{
