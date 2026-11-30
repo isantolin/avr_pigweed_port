@@ -229,6 +229,10 @@ jobs:
           fi
           tail -n 20 build/build.log
 
+      - name: Build and link real avr-libstdcpp regression probe
+        run: |
+          cmake --build build --target avr_libstdcpp_probe.elf
+
       - name: Report SHA-256 stack usage
         run: |
           # Build a diagnostic-only object from Ninja's real compiler argv.
@@ -527,6 +531,8 @@ jobs:
             dist/PigweedAVR/src/pw_metric_metric_service_pwpb.cpp
             dist/PigweedAVR/src/pw_transfer_transfer_thread.cpp
             dist/PigweedAVR/src/array
+            dist/PigweedAVR/src/avr_libstdcpp_functexcept.cpp
+            dist/PigweedAVR/src/avr_libstdcpp_math.cpp
           )
           for required_file in "${required_files[@]}"; do
             if [ ! -s "$required_file" ]; then
@@ -551,7 +557,8 @@ jobs:
             exit 1
           fi
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -fsyntax-only -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
+            -D__cpp_lib_endian=201907L -fsyntax-only \
+            -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
           # Use the same modern AVR toolchain as the CMake port build. The
           # Arduino AVR core's bundled GCC 7.3 is too old for avr-libstdcpp.
           AVR_TOOLCHAIN_DIR="$(dirname "$(command -v avr-g++)")"
