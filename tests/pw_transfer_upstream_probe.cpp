@@ -701,13 +701,16 @@ int main() {
   if (!transfer_client.set_max_retries(1).ok()) MarkFailure(success, failure_code, 23);
   timeout_complete = false;
   // Keep the initial deadline nonzero so the server can dispatch the
-  // first request and establish its context before the client retries. All
-  // server responses are dropped below, so the retry budget still expires.
+  // first request and establish its context before the client retries. Give
+  // the server's 100 ms transfer timeout time to expire before the client's
+  // overall deadline; otherwise both deadlines race and the server context
+  // can remain active after the client reports DEADLINE_EXCEEDED. All server
+  // responses are dropped, so the retry budget still expires.
   auto timeout_result = transfer_client.Read(
       kTimeoutResourceId,
       timeout_output,
       OnTimeoutComplete,
-      pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
+      pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(250)),
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(10)));
   if (!timeout_result.ok()) {
     MarkFailure(success, failure_code, 24);
