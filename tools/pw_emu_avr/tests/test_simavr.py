@@ -41,7 +41,7 @@ from serial import SerialException
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / 'pigweed.json'
-RUNNER_BIN = Path(os.environ.get('PW_EMU_AVR_RUNNER', ROOT / 'build/pw_emu_avr/simavr_pty_runner'))
+RUNNER_BIN = Path(os.environ.get('PW_EMU_AVR_RUNNER', ROOT / 'bazel-bin/tools/pw_emu_avr/simavr_pty_runner'))
 FIRMWARE_328P = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware.elf'
 FIRMWARE_2560 = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware_mega2560.elf'
 
