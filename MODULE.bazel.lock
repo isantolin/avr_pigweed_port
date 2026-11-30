@@ -811,6 +811,61 @@
         }
       }
     },
+    "@@toolchains_avr+//cc:extensions.bzl%avr": {
+      "os:linux,arch:amd64": {
+        "bzlTransitiveDigest": "00ngu3OkmffJgvfL1SDe61OQuJabLZr/pYC5R1nu5dY=",
+        "usagesDigest": "I9bl3ff/1SNEd8bMFqHOqe+xuLwpJvR8is6jDDAyxYQ=",
+        "recordedInputs": [
+          "REPO_MAPPING:toolchains_avr+,bazel_tools bazel_tools"
+        ],
+        "generatedRepoSpecs": {
+          "avr_gcc_linux_x86": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "build_file": "@@toolchains_avr+//cc/toolchain:BUILD.distro_files",
+              "urls": [
+                "https://storage.googleapis.com/avr-toolchains/avr-toolchain-gcc15.2.0-libc2.3.1-binutils2.46.0_x86_64-unknown-debian.tar.xz"
+              ],
+              "strip_prefix": "usr/local/avr",
+              "sha256": "06e13a26b9ae812b686fc74eb4afa49e0d65c3e53c1f59e029d9f74ac893539f"
+            }
+          },
+          "avr_gcc_host_tools": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "build_file": "@@toolchains_avr+//cc/toolchain:BUILD.distro_files",
+              "urls": [
+                "https://storage.googleapis.com/avr-toolchains/avr-toolchain-gcc15.2.0-libc2.3.1-binutils2.46.0_x86_64-unknown-debian.tar.xz"
+              ],
+              "strip_prefix": "usr/local/avr",
+              "sha256": "06e13a26b9ae812b686fc74eb4afa49e0d65c3e53c1f59e029d9f74ac893539f"
+            }
+          },
+          "avr_gcc_linux_arm64": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "build_file": "@@toolchains_avr+//cc/toolchain:BUILD.distro_files",
+              "urls": [
+                "https://storage.googleapis.com/avr-toolchains/avr-toolchain-gcc15.2.0-libc2.3.1-binutils2.46.0_aarch64-unknown-debian.tar.xz"
+              ],
+              "strip_prefix": "usr/local/avr",
+              "sha256": "daa5e30ba9886a5ee9c8892efd293a2abcdfceca74141762f746da0eed5a71e9"
+            }
+          },
+          "avr_gcc_darwin_arm64": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "build_file": "@@toolchains_avr+//cc/toolchain:BUILD.distro_files",
+              "urls": [
+                "https://storage.googleapis.com/avr-toolchains/avr-toolchain-gcc15.2.0-libc2.3.1-binutils2.46.0_aarch64-unknown-darwin.tar.xz"
+              ],
+              "strip_prefix": "usr/local/avr",
+              "sha256": "cc0e8a388d661b0e8cc936e1647ec803ec04c37817dc791af9f2d26dd1187434"
+            }
+          }
+        }
+      }
+    },
     "@@yq.bzl+//yq:extensions.bzl%yq": {
       "general": {
         "bzlTransitiveDigest": "tDqk+ntWTdxNAWPDjRY1uITgHbti2jcXR5ZdinltBs0=",
