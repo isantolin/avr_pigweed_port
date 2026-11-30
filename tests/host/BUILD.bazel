@@ -40,10 +40,9 @@ cc_test(
     deps = ["//pw_log_avr:pw_log_avr"],
 )
 
-
-// Host-side regression coverage for the AVR timer, SPI, GPIO, transfer
-// registration and atomic compatibility backends. These are host-only tests;
-// none of these sources are linked into production firmware.
+# Host-side regression coverage for the AVR timer, SPI, GPIO, transfer
+# registration and atomic compatibility backends. These are host-only tests;
+# none of these sources are linked into production firmware.
 cc_library(
     name = "host_backend_test_stubs",
     hdrs = glob([
