@@ -231,6 +231,7 @@ target_link_libraries(pw_transfer PUBLIC pw_sync.no_lock)
 target_compile_definitions(pw_transfer.core PUBLIC
   PW_TRANSFER_COOPERATIVE=1
   PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2
+  PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=24
 )
 target_compile_definitions(pw_transfer PUBLIC
   PW_TRANSFER_COOPERATIVE=1
