@@ -265,6 +265,62 @@ jobs:
           fi
           tail -n 30 build-mega2560-probes/transfer-build.log
 
+      - name: Report ATmega2560 transfer probe stack usage
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import shlex
+          import subprocess
+
+          commands = subprocess.check_output(
+              ["ninja", "-C", "build-mega2560-probes", "-t", "commands"],
+              text=True,
+          ).splitlines()
+          argv = None
+          for command in commands:
+              candidate = shlex.split(command)
+              if any(arg.endswith("pw_transfer_upstream_probe.cpp") for arg in candidate):
+                  argv = candidate
+                  break
+          if argv is None:
+              raise SystemExit("Could not find pw_transfer probe compile command")
+
+          compiler_index = next(
+              (i for i, arg in enumerate(argv)
+               if pathlib.Path(arg).name == "avr-g++"),
+              None,
+          )
+          if compiler_index is None:
+              raise SystemExit(f"Unexpected AVR compiler command: {argv[:8]}")
+          argv = argv[compiler_index:]
+
+          clean = []
+          skip_next = False
+          for arg in argv:
+              if skip_next:
+                  skip_next = False
+                  continue
+              if arg in ("-MF", "-MT", "-MQ"):
+                  skip_next = True
+                  continue
+              if arg == "-o":
+                  clean.extend(["-o", "/tmp/pw_transfer_stack_usage.o"])
+                  skip_next = True
+                  continue
+              if arg == "-flto" or arg.startswith("-flto="):
+                  continue
+              clean.append(arg)
+
+          clean.extend(["-fno-lto", "-fstack-usage"])
+          print("Running transfer probe stack diagnostic:", shlex.join(clean))
+          subprocess.run(clean, check=True)
+          report = pathlib.Path("/tmp/pw_transfer_stack_usage.su")
+          if not report.is_file() or report.stat().st_size == 0:
+              matches = list(pathlib.Path("/tmp").glob("*.su"))
+              raise SystemExit(f"Transfer stack report missing; found: {matches}")
+          print(report.read_text())
+          PY
+
       - name: Report and archive ATmega2560 transfer memory map
         if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
