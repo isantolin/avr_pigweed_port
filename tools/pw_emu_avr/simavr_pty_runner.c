@@ -2497,6 +2497,7 @@ int main(int argc, char **argv) {
   struct avr_t *avr = avr_make_mcu_by_name(mcu);
   if (!avr) {
     fprintf(stderr, "Unknown simavr MCU: %s\n", mcu);
+    write_startup_error_file(channels_file_path, "Unknown simavr MCU");
     return 2;
   }
   avr->frequency = frequency;
@@ -2506,6 +2507,7 @@ int main(int argc, char **argv) {
   avr->log = (uint8_t)((unsigned)g_log_level & 0x0FU);
   if (avr_init(avr) != 0) {
     fprintf(stderr, "Unable to initialize MCU: %s\n", mcu);
+    write_startup_error_file(channels_file_path, "Unable to initialize MCU");
     avr_terminate(avr);
     return 1;
   }
@@ -2516,12 +2518,14 @@ int main(int argc, char **argv) {
 
   if (firmware_path) {
     if (load_firmware_image(avr, firmware_path, frequency) != 0) {
+      write_startup_error_file(channels_file_path, "Unable to load firmware image");
       avr_terminate(avr);
       return 1;
     }
   }
   if (eeprom_path) {
     if (load_eeprom_image(avr, eeprom_path) != 0) {
+      write_startup_error_file(channels_file_path, "Unable to load EEPROM image");
       avr_terminate(avr);
       return 1;
     }
@@ -2533,6 +2537,11 @@ int main(int argc, char **argv) {
 
   for (size_t i = 0; i < uart_spec_count; ++i) {
     if (init_uart_channel(avr, mcu, &uart_specs[i], &g_uarts[i]) != 0) {
+      char startup_error[160];
+      (void)snprintf(startup_error, sizeof(startup_error),
+                     "Unable to initialize UART channel %s (id %c)",
+                     uart_specs[i].name, uart_specs[i].uart_id);
+      write_startup_error_file(channels_file_path, startup_error);
       g_uart_count = i;
       close_uart_channels();
       avr_terminate(avr);
@@ -2604,6 +2613,7 @@ int main(int argc, char **argv) {
 
   if (channels_file_path) {
     if (write_channels_file(channels_file_path, mcu, frequency) != 0) {
+      write_startup_error_file(channels_file_path, "Unable to write channels metadata");
       if (avr->gdb) {
         avr_deinit_gdb(avr);
       }
