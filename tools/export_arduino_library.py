@@ -484,6 +484,16 @@ def export_library(dest_dir: Path):
         if fuchsia_include.exists():
             shutil.copytree(fuchsia_include, src_dir, dirs_exist_ok=True)
 
+    # Copy the small compiled avr-libstdcpp support sources as Arduino
+    # translation units. Do not export runtime/new.cpp or runtime/atomic.cpp:
+    # the Bridge remains heap-free and pw_metric_avr owns atomic shims.
+    stdcpp_sources = REPO_ROOT / "third_party" / "avr-libstdcpp" / "src"
+    for source_file in sorted(stdcpp_sources.glob("*.cc")):
+        shutil.copy2(
+            source_file,
+            src_dir / f"avr_libstdcpp_{source_file.stem}.cpp",
+        )
+
     # Copy avr-libstdcpp versioned trees
     for gcc_ver in ["gcc10", "gcc12", "gcc13", "gcc15", "gcc16"]:
         gcc_path = REPO_ROOT / "third_party" / "avr-libstdcpp" / gcc_ver
@@ -552,13 +562,27 @@ void loop() {
     )
 
 
-_PORT_FORBIDDEN_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("#include <array>", re.compile(r"#\s*include\s*<array>")),
+# Static/fixed-capacity containers are valid on AVR. In particular,
+# std::array and Pigweed's bounded pw::Vector must not be rejected here.
+# Dynamic standard containers remain forbidden in production-owned sources.
+_PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("#include <vector>", re.compile(r"#\s*include\s*<vector>")),
-    ("std::array", re.compile(r"\bstd::array\b")),
+    ("#include <string>", re.compile(r"#\s*include\s*<string>")),
+    ("#include <deque>", re.compile(r"#\s*include\s*<deque>")),
+    ("#include <list>", re.compile(r"#\s*include\s*<list>")),
+    ("#include <map>", re.compile(r"#\s*include\s*<map>")),
+    ("#include <set>", re.compile(r"#\s*include\s*<set>")),
     ("std::vector", re.compile(r"\bstd::vector\b")),
-    ("pw_containers/vector.h", re.compile(r'pw_containers/vector\.h')),
-    ("pw::Vector", re.compile(r"\bpw::Vector\b")),
+    ("std::string", re.compile(r"\bstd::string\b")),
+    ("std::deque", re.compile(r"\bstd::deque\b")),
+    ("std::list", re.compile(r"\bstd::list\b")),
+    ("std::map", re.compile(r"\bstd::map\b")),
+    ("std::set", re.compile(r"\bstd::set\b")),
+    ("std::unordered_map", re.compile(r"\bstd::unordered_map\b")),
+    ("std::unordered_set", re.compile(r"\bstd::unordered_set\b")),
+    ("std::unique_ptr", re.compile(r"\bstd::unique_ptr\b")),
+    ("std::shared_ptr", re.compile(r"\bstd::shared_ptr\b")),
+    ("std::function", re.compile(r"\bstd::function\b")),
 )
 
 _HOSTED_STL_INCLUDE_RE = re.compile(
@@ -576,8 +600,11 @@ def _strip_cpp_comments(text: str) -> str:
 
 
 def audit_export_no_hosted_stl(dest_dir: Path) -> None:
-    """Enforce Option A AVR policy: zero STL containers/pw::Vector in port code,
-    and zero hosted/dynamic STL includes in exported Arduino .cpp translation units."""
+    """Reject heap-backed standard containers and hosted runtime headers.
+
+    Freestanding/fixed-capacity facilities such as std::array and Pigweed's
+    bounded pw::Vector are supported and intentionally allowed.
+    """
     violations: list[str] = []
 
     port_owned_files = (
@@ -597,7 +624,7 @@ def audit_export_no_hosted_stl(dest_dir: Path) -> None:
             continue
         cleaned = _strip_cpp_comments(path.read_text(encoding="utf-8", errors="ignore"))
         for lineno, line in enumerate(cleaned.splitlines(), start=1):
-            for label, pattern in _PORT_FORBIDDEN_STL_PATTERNS:
+            for label, pattern in _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS:
                 if pattern.search(line):
                     violations.append(f"{path}:{lineno}: forbidden AVR port token '{label}'")
 
