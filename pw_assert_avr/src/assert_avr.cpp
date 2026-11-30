@@ -15,10 +15,10 @@ pw_assert_avr_PanicHook g_panic_hook = nullptr;
 void TxChar(char c) {
 #if defined(UDR0)
   while (!(UCSR0A & (1 << UDRE0))) {}
-  UDR0 = static_cast<uint8_t>(c);
+  UDR0 = static_cast<std::uint8_t>(c);
 #elif defined(UDR1)
   while (!(UCSR1A & (1 << UDRE1))) {}
-  UDR1 = static_cast<uint8_t>(c);
+  UDR1 = static_cast<std::uint8_t>(c);
 #else
   (void)c;
 #endif
@@ -50,7 +50,7 @@ void TxInt(int value) {
   }
 
   std::array<char, sizeof(unsigned int) * 3U + 1U> buf{};
-  size_t i = 0U;
+  std::size_t i = 0U;
   do {
     buf[i++] = static_cast<char>('0' + (magnitude % 10U));
     magnitude /= 10U;
