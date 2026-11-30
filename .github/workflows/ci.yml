@@ -378,14 +378,16 @@ jobs:
 
           # Re-run the stuck image and attach GDB to capture the exact AVR PC
           # and call stack instead of inferring the blocked Poll path.
-          simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf \
+          simavr -g -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf \
             > build-mega2560-probes/pw_transfer_gdb_simavr.log 2>&1 &
           simavr_pid=$!
           sleep 2
           set +e
+          ss -ltnp || true
           timeout 8s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
-            -ex "target remote :1234" \
-            -ex "interrupt" \
+            -ex "set remotetimeout 2" \
+            -ex "set debug remote 1" \
+            -ex "target remote localhost:1234" \
             -ex "bt" \
             -ex "info registers" \
             -ex "x/12i \$pc" \
@@ -397,6 +399,19 @@ jobs:
           kill "${simavr_pid}" 2>/dev/null || true
           wait "${simavr_pid}" 2>/dev/null || true
           exit 1
+
+      - name: Upload transfer probe GDB diagnostics
+        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_1BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: atmega2560-transfer-gdb-diagnostics
+          path: |
+            build-mega2560-probes/pw_transfer_probe.log
+            build-mega2560-probes/pw_transfer_gdb.log
+            build-mega2560-probes/pw_transfer_gdb_simavr.log
+            build-mega2560-probes/pw_transfer_upstream_probe.map
+            build-mega2560-probes/transfer-build.log
+          if-no-files-found: warn
 
       - name: Run Pigweed AVR Test Suite in simavr
         run: |
