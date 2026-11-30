@@ -25,16 +25,16 @@
 #include <termios.h>
 #include <unistd.h>
 
-#include "avr_adc.h"
-#include "avr_eeprom.h"
-#include "avr_ioport.h"
-#include "avr_uart.h"
-#include "sim_avr.h"
-#include "sim_elf.h"
-#include "sim_gdb.h"
-#include "sim_hex.h"
-#include "sim_io.h"
-#include "sim_irq.h"
+#include "simavr/avr_adc.h"
+#include "simavr/avr_eeprom.h"
+#include "simavr/avr_ioport.h"
+#include "simavr/avr_uart.h"
+#include "simavr/sim_avr.h"
+#include "simavr/sim_elf.h"
+#include "simavr/sim_gdb.h"
+#include "simavr/sim_hex.h"
+#include "simavr/sim_io.h"
+#include "simavr/sim_irq.h"
 
 enum {
   MAX_UART_CHANNELS = 4,
@@ -2332,6 +2332,25 @@ static void usage(const char *program) {
           program);
 }
 
+static void write_startup_error_file(const char *channels_file_path,
+                                      const char *message) {
+  if (!channels_file_path || !message) {
+    return;
+  }
+  char error_path[4096];
+  const int written =
+      snprintf(error_path, sizeof(error_path), "%s.error", channels_file_path);
+  if (written < 0 || (size_t)written >= sizeof(error_path)) {
+    return;
+  }
+  FILE *file = fopen(error_path, "w");
+  if (!file) {
+    return;
+  }
+  (void)fprintf(file, "%s\n", message);
+  (void)fclose(file);
+}
+
 int main(int argc, char **argv) {
   const char *firmware_path = NULL;
   const char *eeprom_path = NULL;
@@ -2478,6 +2497,7 @@ int main(int argc, char **argv) {
   struct avr_t *avr = avr_make_mcu_by_name(mcu);
   if (!avr) {
     fprintf(stderr, "Unknown simavr MCU: %s\n", mcu);
+    write_startup_error_file(channels_file_path, "Unknown simavr MCU");
     return 2;
   }
   avr->frequency = frequency;
@@ -2487,6 +2507,7 @@ int main(int argc, char **argv) {
   avr->log = (uint8_t)((unsigned)g_log_level & 0x0FU);
   if (avr_init(avr) != 0) {
     fprintf(stderr, "Unable to initialize MCU: %s\n", mcu);
+    write_startup_error_file(channels_file_path, "Unable to initialize MCU");
     avr_terminate(avr);
     return 1;
   }
@@ -2497,12 +2518,14 @@ int main(int argc, char **argv) {
 
   if (firmware_path) {
     if (load_firmware_image(avr, firmware_path, frequency) != 0) {
+      write_startup_error_file(channels_file_path, "Unable to load firmware image");
       avr_terminate(avr);
       return 1;
     }
   }
   if (eeprom_path) {
     if (load_eeprom_image(avr, eeprom_path) != 0) {
+      write_startup_error_file(channels_file_path, "Unable to load EEPROM image");
       avr_terminate(avr);
       return 1;
     }
@@ -2514,6 +2537,11 @@ int main(int argc, char **argv) {
 
   for (size_t i = 0; i < uart_spec_count; ++i) {
     if (init_uart_channel(avr, mcu, &uart_specs[i], &g_uarts[i]) != 0) {
+      char startup_error[160];
+      (void)snprintf(startup_error, sizeof(startup_error),
+                     "Unable to initialize UART channel %s (id %c)",
+                     uart_specs[i].name, uart_specs[i].uart_id);
+      write_startup_error_file(channels_file_path, startup_error);
       g_uart_count = i;
       close_uart_channels();
       avr_terminate(avr);
@@ -2523,11 +2551,36 @@ int main(int argc, char **argv) {
   }
 
   if (monitor_port >= 0) {
-    g_monitor.listen_fd =
-        create_loopback_listener((uint16_t)monitor_port, &g_monitor.port);
+    /*
+     * The Python launcher allocates the GDB port before this process starts.
+     * Its reservation socket is necessarily closed before exec, so a port-0
+     * monitor bind can receive that same ephemeral port. In that case GDB
+     * initialization below fails with EADDRINUSE and the emulator exits
+     * before publishing channels.json. Retry monitor allocation when the
+     * kernel selected the reserved GDB port.
+     */
+    for (unsigned attempt = 0; attempt < 16U; ++attempt) {
+      g_monitor.listen_fd =
+          create_loopback_listener((uint16_t)monitor_port, &g_monitor.port);
+      if (g_monitor.listen_fd < 0) {
+        break;
+      }
+      if (g_gdb_port == 0 || g_monitor.port != (uint16_t)g_gdb_port) {
+        break;
+      }
+      close(g_monitor.listen_fd);
+      g_monitor.listen_fd = -1;
+    }
     if (g_monitor.listen_fd < 0) {
-      fprintf(stderr, "Unable to open monitor socket on port %d: %s\n",
+      fprintf(stderr,
+              "Unable to open monitor socket on a port distinct from GDB "
+              "(requested %d): %s\n",
               monitor_port, strerror(errno));
+      char startup_error[192];
+      (void)snprintf(startup_error, sizeof(startup_error),
+                     "Unable to open monitor socket (requested %d): %s",
+                     monitor_port, strerror(errno));
+      write_startup_error_file(channels_file_path, startup_error);
       close_uart_channels();
       avr_terminate(avr);
       return 1;
@@ -2539,6 +2592,11 @@ int main(int argc, char **argv) {
     if (avr_gdb_init(avr) != 0) {
       fprintf(stderr, "Unable to initialize simavr GDB server on port %d\n",
               g_gdb_port);
+      char startup_error[160];
+      (void)snprintf(startup_error, sizeof(startup_error),
+                     "Unable to initialize simavr GDB server on port %d",
+                     g_gdb_port);
+      write_startup_error_file(channels_file_path, startup_error);
       close_monitor_server();
       close_uart_channels();
       avr_terminate(avr);
@@ -2555,6 +2613,7 @@ int main(int argc, char **argv) {
 
   if (channels_file_path) {
     if (write_channels_file(channels_file_path, mcu, frequency) != 0) {
+      write_startup_error_file(channels_file_path, "Unable to write channels metadata");
       if (avr->gdb) {
         avr_deinit_gdb(avr);
       }

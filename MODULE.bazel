@@ -26,3 +26,42 @@ local_path_override(
     module_name = "pigweed",
     path = "third_party/pigweed",
 )
+
+# Transitional only: consume Ubuntu's packaged SimAVR. Headers are exposed as
+# declared virtual include inputs instead of adding /usr/include to compiler
+# search paths. Replace this with a pinned source-built dependency before
+# claiming hermeticity.
+new_local_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:local.bzl",
+    "new_local_repository",
+)
+
+new_local_repository(
+    name = "simavr_system",
+    path = "/usr",
+    build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
+
+cc_import(
+    name = "simavr_shared",
+    shared_library = "lib/x86_64-linux-gnu/libsimavr.so",
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "simavr_headers",
+    hdrs = glob(["include/simavr/**/*.h"]),
+    strip_include_prefix = "include",
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "simavr",
+    deps = [
+        ":simavr_headers",
+        ":simavr_shared",
+    ],
+    visibility = ["//visibility:public"],
+)
+""",
+)

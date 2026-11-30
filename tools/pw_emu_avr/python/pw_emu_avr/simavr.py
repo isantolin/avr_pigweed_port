@@ -97,6 +97,16 @@ class SimavrLauncher(Launcher):
             return int(sock.getsockname()[1])
 
     def _resolve_executable(self) -> str:
+        override = os.environ.get('PW_EMU_AVR_RUNNER')
+        if override:
+            candidate = Path(override).expanduser().resolve()
+            if not candidate.is_file():
+                raise RunError(
+                    'simavr',
+                    f'PW_EMU_AVR_RUNNER does not name an executable file: {candidate}',
+                )
+            return str(candidate)
+
         raw = self._config.get_target_emu(['executable'])
         if not raw:
             raw = self._config.get_emu(['executable'], optional=False)
@@ -209,7 +219,7 @@ class SimavrLauncher(Launcher):
         args: str | None = None,
     ) -> list[str]:
         # Remove stale metadata from any prior interrupted run in the same wdir.
-        for stale in ('channels.json', 'diagnostics.json'):
+        for stale in ('channels.json', 'channels.json.error', 'diagnostics.json'):
             try:
                 self._path(stale).unlink()
             except FileNotFoundError:
@@ -292,6 +302,16 @@ class SimavrLauncher(Launcher):
         while not channels_file.is_file():
             process = self._handles.procs.get(self._emu)
             if process is not None and not self._is_pid_alive(process.pid):
+                error_file = self._path('channels.json.error')
+                if error_file.is_file():
+                    try:
+                        detail = error_file.read_text(encoding='utf-8').strip()
+                    except OSError as err:
+                        detail = f'could not read simulator startup diagnostics: {err}'
+                    raise RunError(
+                        'simavr',
+                        f'simavr exited before publishing channels metadata: {detail}',
+                    )
                 raise RunError('simavr', 'simavr exited before publishing channels metadata')
             if time.monotonic() >= deadline:
                 self._stop_procs()

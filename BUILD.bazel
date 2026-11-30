@@ -1,4 +1,5 @@
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
+    "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])

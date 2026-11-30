@@ -8,7 +8,7 @@
 // Use the pinned upstream chrono facade in host backend tests as well. The
 // prior scalar time_point stub could not compile the real pw::chrono::SystemTimer
 // API (which uses std::chrono::time_point and duration).
-#include "../../../third_party/pigweed/pw_chrono/public/pw_chrono/system_clock.h"
+#include "pw_chrono/system_clock.h"
 
 namespace pw {
 
