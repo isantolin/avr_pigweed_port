@@ -429,22 +429,6 @@ index 83ae23de452b392d49b97ed38339619278cabc1e..df10593972fc5f65eaef5f4b4f202870
          const bool callback_replaced = proto_on_next != nullptr;
          if (active_locked() && id() == original_id && !callback_replaced) {
            restore_on_next(std::move(proto_on_next_local));
-diff --git a/pw_rpc/public/pw_rpc/internal/config.h b/pw_rpc/public/pw_rpc/internal/config.h
-index 74f4ed0f86cfff85d5661f216319edf4d484ada1..ce44d2c9a7a737d16529976e5c2b24531548ee9e 100644
---- a/pw_rpc/public/pw_rpc/internal/config.h
-+++ b/pw_rpc/public/pw_rpc/internal/config.h
-@@ -280,7 +280,11 @@ static_assert(
- /// packet size and for `pw::rpc::MaxSafePayloadSize()`. It is also used by test
- /// helpers that allocate RPC encoding buffers.
- #ifndef PW_RPC_ENCODING_BUFFER_SIZE_BYTES
-+#if defined(__AVR__) || defined(ARDUINO_ARCH_AVR)
-+#define PW_RPC_ENCODING_BUFFER_SIZE_BYTES 256
-+#else
- #define PW_RPC_ENCODING_BUFFER_SIZE_BYTES 512
-+#endif
- #endif  // PW_RPC_ENCODING_BUFFER_SIZE_BYTES
- 
- /// The log level to use for this module. Logs below this level are omitted.
 diff --git a/pw_stream/memory_stream.cc b/pw_stream/memory_stream.cc
 index 1a0de5181d21ba49108c09c56f1da96841bf7f45..73cb870fb989ec4c9b090f31bf8ba4eae28b7b86 100644
 --- a/pw_stream/memory_stream.cc
