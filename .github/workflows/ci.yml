@@ -167,11 +167,10 @@ jobs:
             @pigweed//pw_metric:metric_service_nanopb \
             @pigweed//pw_transfer:transfer_pwpb \
             @pigweed//pw_transfer:transfer_raw_rpc
-          # raw_rpc_proto_library exposes generated headers through action outputs,
-          # not the target DefaultInfo files returned by cquery --output=files.
-          rpc_header="$(find bazel-out -name 'rpc_probe.raw_rpc.pb.h' -print -quit)"
-          test -n "$rpc_header"
-          test -s "$rpc_header"
+          # This generator contributes CcInfo but does not expose generated headers
+          # through DefaultInfo. The Bazel build above plus the dependent AVR RPC
+          # probe build below validate generation and consumption without guessing
+          # internal output paths.
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_rpc_upstream_probe_mega2560
           test -s bazel-bin/pw_rpc_upstream_probe_mega2560.elf
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_transfer_upstream_probe_mega2560
