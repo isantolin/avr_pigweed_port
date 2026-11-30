@@ -1,4 +1,15 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
 package(default_visibility = ["//visibility:public"])
+
+# AVR libatomic shims used by upstream pw_metric on 8-bit targets.
+# The AVR compiler defines __AVR__; host-only test builds must opt in
+# explicitly with PW_METRIC_AVR_HOST_TEST in their own test target.
+cc_library(
+    name = "pw_metric_avr",
+    srcs = ["src/atomic_avr.cpp"],
+    copts = ["-fno-lto"],
+)
 
 # Host-only atomic shim regression coverage. Production AVR compilation is
 # separately gated by __AVR__; the test target opts into its host fallback.
