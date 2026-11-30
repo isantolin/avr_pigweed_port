@@ -246,42 +246,42 @@ jobs:
           echo "ATmega2560 firmware static SRAM remaining before stack/heap: $((8192-DATA_BYTES)) bytes"
           test "$DATA_BYTES" -le 6144
 
-      - name: Build upstream pw_transfer probe (ATmega1284P)
+      - name: Build upstream pw_transfer and pw_rpc probes (ATmega2560)
         run: |
-          cmake -B build-transfer -G Ninja \
+          cmake -B build-mega2560-probes -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-            -DAVR_MCU=atmega1284p \
+            -DAVR_MCU=atmega2560 \
             -DAVR_F_CPU=16000000UL \
             -DAVR_CRC32_IMPL=${{ matrix.crc_impl }} \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          if ! cmake --build build-transfer --target pw_transfer_upstream_probe.elf pw_rpc_upstream_probe.elf > build-transfer/transfer-build.log 2>&1; then
-            tail -n 160 build-transfer/transfer-build.log
+          if ! cmake --build build-mega2560-probes --target pw_transfer_upstream_probe.elf pw_rpc_upstream_probe.elf > build-mega2560-probes/transfer-build.log 2>&1; then
+            tail -n 160 build-mega2560-probes/transfer-build.log
             exit 1
           fi
-          tail -n 30 build-transfer/transfer-build.log
+          tail -n 30 build-mega2560-probes/transfer-build.log
 
-      - name: Run upstream pw_rpc unary and bidirectional probe (ATmega1284P)
+      - name: Run upstream pw_rpc unary and bidirectional probe (ATmega2560)
         run: |
-          # The two-endpoint HDLC/RPC probe needs more SRAM than ATmega328P.
+          # Run the complete two-endpoint HDLC/RPC probe on the supported ATmega2560 target.
           set +e
-          timeout 5s simavr -m atmega1284p build-transfer/pw_rpc_upstream_probe.elf > build-transfer/pw_rpc_probe.log 2>&1
+          timeout 5s simavr -m atmega2560 build-mega2560-probes/pw_rpc_upstream_probe.elf > build-mega2560-probes/pw_rpc_probe.log 2>&1
           simavr_status=$?
           set -e
-          cat build-transfer/pw_rpc_probe.log
+          cat build-mega2560-probes/pw_rpc_probe.log
           echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          grep -q "PW_RPC_PROBE_PASS" build-transfer/pw_rpc_probe.log
+          grep -q "PW_RPC_PROBE_PASS" build-mega2560-probes/pw_rpc_probe.log
 
-      - name: Run cooperative pw_transfer probe (ATmega1284P)
+      - name: Run cooperative pw_transfer probe (ATmega2560)
         run: |
           # The UART marker is emitted only after all transfer assertions.
           set +e
-          timeout 5s simavr -m atmega1284p build-transfer/pw_transfer_upstream_probe.elf > build-transfer/pw_transfer_probe.log 2>&1
+          timeout 5s simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf > build-mega2560-probes/pw_transfer_probe.log 2>&1
           simavr_status=$?
           set -e
-          cat build-transfer/pw_transfer_probe.log
+          cat build-mega2560-probes/pw_transfer_probe.log
           echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          grep -q "PW_TRANSFER_PROBE_PASS" build-transfer/pw_transfer_probe.log
+          grep -q "PW_TRANSFER_PROBE_PASS" build-mega2560-probes/pw_transfer_probe.log
 
       - name: Run Pigweed AVR Test Suite in simavr
         run: |
