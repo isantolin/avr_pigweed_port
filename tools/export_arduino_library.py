@@ -451,25 +451,30 @@ def export_library(dest_dir: Path):
     shutil.copytree(raw_rpc_path / "public", src_dir, dirs_exist_ok=True)
     shutil.copy2(raw_rpc_path / "method.cc", src_dir / "pw_rpc_raw_method.cpp")
 
-    # Export the same no-lock synchronization backend selected by the Bazel AVR build. pw_sync/mutex.h still includes its backend header from
-    # some upstream RPC translation units even when the global RPC mutex is
-    # disabled; omitting this header makes the Arduino export select the
-    # unavailable native backend.
-    sync_root = PW_ROOT / "pw_sync"
-    no_lock_backend_dirs = [
-        path for path in sync_root.rglob("pw_sync_backend")
-        if "no_lock" in path.parts and path.is_dir()
-    ]
-    if len(no_lock_backend_dirs) != 1:
-        raise RuntimeError(
-            "Expected exactly one upstream pw_sync no_lock backend directory; "
-            f"found {len(no_lock_backend_dirs)}"
-        )
-    shutil.copytree(no_lock_backend_dirs[0], src_dir / "pw_sync_backend", dirs_exist_ok=True)
-    if not (src_dir / "pw_sync_backend" / "mutex_native.h").is_file():
+    # Export the upstream bare-metal mutex backend selected for the AVR
+    # (os:none) target. pw_sync:no_lock is only the NoLock utility header; it
+    # is not a mutex backend and does not provide mutex_native.h.
+    sync_backend_root = PW_ROOT / "pw_sync_baremetal"
+    sync_public = sync_backend_root / "public"
+    sync_overrides = sync_backend_root / "public_overrides" / "pw_sync_backend"
+    required_sync_headers = (
+        sync_public / "pw_sync_baremetal" / "mutex_native.h",
+        sync_public / "pw_sync_baremetal" / "mutex_inline.h",
+        sync_overrides / "mutex_native.h",
+        sync_overrides / "mutex_inline.h",
+    )
+    missing_sync_headers = [path for path in required_sync_headers if not path.is_file()]
+    if missing_sync_headers:
         raise FileNotFoundError(
-            "The selected pw_sync no_lock backend does not provide mutex_native.h"
+            "Pinned upstream pw_sync_baremetal mutex backend is incomplete: "
+            + ", ".join(str(path) for path in missing_sync_headers)
         )
+    shutil.copytree(sync_public, src_dir, dirs_exist_ok=True)
+    shutil.copytree(
+        sync_backend_root / "public_overrides",
+        src_dir,
+        dirs_exist_ok=True,
+    )
 
     # Arduino compiles every exported translation unit independently. Several
     # upstream RPC sources include pw_sync/mutex.h directly, so defining the
