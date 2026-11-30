@@ -102,7 +102,7 @@ This status is based on the repository files inspected on this date. It records 
 
 ### CI boundary
 
-The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, the host simavr PTY runner, and lockfile reproducibility check. The runner's SimAVR headers and shared library are exposed through a local Bazel external repository rooted at `/usr`; this removes absolute include/library paths from compiler actions but remains tied to the Ubuntu runner image and is not hermetic. CI separately installs `cmake`, `ninja-build`, AVR GCC, SimAVR and protocol tooling; CMake still builds AVR firmware and pw_emu test-firmware images, while the Python pw_emu suite is still invoked directly. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
+The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, the host simavr PTY runner, and lockfile reproducibility check. The AVR application firmware, test runner, and both upstream RPC/transfer probes are configured for ATmega2560; ATmega1284P is not an alternate integration target. The runner's SimAVR headers and shared library are exposed through a local Bazel external repository rooted at `/usr`; this removes absolute include/library paths from compiler actions but remains tied to the Ubuntu runner image and is not hermetic. CI separately installs `cmake`, `ninja-build`, AVR GCC, SimAVR and protocol tooling; CMake still builds AVR firmware and pw_emu test-firmware images, while the Python pw_emu suite is still invoked directly. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
 
 ### Remaining work, in execution order
 
@@ -116,7 +116,7 @@ The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic
 
 ### Completion gate
 
-Pure Bazel is complete only when a clean checkout can build, test, simulate, generate protocol code, export the Arduino library and produce resource reports using Bazel alone. No CMake fallback, direct `avr-g++` build path, or undocumented generated-file side effect may remain. Both CRC32 variants must pass. ATmega2560 remains the minimum supported application target; smaller AVR targets are allowed only for documented isolated probes.
+Pure Bazel is complete only when a clean checkout can build, test, simulate, generate protocol code, export the Arduino library and produce resource reports using Bazel alone. No CMake fallback, direct `avr-g++` build path, or undocumented generated-file side effect may remain. Both CRC32 variants must pass. ATmega2560 is the sole supported and validated MCU target; smaller AVR targets are not accepted as alternate probes.
 
 
 ## Incremental migration record — host backend tests
