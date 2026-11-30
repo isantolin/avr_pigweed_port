@@ -19,7 +19,7 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 ## Bazel AVR toolchain integration
 
-The pw_emu ATmega2560 firmware now uses the upstream [toolchains_avr](https://registry.bazel.build/modules/toolchains_avr) Bzlmod module (version 0.1.2). Bazel selects the supported MCU through the root `//:atmega2560` platform; the module provides the AVR C/C++ compiler toolchain and emits ELF, HEX, disassembly, and size outputs. The former hand-written AVR compiler archive and compiler action have been removed.
+The pw_emu ATmega2560 firmware now uses the upstream [toolchains_avr](https://registry.bazel.build/modules/toolchains_avr) Bzlmod module (version 0.1.2). Bazel selects the supported MCU through the root `//:atmega2560` platform; the module provides the AVR C/C++ compiler toolchain and emits ELF and HEX outputs. The former hand-written AVR compiler archive and compiler action have been removed.
 
 Build the simulator firmware with:
 
