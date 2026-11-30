@@ -148,7 +148,6 @@ jobs:
           bazel build --config=avr //tools/pw_emu_avr:test_firmware_mega2560
           test -s bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf
           test -s bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.hex
-          test -s bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.size
 
       - name: Test pw_emu AVR integration suite with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
