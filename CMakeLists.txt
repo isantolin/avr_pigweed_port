@@ -18,6 +18,7 @@ set(AVR_CRC32_IMPL "PW_CHECKSUM_CRC32_4BITS" CACHE STRING
 add_compile_definitions(PW_CHECKSUM_CRC32_DEFAULT_IMPL=${AVR_CRC32_IMPL})
 add_compile_definitions(__cpp_lib_endian=201907L)
 add_compile_definitions(PW_RPC_DYNAMIC_ALLOCATION=0)
+add_compile_definitions(PW_RPC_ENCODING_BUFFER_SIZE_BYTES=256)
 
 # 2. Locate Pigweed root and import its CMake utilities
 set(PW_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pigweed")
