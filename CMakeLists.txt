@@ -23,6 +23,21 @@ add_compile_definitions(PW_RPC_DYNAMIC_ALLOCATION=0)
 set(PW_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pigweed")
 set(ENV{PW_ROOT} "${PW_ROOT}")
 
+# avr-libstdcpp is a real header + compiled-source dependency. Keep its small
+# library sources in a separate target so the linker can discard unused code.
+# Do not add runtime/new.cpp or runtime/atomic.cpp here: production firmware
+# remains heap-free and pw_metric_avr owns the AVR atomic ABI shims.
+set(AVR_LIBSTDCPP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/avr-libstdcpp")
+file(GLOB AVR_LIBSTDCPP_SOURCES CONFIGURE_DEPENDS
+  "${AVR_LIBSTDCPP_ROOT}/src/*.cc"
+)
+if(NOT AVR_LIBSTDCPP_SOURCES)
+  message(FATAL_ERROR "avr-libstdcpp sources are missing; initialize its submodule")
+endif()
+add_library(avr_libstdcpp STATIC ${AVR_LIBSTDCPP_SOURCES})
+target_include_directories(avr_libstdcpp PUBLIC "${AVR_LIBSTDCPP_ROOT}/include")
+target_link_libraries(avr_libstdcpp PUBLIC m)
+
 # Apply only the reviewed compatibility delta for the pinned Pigweed revision.
 find_program(AVR_PYTHON3_EXECUTABLE NAMES python3 REQUIRED)
 execute_process(
@@ -311,6 +326,7 @@ add_executable(firmware.elf
 target_include_directories(firmware.elf PRIVATE src)
 
 target_link_libraries(firmware.elf PRIVATE
+  avr_libstdcpp
   pw_status
   pw_result
   pw_span
@@ -330,6 +346,7 @@ add_executable(pw_rpc_upstream_probe.elf EXCLUDE_FROM_ALL
 )
 target_include_directories(pw_rpc_upstream_probe.elf PRIVATE src)
 target_link_libraries(pw_rpc_upstream_probe.elf PRIVATE
+  avr_libstdcpp
   pw_rpc.server
   pw_rpc.client
   pw_rpc.raw.server_api
@@ -366,6 +383,7 @@ target_include_directories(pw_transfer_upstream_probe.elf PRIVATE
   pw_transfer_avr/public
 )
 target_link_libraries(pw_transfer_upstream_probe.elf PRIVATE
+  avr_libstdcpp
   pw_transfer
   pw_rpc.server
   pw_rpc.client
@@ -396,6 +414,7 @@ add_executable(test_runner.elf
 target_include_directories(test_runner.elf PRIVATE src)
 
 target_link_libraries(test_runner.elf PRIVATE
+  avr_libstdcpp
   pw_status
   pw_result
   pw_span
