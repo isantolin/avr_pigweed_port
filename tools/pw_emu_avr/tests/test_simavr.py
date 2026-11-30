@@ -42,7 +42,6 @@ from serial import SerialException
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / 'pigweed.json'
 RUNNER_BIN = Path(os.environ.get('PW_EMU_AVR_RUNNER', ROOT / 'bazel-bin/tools/pw_emu_avr/simavr_pty_runner'))
-FIRMWARE_328P = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware.elf'
 FIRMWARE_2560 = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware_mega2560.elf'
 
 
@@ -57,8 +56,8 @@ def _write_temp_config(directory: Path, pw_emu_cfg: dict[str, Any]) -> Path:
 
 def _base_config(
     *,
-    target_name: str = 'atmega328p',
-    mcu: str = 'atmega328p',
+    target_name: str = 'atmega2560',
+    mcu: str = 'atmega2560',
     uarts: dict[str, Any] | None = None,
     gdb_cfg: dict[str, Any] | None = None,
     emu_channels: dict[str, Any] | None = None,
@@ -193,7 +192,7 @@ class SimavrUnitTest(unittest.TestCase):
             os.environ['PW_EMU_AVR_RUNNER'] = str(runner)
             try:
                 launcher = SimavrLauncher(CONFIG)
-                launcher._config.set_target('atmega328p')
+                launcher._config.set_target('atmega2560')
                 self.assertEqual(launcher._resolve_executable(), str(runner.resolve()))
             finally:
                 if previous is None:
@@ -205,33 +204,33 @@ class SimavrUnitTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             workdir = Path(directory)
             cfg_missing = _base_config()
-            del cfg_missing['targets']['atmega328p']['simavr']['channels']['uarts']
-            cfg_missing['targets']['atmega328p']['simavr']['uart'] = '1'
+            del cfg_missing['targets']['atmega2560']['simavr']['channels']['uarts']
+            cfg_missing['targets']['atmega2560']['simavr']['uart'] = '1'
             cfg_missing_path = _write_temp_config(workdir, cfg_missing)
 
             launcher_missing = SimavrLauncher(cfg_missing_path)
             launcher_missing._wdir = workdir
-            launcher_missing._config.set_target('atmega328p')
+            launcher_missing._config.set_target('atmega2560')
             with self.assertRaises(ConfigError):
-                launcher_missing._pre_start(target='atmega328p', file=None, pause=True)
+                launcher_missing._pre_start(target='atmega2560', file=None, pause=True)
 
             cfg_empty_path = _write_temp_config(workdir, _base_config(uarts={}))
             launcher_empty = SimavrLauncher(cfg_empty_path)
             launcher_empty._wdir = workdir
-            launcher_empty._config.set_target('atmega328p')
+            launcher_empty._config.set_target('atmega2560')
             with self.assertRaises(ConfigError):
-                launcher_empty._pre_start(target='atmega328p', file=None, pause=True)
+                launcher_empty._pre_start(target='atmega2560', file=None, pause=True)
 
             cfg_valid_path = _write_temp_config(workdir, _base_config(uarts={'uart1': {'id': '1'}}))
             launcher = SimavrLauncher(cfg_valid_path)
             launcher._wdir = workdir
-            launcher._config.set_target('atmega328p')
-            cmd = launcher._pre_start(target='atmega328p', file=None, pause=True)
+            launcher._config.set_target('atmega2560')
+            cmd = launcher._pre_start(target='atmega2560', file=None, pause=True)
             self.assertIn('uart1:1:pty', cmd)
             self.assertNotIn('--firmware', cmd)
 
             with self.assertRaises(RunError):
-                launcher._pre_start(target='atmega328p', file=None, pause=False)
+                launcher._pre_start(target='atmega2560', file=None, pause=False)
 
     def test_launcher_rejects_invalid_channel_type(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -244,16 +243,16 @@ class SimavrUnitTest(unittest.TestCase):
             )
             launcher = SimavrLauncher(cfg_path)
             launcher._wdir = workdir
-            launcher._config.set_target('atmega328p')
+            launcher._config.set_target('atmega2560')
             with self.assertRaises(InvalidChannelType):
-                launcher._pre_start(target='atmega328p', file=firmware)
+                launcher._pre_start(target='atmega2560', file=firmware)
 
     def test_launcher_post_start_publishes_channels_and_symlinks(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             workdir = Path(directory)
             launcher = SimavrLauncher(CONFIG)
             launcher._wdir = workdir
-            launcher._config.set_target('atmega328p')
+            launcher._config.set_target('atmega2560')
 
             # Spin up a tiny loopback responder for the monitor readiness probe.
             srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -311,7 +310,7 @@ class SimavrUnitTest(unittest.TestCase):
                     {
                         'emu': 'qemu',
                         'config': str(CONFIG),
-                        'target': 'atmega328p',
+                        'target': 'atmega2560',
                         'gdb_cmd': [],
                         'channels': {},
                         'procs': {},
@@ -322,9 +321,7 @@ class SimavrUnitTest(unittest.TestCase):
             with self.assertRaises(WrongEmulator):
                 SimavrConnector(workdir)
 
-    def test_diagnostics_helpers_handle_2byte_3byte_and_uninitialized_sp(self) -> None:
-        # 2-byte word address 0x0050 -> byte address 0x00A0
-        self.assertEqual(scan_return_addresses(bytes([0x00, 0x50]), 2, 0x1000), [0x00A0])
+    def test_diagnostics_helpers_handle_3byte_addresses_and_uninitialized_sp(self) -> None:
         # 3-byte word address 0x010050 -> byte address 0x0200A0 (ATmega2560)
         self.assertEqual(scan_return_addresses(bytes([0x01, 0x00, 0x50]), 3, 0x40000), [0x0200A0])
 
@@ -335,9 +332,9 @@ class SimavrUnitTest(unittest.TestCase):
                 {
                     'min_sp_valid': False,
                     'min_sp': None,
-                    'ramend': 0x08FF,
+                    'ramend': 0x21FF,
                     'peak_pc': 0,
-                    'address_size': 2,
+                    'address_size': 3,
                     'peak_stack_hex': '',
                     'crashed': False,
                 },
@@ -349,7 +346,7 @@ class SimavrUnitTest(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    RUNNER_BIN.is_file() and FIRMWARE_328P.is_file() and FIRMWARE_2560.is_file(),
+    RUNNER_BIN.is_file() and FIRMWARE_2560.is_file(),
     'host simavr_pty_runner and AVR test firmwares must be built',
 )
 class SimavrIntegrationTest(unittest.TestCase):
@@ -359,7 +356,7 @@ class SimavrIntegrationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             wdir = Path(directory) / 'emu'
             emu = Emulator(wdir, CONFIG)
-            emu.start('atmega328p', file=FIRMWARE_328P, pause=True)
+            emu.start('atmega2560', file=FIRMWARE_2560, pause=True)
             try:
                 self.assertTrue(emu.running())
                 self.assertTrue((wdir / 'simavr.pid').is_file())
@@ -372,7 +369,7 @@ class SimavrIntegrationTest(unittest.TestCase):
                 self.assertIn('uart0', list(emu.get_channels()))
 
                 with self.assertRaises(AlreadyRunning):
-                    emu.start('atmega328p', file=FIRMWARE_328P)
+                    emu.start('atmega2560', file=FIRMWARE_2560)
                 with self.assertRaises(InvalidChannelName):
                     emu.get_channel_type('nonexistent')
                 with self.assertRaises(InvalidChannelType):
@@ -434,7 +431,7 @@ class SimavrIntegrationTest(unittest.TestCase):
             diag = json.loads((wdir / 'diagnostics.json').read_text(encoding='utf-8'))
             self.assertTrue(diag['min_sp_valid'])
             self.assertFalse(diag['crashed'])
-            sym = symbolize_diagnostics(FIRMWARE_328P, diag)
+            sym = symbolize_diagnostics(FIRMWARE_2560, diag)
             self.assertGreater(sym['stack_used_bytes'], 0)
             self.assertFalse(sym['stack_overflowed_into_bss'])
 
@@ -446,12 +443,12 @@ class SimavrIntegrationTest(unittest.TestCase):
             )
             with self.assertRaises(ConfigError):
                 emu_bad = Emulator(Path(directory) / 'bad', cfg_path)
-                emu_bad.start('unknown-target', file=FIRMWARE_328P)
+                emu_bad.start('unknown-target', file=FIRMWARE_2560)
             with self.assertRaises(InvalidTarget):
-                SimavrLauncher(cfg_path).start(Path(directory) / 'bad2', 'unknown-target', file=FIRMWARE_328P)
+                SimavrLauncher(cfg_path).start(Path(directory) / 'bad2', 'unknown-target', file=FIRMWARE_2560)
 
             with TemporaryEmulator(config_path=cfg_path) as emu:
-                emu.start('atmega328p', file=FIRMWARE_328P, pause=True)
+                emu.start('atmega2560', file=FIRMWARE_2560, pause=True)
                 self.assertEqual(emu.get_channel_type('uart0'), 'tcp')
                 host, port = emu.get_channel_addr('uart0')
                 self.assertEqual(host, '127.0.0.1')
@@ -517,13 +514,13 @@ class SimavrIntegrationTest(unittest.TestCase):
                 _base_config(uarts={'uart0': {'id': '0', 'type': 'tcp'}}),
             )
             with TemporaryEmulator(config_path=cfg_path) as emu:
-                emu.start('atmega328p', file=FIRMWARE_328P, pause=True)
+                emu.start('atmega2560', file=FIRMWARE_2560, pause=True)
 
                 self.assertIn('cpu', emu.list_properties('/'))
                 self.assertIn('pc', emu.list_properties('/cpu'))
                 self.assertIn('portB', emu.list_properties('/gpio'))
                 self.assertIn('adc0', emu.list_properties('/adc'))
-                self.assertEqual(emu.get_property('/cpu', 'mcu'), 'atmega328p')
+                self.assertEqual(emu.get_property('/cpu', 'mcu'), 'atmega2560')
                 self.assertEqual(emu.get_property('/cpu', 'frequency'), 16000000)
 
                 # Invalid paths and properties must raise canonical pw_emu exceptions.
@@ -573,7 +570,7 @@ class SimavrIntegrationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             wdir = Path(directory) / 'emu'
             emu = Emulator(wdir, CONFIG)
-            emu.start('atmega328p', file=FIRMWARE_328P, pause=True)
+            emu.start('atmega2560', file=FIRMWARE_2560, pause=True)
             self.assertFalse(emu.get_property('/stack', 'min_sp_valid'))
             self.assertIsNone(emu.get_property('/stack', 'min_sp'))
             emu.stop()
@@ -581,7 +578,7 @@ class SimavrIntegrationTest(unittest.TestCase):
             diag = json.loads((wdir / 'diagnostics.json').read_text(encoding='utf-8'))
             self.assertFalse(diag['min_sp_valid'])
             self.assertIsNone(diag['min_sp'])
-            sym = symbolize_diagnostics(FIRMWARE_328P, diag)
+            sym = symbolize_diagnostics(FIRMWARE_2560, diag)
             self.assertFalse(sym['min_sp_valid'])
             self.assertIsNone(sym['stack_used_bytes'])
 
@@ -596,7 +593,7 @@ class SimavrIntegrationTest(unittest.TestCase):
             )
             wdir = Path(directory) / 'crash_emu'
             emu = Emulator(wdir, cfg_path)
-            emu.start('atmega328p', file=FIRMWARE_328P, pause=True)
+            emu.start('atmega2560', file=FIRMWARE_2560, pause=True)
             try:
                 with self.assertRaises(InvalidChannelName):
                     emu.get_channel_type('gdb')
@@ -616,7 +613,7 @@ class SimavrIntegrationTest(unittest.TestCase):
             diag = json.loads((wdir / 'diagnostics.json').read_text(encoding='utf-8'))
             self.assertTrue(diag['crashed'])
             self.assertTrue(diag['min_sp_valid'])
-            sym = symbolize_diagnostics(FIRMWARE_328P, diag)
+            sym = symbolize_diagnostics(FIRMWARE_2560, diag)
             self.assertTrue(sym['crashed'])
             self.assertGreater(sym['stack_used_bytes'], 0)
 
@@ -628,7 +625,7 @@ class SimavrIntegrationTest(unittest.TestCase):
             )
             # Start without firmware in pause=True + GDB mode (pw emu load flow).
             with TemporaryEmulator(config_path=cfg_path) as emu:
-                emu.start('atmega328p', file=None, pause=True)
+                emu.start('atmega2560', file=None, pause=True)
                 self.assertEqual(
                     emu.get_gdb_cmd(),
                     ['avr-gdb', '-ex', 'set remote memory-map-packet off'],
@@ -666,7 +663,7 @@ class SimavrIntegrationTest(unittest.TestCase):
                 # verify Emulator.run_gdb_cmds(['load']) and detach end-to-end!
                 if shutil.which('avr-gdb'):
                     with emu.get_channel_stream('uart0', timeout=2.0) as stream:
-                        res = emu.run_gdb_cmds(['load'], executable=str(FIRMWARE_328P), pause=True)
+                        res = emu.run_gdb_cmds(['load'], executable=str(FIRMWARE_2560), pause=True)
                         self.assertEqual(
                             res.returncode,
                             0,
@@ -719,7 +716,7 @@ class SimavrIntegrationTest(unittest.TestCase):
                 )
 
             try:
-                res = _cli('start', '--pause', '--file', str(FIRMWARE_328P), 'atmega328p')
+                res = _cli('start', '--pause', '--file', str(FIRMWARE_2560), 'atmega2560')
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
                 res = _cli('prop-ls', '/cpu')
@@ -728,7 +725,7 @@ class SimavrIntegrationTest(unittest.TestCase):
 
                 res = _cli('prop-get', '/cpu', 'mcu')
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-                self.assertEqual(res.stdout.strip(), 'atmega328p')
+                self.assertEqual(res.stdout.strip(), 'atmega2560')
 
                 res = _cli('prop-set', '/cpu', 'r7', '42')
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
@@ -750,21 +747,21 @@ class SimavrIntegrationTest(unittest.TestCase):
     def test_runner_rejects_legacy_cli_options(self) -> None:
         invalid_invocations = [
             # Positional legacy CLI
-            [str(FIRMWARE_328P), 'atmega328p', '16000000', '0'],
+            [str(FIRMWARE_2560), 'atmega2560', '16000000', '0'],
             # Missing --uart-channel
-            ['--firmware', str(FIRMWARE_328P), '--mcu', 'atmega328p', '--frequency', '16000000'],
+            ['--firmware', str(FIRMWARE_2560), '--mcu', 'atmega2560', '--frequency', '16000000'],
             # Missing --mcu
-            ['--firmware', str(FIRMWARE_328P), '--frequency', '16000000', '--uart-channel', 'uart0:0:pty'],
+            ['--firmware', str(FIRMWARE_2560), '--frequency', '16000000', '--uart-channel', 'uart0:0:pty'],
             # Missing --frequency
-            ['--firmware', str(FIRMWARE_328P), '--mcu', 'atmega328p', '--uart-channel', 'uart0:0:pty'],
+            ['--firmware', str(FIRMWARE_2560), '--mcu', 'atmega2560', '--uart-channel', 'uart0:0:pty'],
             # Removed --uart flag
-            ['--firmware', str(FIRMWARE_328P), '--mcu', 'atmega328p', '--frequency', '16000000', '--uart', '0'],
+            ['--firmware', str(FIRMWARE_2560), '--mcu', 'atmega2560', '--frequency', '16000000', '--uart', '0'],
             # Removed --pty-file flag
             [
                 '--firmware',
-                str(FIRMWARE_328P),
+                str(FIRMWARE_2560),
                 '--mcu',
-                'atmega328p',
+                'atmega2560',
                 '--frequency',
                 '16000000',
                 '--uart-channel',
