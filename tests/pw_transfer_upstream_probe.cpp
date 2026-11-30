@@ -146,13 +146,75 @@ void EmitResult(bool success, uint8_t failure_code) {
   sleep_cpu();
 }
 
+class HdlcFrameQueue final {
+ public:
+  pw::Status Enqueue(pw::ConstByteSpan frame) {
+    if (size_ >= kQueueCapacity || frame.size() > kHdlcDecoderBufferSize) {
+      return pw::Status::ResourceExhausted();
+    }
+    Frame& slot = frames_[tail_];
+    slot.size = static_cast<uint8_t>(frame.size());
+    std::memcpy(slot.data, frame.data(), frame.size());
+    tail_ = static_cast<uint8_t>((tail_ + 1U) % kQueueCapacity);
+    ++size_;
+    return pw::OkStatus();
+  }
+
+  pw::Status DeliverToServer(pw::rpc::Server& server) {
+    while (size_ != 0) {
+      Frame& frame = frames_[head_];
+      ++g_server_process_packets;
+      if (g_server_process_packets == 1) EmitProgress('x');
+      const pw::Status status =
+          server.ProcessPacket(pw::ConstByteSpan(frame.data, frame.size));
+      if (g_server_process_packets == 1) EmitProgress('y');
+      g_server_process_status = static_cast<uint8_t>(status.code());
+      if (!status.ok()) return status;
+      Pop();
+    }
+    return pw::OkStatus();
+  }
+
+  pw::Status DeliverToClient(pw::rpc::Client& client) {
+    while (size_ != 0) {
+      Frame& frame = frames_[head_];
+      const pw::Status status =
+          client.ProcessPacket(pw::ConstByteSpan(frame.data, frame.size));
+      if (!status.ok()) return status;
+      Pop();
+    }
+    return pw::OkStatus();
+  }
+
+  bool empty() const { return size_ == 0; }
+
+ private:
+  struct Frame {
+    std::byte data[kHdlcDecoderBufferSize] {};
+    uint8_t size = 0;
+  };
+
+  void Pop() {
+    head_ = static_cast<uint8_t>((head_ + 1U) % kQueueCapacity);
+    --size_;
+  }
+
+  static constexpr uint8_t kQueueCapacity = 2;
+  Frame frames_[kQueueCapacity] {};
+  uint8_t head_ = 0;
+  uint8_t tail_ = 0;
+  uint8_t size_ = 0;
+};
+
 class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
  public:
-  explicit HdlcLoopbackWriter(pw::rpc::Server& server)
-      : server_(&server), decoder_(pw::ByteSpan(decoder_storage_)) {}
+  explicit HdlcLoopbackWriter(HdlcFrameQueue& queue)
+      : queue_(&queue), decoder_(pw::ByteSpan(decoder_storage_)) {}
 
-  HdlcLoopbackWriter()
-      : decoder_(pw::ByteSpan(decoder_storage_)) {}
+  HdlcLoopbackWriter(HdlcFrameQueue& queue, pw::rpc::Server& server)
+      : queue_(&queue),
+        server_(&server),
+        decoder_(pw::ByteSpan(decoder_storage_)) {}
 
   void set_client(pw::rpc::Client& client) { client_ = &client; }
   void DropNextFrames(size_t count) { frames_to_drop_ = count; }
@@ -173,23 +235,18 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
       if (frame->address() != kHdlcAddress) continue;
       if (server_ != nullptr) {
         ++g_client_to_server_frames;
-        ++g_server_process_packets;
-        if (g_client_to_server_frames == 1) EmitProgress('x');
-        pw::Status status = server_->ProcessPacket(frame->data());
-        if (g_client_to_server_frames == 1) EmitProgress('y');
-        g_server_process_status = static_cast<uint8_t>(status.code());
-        if (!status.ok()) return status;
       } else if (client_ != nullptr) {
         ++g_server_to_client_frames;
-        pw::Status status = client_->ProcessPacket(frame->data());
-        if (!status.ok()) return status;
       } else {
         return pw::Status::FailedPrecondition();
       }
+      const pw::Status status = queue_->Enqueue(frame->data());
+      if (!status.ok()) return status;
     }
     return pw::OkStatus();
   }
 
+  HdlcFrameQueue* queue_;
   pw::rpc::Server* server_ = nullptr;
   pw::rpc::Client* client_ = nullptr;
   size_t frames_to_drop_ = 0;
@@ -201,7 +258,11 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
 
 bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
                    pw::transfer::Thread<1, 1>& server_thread,
-                   bool& complete) {
+                   bool& complete,
+                   HdlcFrameQueue& client_to_server_queue,
+                   pw::rpc::Server& server,
+                   HdlcFrameQueue& server_to_client_queue,
+                   pw::rpc::Client& client) {
   g_pump_failure_reason = 0;
   g_client_to_server_frames = 0;
   g_server_to_client_frames = 0;
@@ -210,17 +271,10 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   for (size_t i = 0; i < 2048 && !complete; ++i) {
     if ((i & 0xFFU) == 0) EmitProgress('.');
     if (i == 0) EmitProgress('a');
-    const pw::Status client_status = client_thread.Poll(2);
+    const pw::Status client_status = client_thread.Poll(1);
     if (i == 0) EmitProgress('b');
-    if (i == 0) EmitProgress('c');
-    const pw::Status server_status = server_thread.Poll(2);
-    if (i == 0) EmitProgress('d');
     if (client_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 1;
-      return false;
-    }
-    if (server_status == pw::Status::ResourceExhausted()) {
-      g_pump_failure_reason = 2;
       return false;
     }
     if (!client_status.ok() &&
@@ -228,13 +282,31 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
       g_pump_failure_reason = 3;
       return false;
     }
+    const pw::Status client_delivery =
+        client_to_server_queue.DeliverToServer(server);
+    if (!client_delivery.ok()) {
+      g_pump_failure_reason = 5;
+      return false;
+    }
+
+    if (i == 0) EmitProgress('c');
+    const pw::Status server_status = server_thread.Poll(1);
+    if (i == 0) EmitProgress('d');
+    if (server_status == pw::Status::ResourceExhausted()) {
+      g_pump_failure_reason = 2;
+      return false;
+    }
     if (!server_status.ok() &&
         server_status != pw::Status::Unavailable()) {
       g_pump_failure_reason = 4;
       return false;
     }
-    // Advance the AVR system clock so timeout/retry paths are deterministic
-    // under simavr rather than depending on host-side wall-clock timing.
+    const pw::Status server_delivery =
+        server_to_client_queue.DeliverToClient(client);
+    if (!server_delivery.ok()) {
+      g_pump_failure_reason = 6;
+      return false;
+    }
     pw_chrono_avr_StepMillis(1);
   }
   if (!complete) {
@@ -272,34 +344,51 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   }
 
   // Completion is reported by the client before the peer necessarily handles
-  // the final acknowledgement. Drain both cooperative endpoints before
-  // allowing the next transfer to claim their single active role.
+  // the final acknowledgement. Drain both cooperative endpoints and both
+  // bounded frame queues before allowing the next transfer to claim a role.
   for (size_t i = 0; i < 2048; ++i) {
-    if ((i & 0xFFU) == 0) EmitProgress('+');
     const bool settled =
         client_thread.PendingEventsForTest() == 0 &&
         server_thread.PendingEventsForTest() == 0 &&
         client_thread.ActiveClientTransfersForTest() == 0 &&
         client_thread.ActiveServerTransfersForTest() == 0 &&
         server_thread.ActiveClientTransfersForTest() == 0 &&
-        server_thread.ActiveServerTransfersForTest() == 0;
+        server_thread.ActiveServerTransfersForTest() == 0 &&
+        client_to_server_queue.empty() &&
+        server_to_client_queue.empty();
     if (settled) return true;
 
-    const pw::Status client_status = client_thread.Poll(2);
-    const pw::Status server_status = server_thread.Poll(2);
+    const pw::Status client_status = client_thread.Poll(1);
     if (client_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 21;
       return false;
     }
+    if (!client_status.ok() &&
+        client_status != pw::Status::Unavailable()) {
+      g_pump_failure_reason = 23;
+      return false;
+    }
+    const pw::Status client_delivery =
+        client_to_server_queue.DeliverToServer(server);
+    if (!client_delivery.ok()) {
+      g_pump_failure_reason = 24;
+      return false;
+    }
+
+    const pw::Status server_status = server_thread.Poll(1);
     if (server_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 22;
       return false;
     }
-    if ((!client_status.ok() &&
-         client_status != pw::Status::Unavailable()) ||
-        (!server_status.ok() &&
-         server_status != pw::Status::Unavailable())) {
-      g_pump_failure_reason = 23;
+    if (!server_status.ok() &&
+        server_status != pw::Status::Unavailable()) {
+      g_pump_failure_reason = 25;
+      return false;
+    }
+    const pw::Status server_delivery =
+        server_to_client_queue.DeliverToClient(client);
+    if (!server_delivery.ok()) {
+      g_pump_failure_reason = 26;
       return false;
     }
     pw_chrono_avr_StepMillis(1);
@@ -383,7 +472,9 @@ int main() {
   if (!first_callback_called) MarkFailure(success, failure_code, 4);
   EmitProgress('1');
 
-  static HdlcLoopbackWriter server_to_client_writer;
+  static HdlcFrameQueue client_to_server_queue;
+  static HdlcFrameQueue server_to_client_queue;
+  static HdlcLoopbackWriter server_to_client_writer(server_to_client_queue);
   static pw::hdlc::RpcChannelOutput server_output(
       server_to_client_writer, kHdlcAddress, "pw-transfer-server-hdlc");
   static pw::rpc::Channel server_channels[1] = {
@@ -391,7 +482,7 @@ int main() {
   static pw::rpc::Server server(pw::span<pw::rpc::Channel>(
       server_channels, (sizeof(server_channels) / sizeof(server_channels[0]))));
 
-  static HdlcLoopbackWriter client_to_server_writer(server);
+  static HdlcLoopbackWriter client_to_server_writer(client_to_server_queue, server);
   static pw::hdlc::RpcChannelOutput client_output(
       client_to_server_writer, kHdlcAddress, "pw-transfer-client-hdlc");
   static pw::rpc::Channel client_channels[1] = {
@@ -432,7 +523,7 @@ int main() {
     MarkFailure(success, failure_code, 6);
   } else {
     EmitProgress('r');
-    if (!PumpTransfers(client_thread, server_thread, read_complete)) {
+    if (!PumpTransfers(client_thread, server_thread, read_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
       MarkFailure(success, failure_code,
                   static_cast<uint8_t>(40U + g_pump_failure_reason));
     }
@@ -457,7 +548,7 @@ int main() {
       transfer_client.Write(kWriteResourceId, write_source, OnWriteComplete);
   if (!write_result.ok()) {
     MarkFailure(success, failure_code, 10);
-  } else if (!PumpTransfers(client_thread, server_thread, write_complete)) {
+  } else if (!PumpTransfers(client_thread, server_thread, write_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
     MarkFailure(success, failure_code, 11);
   }
   if (!write_completion_status.ok()) {
@@ -493,7 +584,7 @@ int main() {
     (void)client_thread.Poll(1);
     (void)server_thread.Poll(1);
     cancel_result->Cancel();
-    if (!PumpTransfers(client_thread, server_thread, cancel_complete)) {
+    if (!PumpTransfers(client_thread, server_thread, cancel_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
       MarkFailure(success, failure_code, 15);
     }
   }
@@ -520,7 +611,7 @@ int main() {
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(0)));
   if (!retry_result.ok()) {
     MarkFailure(success, failure_code, 19);
-  } else if (!PumpTransfers(client_thread, server_thread, retry_complete)) {
+  } else if (!PumpTransfers(client_thread, server_thread, retry_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
     MarkFailure(success, failure_code, 20);
   }
   if (!retry_completion_status.ok() ||
@@ -550,7 +641,7 @@ int main() {
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(0)));
   if (!timeout_result.ok()) {
     MarkFailure(success, failure_code, 24);
-  } else if (!PumpTransfers(client_thread, server_thread, timeout_complete)) {
+  } else if (!PumpTransfers(client_thread, server_thread, timeout_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
     MarkFailure(success, failure_code,
                 static_cast<uint8_t>(50U + g_pump_failure_reason));
   }
@@ -562,7 +653,7 @@ int main() {
 
   // Reuse the same two TransferThread instances with their roles reversed.
   // The first endpoint now serves transfers and the second endpoint is client.
-  static HdlcLoopbackWriter reverse_server_to_client_writer;
+  static HdlcLoopbackWriter reverse_server_to_client_writer(server_to_client_queue);
   static pw::hdlc::RpcChannelOutput reverse_server_output(
       reverse_server_to_client_writer, kHdlcAddress, "pw-transfer-reverse-server");
   static pw::rpc::Channel reverse_server_channels[1] = {
@@ -570,7 +661,7 @@ int main() {
   static pw::rpc::Server reverse_server(pw::span<pw::rpc::Channel>(
       reverse_server_channels, 1));
 
-  static HdlcLoopbackWriter reverse_client_to_server_writer(reverse_server);
+  static HdlcLoopbackWriter reverse_client_to_server_writer(client_to_server_queue, reverse_server);
   static pw::hdlc::RpcChannelOutput reverse_client_output(
       reverse_client_to_server_writer, kHdlcAddress, "pw-transfer-reverse-client");
   static pw::rpc::Channel reverse_client_channels[1] = {
@@ -607,7 +698,9 @@ int main() {
   if (!reverse_result.ok()) {
     MarkFailure(success, failure_code, 28);
   } else if (!PumpTransfers(server_thread, client_thread,
-                            reverse_write_complete)) {
+                            reverse_write_complete, client_to_server_queue,
+                            reverse_server, server_to_client_queue,
+                            reverse_rpc_client)) {
     MarkFailure(success, failure_code, 29);
   }
   if (!reverse_write_completion_status.ok() ||
