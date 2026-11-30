@@ -14,7 +14,7 @@ diff --git a/pw_span/BUILD.bazel b/pw_span/BUILD.bazel
 diff --git a/pw_bytes/BUILD.bazel b/pw_bytes/BUILD.bazel
 --- a/pw_bytes/BUILD.bazel
 +++ b/pw_bytes/BUILD.bazel
-@@ -43,9 +43,12 @@ cc_library(
+@@ -43,6 +43,9 @@ cc_library(
          "//pw_polyfill",
          "//pw_preprocessor",
          "//pw_span",
