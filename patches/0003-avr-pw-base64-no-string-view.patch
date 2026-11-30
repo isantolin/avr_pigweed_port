@@ -1,7 +1,7 @@
 diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/base64.h
 --- a/pw_base64/public/pw_base64/base64.h
 +++ b/pw_base64/public/pw_base64/base64.h
-@@ -66,7 +66,8 @@
+@@ -69,7 +69,8 @@
  }  // extern "C"
  
 +#if !defined(__AVR__)
@@ -11,9 +11,13 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
  
  #include "pw_span/span.h"
  #include "pw_string/string.h"
-@@ -150,18 +151,24 @@ constexpr size_t MaxDecodedSize(size_t base64_size_bytes) {
- /// @returns The size of the Base64-encoded data represented by
- /// `valid_base64` after decoding. Returns 0 if `valid_base64.size()` is not a multiple of 4,
+@@ -162,22 +162,28 @@
+ /// Calculates the exact size of Base64-encoded data after decoding.
+ ///
+ /// @param[in] valid_base64 A valid Base64-encoded string
+ ///
+ /// @returns The size of the Base64-encoded data represented by `valid_base64`
+ /// after decoding. Returns 0 if `valid_base64.size()` is not a multiple of 4,
  /// since Base64 encodes 3-byte groups into 4-character strings.
 -constexpr size_t DecodedSize(std::string_view valid_base64) {
 -  if ((valid_base64.size() % 4) != 0 || valid_base64.empty()) {
@@ -41,7 +45,7 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
 +#endif
 +
  /// Decodes the provided Base64 data into raw binary.
-@@ -182,6 +187,12 @@
+@@ -198,6 +203,12 @@
  /// @returns The number of bytes that were decoded.
 -inline size_t Decode(std::string_view base64, void* output) {
 -  return pw_Base64Decode(base64.data(), base64.size(), output);
@@ -56,7 +60,7 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
 +#endif
 +
  /// Decodes the provided Base64 data, if the data is valid and fits in the
-@@ -195,3 +207,9 @@
+@@ -208,3 +220,9 @@
 -size_t Decode(std::string_view base64, span<std::byte> output_buffer);
 +size_t Decode(const char* base64, size_t size, span<std::byte> output_buffer);
  
@@ -67,13 +71,13 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
 +#endif
 +
  /// Decodes a `pw::InlineString<>` in place.
-@@ -203,4 +221,4 @@
+@@ -212,4 +230,4 @@
  inline void DecodeInPlace(InlineBasicString<T>& buffer) {
    static_assert(sizeof(T) == sizeof(char));
 -  buffer.resize(Decode(buffer, buffer.data()));
 +  buffer.resize(Decode(buffer.data(), buffer.size(), buffer.data()));
  }
-@@ -211,6 +229,12 @@
+@@ -221,6 +239,12 @@
  /// @returns `true` if the provided string is valid Base64-encoded data.
 -inline bool IsValid(std::string_view base64) {
 -  return pw_Base64IsValid(base64.data(), base64.size());
@@ -91,10 +95,7 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
 diff --git a/pw_base64/base64.cc b/pw_base64/base64.cc
 --- a/pw_base64/base64.cc
 +++ b/pw_base64/base64.cc
-@@ -201,10 +201,10 @@ size_t Encode(span<const std::byte> binary, span<char> output_buffer) {
-   return required_size;
- }
- 
+@@ -204,7 +204,7 @@
 -size_t Decode(std::string_view base64, span<std::byte> output_buffer) {
 -  if (output_buffer.size_bytes() < MaxDecodedSize(base64.size()) ||
 -      !IsValid(base64)) {
