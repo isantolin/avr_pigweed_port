@@ -451,6 +451,27 @@ def export_library(dest_dir: Path):
     shutil.copytree(raw_rpc_path / "public", src_dir, dirs_exist_ok=True)
     shutil.copy2(raw_rpc_path / "method.cc", src_dir / "pw_rpc_raw_method.cpp")
 
+    # Export the same no-lock synchronization backend selected by the Bazel and
+    # CMake AVR builds. pw_sync/mutex.h still includes its backend header from
+    # some upstream RPC translation units even when the global RPC mutex is
+    # disabled; omitting this header makes the Arduino export select the
+    # unavailable native backend.
+    sync_root = PW_ROOT / "pw_sync"
+    no_lock_backend_dirs = [
+        path for path in sync_root.rglob("pw_sync_backend")
+        if "no_lock" in path.parts and path.is_dir()
+    ]
+    if len(no_lock_backend_dirs) != 1:
+        raise RuntimeError(
+            "Expected exactly one upstream pw_sync no_lock backend directory; "
+            f"found {len(no_lock_backend_dirs)}"
+        )
+    shutil.copytree(no_lock_backend_dirs[0], src_dir / "pw_sync_backend", dirs_exist_ok=True)
+    if not (src_dir / "pw_sync_backend" / "mutex_native.h").is_file():
+        raise FileNotFoundError(
+            "The selected pw_sync no_lock backend does not provide mutex_native.h"
+        )
+
     # Arduino compiles every exported translation unit independently. Several
     # upstream RPC sources include pw_sync/mutex.h directly, so defining the
     # lockless single-threaded AVR mode only in PigweedAVR.h (or the generated
