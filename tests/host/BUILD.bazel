@@ -68,6 +68,7 @@ cc_test(
     name = "avr_port_backends_test",
     srcs = [
         "test_avr_port_backends.cpp",
+        "//:pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
         "//pw_chrono_avr:system_timer_host_source",
         "//pw_spi_avr:pw_spi_avr_sources",
         "//pw_digital_io_avr:pw_digital_io_avr_sources",
