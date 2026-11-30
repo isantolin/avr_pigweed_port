@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..9e10f01
 --- /dev/null
 +++ b/simavr/sim/sim_core_config.h
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,9 @@
 +#ifndef SIM_CORE_CONFIG_H
 +#define SIM_CORE_CONFIG_H
 +
