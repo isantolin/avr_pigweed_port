@@ -42,6 +42,13 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
+      # Apply AVR adaptations before the first Bazel command resolves @pigweed.
+      # Bzlmod's local_path_override is cached by Bazel, so patching afterwards
+      # would leave external/pigweed+ pointing at the unpatched source snapshot.
+      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
+        run: |
+          bash tools/ci/check_pigweed_patches.sh
+
       - name: Build and test AVR peripheral backends against upstream Pigweed
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
@@ -85,10 +92,6 @@ jobs:
 
       - name: Inspect pinned upstream transfer chunk sizing implementation
         run: sed -n '1325,1365p' third_party/pigweed/pw_transfer/context.cc
-
-      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
-        run: |
-          bash tools/ci/check_pigweed_patches.sh
 
       - name: Upload pinned Pigweed source audit
         if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
