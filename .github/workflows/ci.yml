@@ -83,6 +83,9 @@ jobs:
         run: |
           bash tools/ci/audit_pigweed_rpc.sh
 
+      - name: Inspect pinned upstream transfer chunk sizing implementation
+        run: sed -n '1325,1365p' third_party/pigweed/pw_transfer/context.cc
+
       - name: Verify Pigweed AVR patch idempotence and reviewed patch file
         run: |
           bash tools/ci/check_pigweed_patches.sh
