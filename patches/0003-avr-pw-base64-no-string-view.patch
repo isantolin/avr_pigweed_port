@@ -7,7 +7,7 @@ diff --git a/pw_base64/public/pw_base64/base64.h b/pw_base64/public/pw_base64/ba
 +#if !defined(__AVR__)
 +#include <string_view>
 +#endif
-@@ -153,1 +154,17 @@
+@@ -153,1 +154,19 @@
 -constexpr size_t DecodedSize(std::string_view valid_base64) {
 +constexpr size_t DecodedSize(const char* valid_base64, size_t size) {
 +  if ((size % 4) != 0 || size == 0) {
