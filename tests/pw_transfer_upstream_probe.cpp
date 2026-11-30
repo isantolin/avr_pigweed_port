@@ -32,7 +32,7 @@ constexpr uint32_t kWriteResourceId = 0x5678;
 constexpr uint32_t kCancelResourceId = 0x1235;
 constexpr uint32_t kRetryResourceId = 0x1236;
 constexpr uint32_t kTimeoutResourceId = 0x1237;
-constexpr size_t kHdlcDecoderBufferSize = 256;
+constexpr size_t kHdlcDecoderBufferSize = 64;
 
 bool first_callback_called = false;
 bool duplicate_rejected = false;
@@ -311,10 +311,10 @@ int main() {
   pw_chrono_avr_InitTimer0();
   sei();
 
-  static std::byte client_chunk[128] {};
-  static std::byte client_encode[256] {};
-  static std::byte server_chunk[128] {};
-  static std::byte server_encode[256] {};
+  static std::byte client_chunk[24] {};
+  static std::byte client_encode[64] {};
+  static std::byte server_chunk[24] {};
+  static std::byte server_encode[64] {};
   static_assert(sizeof(client_encode) > sizeof(client_chunk));
   static_assert(sizeof(server_encode) > sizeof(server_chunk));
   static pw::transfer::Thread<1, 1> client_thread{
@@ -374,12 +374,12 @@ int main() {
 
   static pw::transfer::TransferService transfer_service(
       server_thread,
-      256,
+      24,
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
       0);
   server.RegisterService(transfer_service);
   static pw::transfer::Client transfer_client(
-      rpc_client, kRpcChannelId, client_thread, 256);
+      rpc_client, kRpcChannelId, client_thread, 24);
 
   std::byte read_data[32] {};
   for (size_t i = 0; i < (sizeof(read_data) / sizeof(read_data[0])); ++i) {
@@ -549,10 +549,10 @@ int main() {
   reverse_server_to_client_writer.set_client(reverse_rpc_client);
 
   static pw::transfer::TransferService reverse_transfer_service(
-      client_thread, 256);
+      client_thread, 24);
   reverse_server.RegisterService(reverse_transfer_service);
   static pw::transfer::Client reverse_transfer_client(
-      reverse_rpc_client, kRpcChannelId, server_thread, 256);
+      reverse_rpc_client, kRpcChannelId, server_thread, 24);
 
   std::byte reverse_data[32] {};
   for (size_t i = 0; i < (sizeof(reverse_data) / sizeof(reverse_data[0])); ++i) {
