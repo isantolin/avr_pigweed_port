@@ -2,7 +2,7 @@
 """Apply the reviewed AVR compatibility patches to pinned third_party/pigweed."""
 
 from pathlib import Path
-import shutil
+from sync_avr_libstdcpp_module import sync_avr_libstdcpp_module
 import subprocess
 import sys
 
@@ -17,10 +17,6 @@ PATCH_FILES = [
     ROOT / "patches" / "0005-avr-pw-span-hdlc-no-stl.patch",
 ]
 EXPECTED_PIGWEED_SHA = "247492d08e49dc912bc60e855b57c542a84257df"
-AVR_LIB_ROOT = ROOT / "third_party" / "avr-libstdcpp"
-AVR_LIB_MODULE_ROOT = ROOT / "tools" / "bazel" / "avr_libstdcpp_module"
-
-
 def patch_pigweed_module_dependencies() -> None:
     """Expose the AVR toolchain and libstdc++ modules to Pigweed's repo mapping."""
     module_file = PW_ROOT / "MODULE.bazel"
@@ -38,22 +34,6 @@ def patch_pigweed_module_dependencies() -> None:
         raise RuntimeError("Pigweed MODULE.bazel platforms dependency anchor changed")
     content = content.replace(anchor, anchor + "\n" + "\n".join(required), 1)
     module_file.write_text(content)
-
-
-def sync_avr_libstdcpp_module() -> None:
-    """Materialize the pinned upstream sources in the Bzlmod wrapper module."""
-    for directory in ("include", "gcc15"):
-        source = AVR_LIB_ROOT / directory
-        destination = AVR_LIB_MODULE_ROOT / directory
-        if not source.is_dir():
-            raise FileNotFoundError(f"Missing pinned avr-libstdcpp directory: {source}")
-        shutil.rmtree(destination, ignore_errors=True)
-        shutil.copytree(source, destination)
-
-    source = AVR_LIB_ROOT / "examples" / "common" / "new.cpp"
-    destination = AVR_LIB_MODULE_ROOT / "examples" / "common" / "new.cpp"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, destination)
 
 
 def main() -> int:

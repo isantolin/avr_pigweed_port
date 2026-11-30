@@ -42,10 +42,15 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
+      # The pinned libstdc++ source is materialized as a local Bzlmod module;
+      # this does not modify the Pigweed checkout or apply compatibility patches.
+      - name: Materialize pinned AVR libstdc++ module
+        run: python3 tools/ci/sync_avr_libstdcpp_module.py
+
       # Validate the real AVR standard library independently before applying
       # any compatibility patch to the pinned Pigweed checkout. This probe does
       # not resolve or compile @pigweed and therefore cannot inherit patched code.
-      - name: Build isolated avr-libstdcpp ATmega2560 probe
+      - name: Build isolated avr-libstdc++ ATmega2560 probe
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           bazel build --config=avr //:avr_stdlib_probe_mega2560
