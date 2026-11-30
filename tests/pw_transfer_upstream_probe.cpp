@@ -500,7 +500,7 @@ int main() {
       server_thread,
       64,
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
-      0);
+      64);
   server.RegisterService(transfer_service);
   EmitProgress('B');
   static pw::transfer::Client transfer_client(
@@ -675,7 +675,10 @@ int main() {
   reverse_server_to_client_writer.set_client(reverse_rpc_client);
 
   static pw::transfer::TransferService reverse_transfer_service(
-      client_thread, 64);
+      client_thread,
+      64,
+      pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
+      64);
   reverse_server.RegisterService(reverse_transfer_service);
   static pw::transfer::Client reverse_transfer_client(
       reverse_rpc_client, kRpcChannelId, server_thread, 64);
