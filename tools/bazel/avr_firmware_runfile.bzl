@@ -20,10 +20,9 @@ def _avr_firmware_runfile_impl(ctx):
             fail("expected exactly one ATmega2560 firmware target, got {}".format(len(firmware)))
         firmware = firmware[0]
 
-    # toolchains_avr's AvrFirmwareInfo is a custom provider. Accessing the
-    # provider through the transitioned label has proven incompatible with
-    # the resolved Bazel 9 analysis API; DefaultInfo preserves the documented
-    # ELF-then-HEX output order from avr_firmware.
+    # toolchains_avr's avr_firmware rule declares its outputs as [ELF, HEX].
+    # Keep only the ELF in the host test's runfiles without depending on the
+    # rule's custom provider implementation.
     outputs = firmware.files.to_list()
     if len(outputs) != 2:
         fail("expected AVR firmware ELF and HEX outputs, got {}".format(len(outputs)))
