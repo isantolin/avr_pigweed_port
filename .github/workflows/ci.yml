@@ -395,10 +395,10 @@ jobs:
             -ex "set remotetimeout 3" \
             -ex "target remote localhost:1234" \
             -ex "break *${assert_addr}" \
-            -ex "continue" \
+            -ex "continue&" \
+            -ex "shell sleep 2" \
+            -ex "interrupt" \
             -ex "bt" \
-            -ex "info args" \
-            -ex "info locals" \
             -ex "info registers" \
             -ex "x/16i \$pc" \
             > build-mega2560-probes/pw_transfer_gdb.log 2>&1
