@@ -14,7 +14,10 @@ exports_files([
 # objects are actually required; no namespace std shims or local replacements.
 cc_library(
     name = "avr_libstdcpp",
-    hdrs = glob(["third_party/avr-libstdcpp/include/**"]),
+    hdrs = glob([
+        "third_party/avr-libstdcpp/include/**",
+        "third_party/avr-libstdcpp/gcc15/include/**",
+    ]),
     copts = [
         "-std=gnu++17",
         "-fno-exceptions",
