@@ -72,6 +72,11 @@ git_repository(
     build_file = "//tools/bazel:simavr.BUILD",
 )
 
+new_local_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:local.bzl",
+    "new_local_repository",
+)
+
 # Transitional system dependency: SimAVR is source-built above, but its ELF
 # parser still links to the host libelf development package. Replace this
 # local repository with a pinned Bazel-built libelf before claiming full
