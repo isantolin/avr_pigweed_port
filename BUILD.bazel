@@ -132,7 +132,6 @@ avr_cc_binary(
 avr_cc_binary(
     name = "pw_rpc_upstream_probe_mega2560",
     srcs = [
-        "src/cxx_abi_stubs.cpp",
         "//tests:pw_rpc_upstream_probe.cpp",
     ],
     compatible_mcus = ["atmega2560"],
@@ -168,6 +167,7 @@ avr_cc_binary(
         "-flto",
     ],
     deps = [
+        ":avr_libstdcpp",
         "//tests:rpc_probe_raw_rpc",
         "//pw_metric_avr:pw_metric_avr",
         "@pigweed//pw_bytes",
@@ -192,7 +192,6 @@ avr_cc_binary(
 avr_cc_binary(
     name = "pw_transfer_upstream_probe_mega2560",
     srcs = [
-        "src/cxx_abi_stubs.cpp",
         "//tests:pw_transfer_upstream_probe.cpp",
     ],
     compatible_mcus = ["atmega2560"],
@@ -232,6 +231,7 @@ avr_cc_binary(
         "-flto",
     ],
     deps = [
+        ":avr_libstdcpp",
         "@avr_pw_transfer//:pw_transfer",
         "//pw_chrono_avr:pw_chrono_avr_system_clock",
         "//pw_chrono_avr:pw_chrono_avr_system_timer",
