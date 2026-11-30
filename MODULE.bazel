@@ -61,3 +61,10 @@ git_repository(
     build_file = "//tools/bazel:simavr.BUILD",
 )
 
+
+
+# Export the patched upstream pw_transfer implementation with its cooperative
+# AVR backend. The repository rule copies only pinned Pigweed sources and
+# applies the reviewed transfer patch; it does not duplicate implementation.
+avr_transfer = use_repo_rule("//tools/bazel:pw_transfer.bzl", "avr_pigweed_transfer")
+avr_transfer(name = "avr_pw_transfer")
