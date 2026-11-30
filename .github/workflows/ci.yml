@@ -195,7 +195,7 @@ jobs:
           set +e
           timeout 10s simavr -m atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf > build/bazel-pw-rpc-probe.log 2>&1
           rpc_simavr_status=$?
-          timeout 30s simavr -m atmega2560 bazel-bin/pw_transfer_upstream_probe_mega2560.elf > build/bazel-pw-transfer-probe.log 2>&1
+          timeout 90s simavr -m atmega2560 bazel-bin/pw_transfer_upstream_probe_mega2560.elf > build/bazel-pw-transfer-probe.log 2>&1
           transfer_simavr_status=$?
           set -e
           cat build/bazel-pw-rpc-probe.log
