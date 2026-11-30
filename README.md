@@ -24,7 +24,7 @@ The port consumes the pinned `avr-libstdcpp` headers through a normal
 sources in `third_party/avr-libstdcpp/src/*.cc` as the `avr_libstdcpp` static
 target. The AVR compile/link probe exercises `std::array`, algorithms,
 initializer lists, type traits, numeric limits, move utilities, `<cstdint>`,
-and native `<cstdio>` `std::vsnprintf` formatting on the target compiler.
+and AVR libc's global `::vsnprintf` formatting function used by the pinned Pigweed AVR compatibility patch.
 
 Fixed-capacity production buffers use `std::array` in the firmware,
 SHA-256 context/schedule, cooperative `pw_transfer` queue, and assert
@@ -38,11 +38,14 @@ freestanding/fixed-capacity standard-library facilities and rejects
 heap-backed standard containers and hosted runtime dependencies from
 production exports.
 
-The pinned avr-libstdcpp build configuration disables C99 stdio by default.
-The port enables its native `_GLIBCXX_USE_C99_STDIO=1` feature so
-`<cstdio>` exposes `std::snprintf` and `std::vsnprintf` directly; no
-manual `namespace std` shim or replacement runtime is needed. The AVR probe
-calls `std::vsnprintf`, the function needed by upstream `pw_string`.
+The pinned avr-libstdcpp build configuration deliberately keeps the
+complete C99 stdio namespace group disabled: enabling it also imports
+`vsscanf`, which the selected avr-libc does not provide. The port therefore
+does not define `_GLIBCXX_USE_C99_STDIO` and does not fabricate missing
+symbols in `namespace std`. The idempotent AVR Pigweed patch changes the
+single `pw_string/format.cc` call from `std::vsnprintf` to avr-libc's
+available global `::vsnprintf`; the AVR probe exercises that C library
+function directly.
 
 The heap-backed `runtime/new.cpp` and `runtime/atomic.cpp` are deliberately
 not included. Production remains statically allocated; `pw_metric_avr`
@@ -180,7 +183,7 @@ python3 tools/export_arduino_library.py
 
 Run the CMake configure/build steps above first, including the ATmega2560 transfer probe, so the generated `pw_transfer` PWPB and raw-RPC headers exist. Host-only and non-Mega exports may omit those generated bindings; the exporter warns when they are absent. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
-The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L -D_GLIBCXX_USE_C99_STDIO=1` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding headers take precedence over the Arduino AVR core's incompatible C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
+The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding headers take precedence over the Arduino AVR core's incompatible C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
 
 ## `pw_emu` + simavr
 
