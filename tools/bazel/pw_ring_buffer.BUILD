@@ -8,7 +8,7 @@ cc_library(
     hdrs = glob(["public/**/*.h"]),
     includes = ["public"],
     deps = [
-        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert",
         "@pigweed//pw_result",
         "@pigweed//pw_span",
         "@pigweed//pw_status",
