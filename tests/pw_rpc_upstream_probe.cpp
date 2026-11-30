@@ -140,7 +140,7 @@ void OnBidiResponse(pw::ConstByteSpan response) {
   if (response.size() > 1) {
     bidi_response_middle = static_cast<uint8_t>(response[1]);
   }
-  bidi_response_ok = response.size() == (sizeof(expected_request) / sizeof(expected_request[0])) &&
+  bidi_response_ok = response.size() == expected_request.size() &&
                      response[1] == expected_request[1];
 }
 
@@ -258,7 +258,7 @@ int main() {
       service.unary_request_size() != request.size()) failure_code = static_cast<uint8_t>(10U + service.unary_request_size());
   if (failure_code == 0 && !unary_status_ok) failure_code = 7;
   if (failure_code == 0 &&
-      unary_response_size != (sizeof(request) / sizeof(request[0]))) failure_code = 8;
+      unary_response_size != request.size()) failure_code = 8;
   if (failure_code == 0 &&
       (unary_response_first != static_cast<uint8_t>(request[0]) ||
        unary_response_last != static_cast<uint8_t>(request[2]))) failure_code = 9;
@@ -269,7 +269,7 @@ int main() {
   if (!service.bidi_server_received() && failure_code == 0) failure_code = 5;
   if (!bidi_server_write_ok && failure_code == 0) failure_code = 6;
   if (!bidi_response_called && failure_code == 0) failure_code = 7;
-  if (bidi_response_size != (sizeof(request) / sizeof(request[0])) && failure_code == 0) failure_code = 8;
+  if (bidi_response_size != request.size() && failure_code == 0) failure_code = 8;
   if (bidi_response_middle != static_cast<uint8_t>(request[1]) &&
       failure_code == 0) failure_code = 9;
 
