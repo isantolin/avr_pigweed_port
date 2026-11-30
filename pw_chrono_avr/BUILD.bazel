@@ -22,6 +22,7 @@ cc_library(
     includes = _AVR_INCLUDE_DIRS,
     deps = [
         "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_chrono:system_timer.facade",
         "@pigweed//pw_function",
     ],
 )
@@ -33,7 +34,7 @@ cc_library(
     hdrs = _AVR_HEADERS,
     includes = _AVR_INCLUDE_DIRS,
     deps = [
-        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
 
