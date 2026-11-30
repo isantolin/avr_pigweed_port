@@ -14,7 +14,7 @@ The repository already has Bzlmod and Bazel 9.3.3, but Bazel is only used for th
 - `//tests/host:peripheral_backends_upstream_test` compiles the upstream-Pigweed digital IO, SPI, and analog adapter integration test.
 - `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, and `pw_spi_avr/BUILD.bazel` expose partial Bazel targets.
 - The application firmware, module test runner, RPC/transfer probes, protocol generation, and Arduino export still use the root CMake build. The host AVR-backend regression executable is a Bazel `cc_test`.
-- The `pw_emu` host runner and single ATmega2560 test firmware are Bazel targets. The firmware action downloads the pinned AVR GCC 16.1.0 archive with SHA-256 verification; the Python suite is still invoked directly.
+- The `pw_emu` host runner, single ATmega2560 test firmware, Python adapter, and full integration suite are Bazel targets. The firmware action downloads the pinned AVR GCC 16.1.0 archive with SHA-256 verification; CI executes the suite through Pigweed's `pw_py_test`.
 - The root CI still installs CMake/Ninja and the system AVR compiler for the production firmware/probe build; the host runner still links the Ubuntu image's system SimAVR library.
 
 Therefore the port is **not yet Bazel-native**. Existing Bazel files are partial integration and do not satisfy the pure-Bazel requirement.
@@ -95,14 +95,14 @@ This status is based on the repository files inspected on this date. It records 
 | RPC/transfer probes | Current CI still reaches these through the CMake build/test flow | Not migrated |
 | Protobuf/PWPB generation | Root CMake flow still configures Pigweed generation and Python paths | Not migrated |
 | simavr PTY runner and test firmware | `//tools/pw_emu_avr:simavr_pty_runner` and `//tools/pw_emu_avr:test_firmware_mega2560` build with Bazel; firmware uses pinned AVR GCC 16.1.0; SimAVR is resolved through `/usr` | Partial (system SimAVR dependency) |
-| Python emulation tests | The complete pw_emu suite now targets ATmega2560 only, but CI still invokes Python directly | Not migrated |
+| Python emulation tests | `//tools/pw_emu_avr:pw_emu_avr_py` and `//tools/pw_emu_avr:simavr_integration_test` use Pigweed's `pw_py_library`/`pw_py_test`; runner, firmware, config and target files are declared runfiles | Partial (system SimAVR dependency remains) |
 | Arduino export and consumer probe | Still part of the existing non-Bazel build flow | Not migrated |
 | Flash/SRAM/stack reports | Existing compiler/resource tooling is not yet modeled as Bazel actions | Not migrated |
 | CMake removal | `tools/pw_emu_avr/CMakeLists.txt` removed; root `CMakeLists.txt`, `avr-toolchain.cmake`, and CMake/Ninja CI dependencies remain | Partial |
 
 ### CI boundary
 
-The current CI invokes Bazel for host peripheral tests, AVR backend/atomic-shim tests, the SimAVR PTY runner, and the ATmega2560 pw_emu test firmware. The AVR compiler for that test image is a pinned GCC 16.1.0 archive and the action declares the complete toolchain as inputs. SimAVR headers and the shared library are still exposed through a local external repository rooted at `/usr`, so the host runner remains tied to the Ubuntu image. The Python pw_emu suite is invoked directly. Production firmware, test runner, RPC/transfer probes, protocol generation, resource reporting, and Arduino export still use the root CMake/toolchain flow. A green Bazel host test therefore does **not** mean the port is pure Bazel.
+The current CI invokes Bazel for host peripheral tests, AVR backend/atomic-shim tests, the SimAVR PTY runner, the ATmega2560 pw_emu firmware, and the complete `pw_py_test` integration suite. The AVR compiler for that test image is a pinned GCC 16.1.0 archive and the action declares the complete toolchain as inputs. SimAVR headers and the shared library are still exposed through a local external repository rooted at `/usr`, so the host runner remains tied to the Ubuntu image. Production firmware, test runner, RPC/transfer probes, protocol generation, resource reporting, and Arduino export still use the root CMake/toolchain flow. A green Bazel host test therefore does **not** mean the port is pure Bazel.
 
 ### Remaining work, in execution order
 
@@ -110,7 +110,7 @@ The current CI invokes Bazel for host peripheral tests, AVR backend/atomic-shim 
 2. Convert every selected Pigweed module and local AVR backend needed by production firmware and test binaries into Bazel targets. Preserve both CRC32 configurations, no-heap/cooperative constraints and the reviewed upstream patch.
 3. Build the complete ATmega2560 firmware and test runner with Bazel, then prove parity against the current CMake build (sources, defines, include paths, link flags and output/resource budgets).
 4. Migrate upstream RPC/transfer probes and Nanopb/PWPB/raw-RPC code generation to declared Bazel actions with explicit inputs/outputs.
-5. Migrate the `pw_emu` Python package/tests to Bazel-owned targets and make the SimAVR runtime dependency hermetic; the host runner and test firmware are already Bazel targets.
+5. Make the SimAVR runtime dependency hermetic. The host runner, firmware, Python adapter, and integration suite are now Bazel-owned; the `/usr` SimAVR dependency is the remaining emulation boundary.
 6. Migrate Arduino export staging, standalone Arduino consumer compilation, Flash/SRAM reports and stack-usage artifacts to Bazel.
 7. Only after all targets and CI gates pass, remove root and emulator CMake projects, `avr-toolchain.cmake`, CMake/Ninja dependencies and obsolete developer instructions.
 
@@ -130,7 +130,7 @@ This is an incremental conversion only. It does not migrate the AVR cross toolch
 
 The host-only `simavr_pty_runner` is declared as `//tools/pw_emu_avr:simavr_pty_runner`, and the ATmega2560 firmware is `//tools/pw_emu_avr:test_firmware_mega2560`. CI builds both with Bazel. The firmware rule uses a pinned AVR GCC 16.1.0 archive with SHA-256 verification and declares the toolchain files as action inputs. The `tools/pw_emu_avr/CMakeLists.txt` subproject has been deleted after both the firmware build and the full SimAVR integration suite passed.
 
-The host runner is still not hermetic: CI installs `libsimavr-dev`, and the target consumes system headers and libraries. The Python suite is still launched directly. Those are remaining migrations, not completed Bazel work.
+The host runner is still not hermetic: CI installs `libsimavr-dev`, and the target consumes system headers and libraries. The Python package and full suite are Bazel-owned, but SimAVR itself must still become a reproducible Bazel dependency.
 
 
 ## Incremental migration record — ATmega2560-only pw_emu coverage
@@ -141,3 +141,8 @@ The simulator target matrix and integration suite now use ATmega2560 exclusively
 ## Incremental migration record — pinned AVR compiler action
 
 A Bazel `avr_firmware` rule now builds the ATmega2560 pw_emu C test image using the pinned AVR GCC 16.1.0 Linux toolchain archive. The archive is pinned by SHA-256 (`8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6`), and all extracted toolchain files are declared inputs to the action. CI builds the image and runs the complete pw_emu SimAVR suite successfully. This is not yet a registered C/C++ toolchain: production C++ firmware and Pigweed targets still use the root CMake toolchain and system AVR compiler.
+
+
+## Incremental migration record — Bazel-owned pw_emu Python suite
+
+The AVR adapter is now a Pigweed `pw_py_library` target and its complete unittest integration suite is a `pw_py_test` target. The test declares the Bazel-built runner, ATmega2560 firmware, root `pigweed.json`, and MCU target configuration as runfiles. The test resolves runner/firmware paths from Bazel's runfiles environment, and its CLI subprocess inherits the test's Python import paths. CI no longer invokes `python -m unittest` or `py_compile` directly; the `pw_py_test` suite passed with the rest of the ATmega2560 CRC32 matrix. The remaining emulation non-hermeticity is the host SimAVR library still supplied by `/usr`.
