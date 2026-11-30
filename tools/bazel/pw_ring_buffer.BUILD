@@ -15,5 +15,6 @@ cc_library(
         "@pigweed//pw_status",
         "@pigweed//pw_varint",
         "@pigweed//pw_function",
+        "@pigweed//pw_containers:intrusive_list",
     ],
 )
