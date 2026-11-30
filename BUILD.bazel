@@ -4,6 +4,7 @@ load("@avr//cc:defs.bzl", "avr_cc_binary")
 exports_files([
     "pigweed.json",
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
+    "patches/0002-avr-pw-metric-no-stl.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
 
@@ -27,26 +28,6 @@ config_setting(
     define_values = {"AVR_CRC32_IMPL": "PW_CHECKSUM_CRC32_1BITS"},
 )
 
-# Verify the pinned AVR libstdc++ subset supplies the C++17 facilities used by
-# upstream Pigweed. This target intentionally uses the same headers as firmware.
-avr_cc_binary(
-    name = "avr_stdlib_probe_mega2560",
-    srcs = ["//tests:avr_stdlib_probe.cpp"],
-    compatible_mcus = ["atmega2560"],
-    copts = [
-        "-std=gnu++17",
-        "-Ithird_party/avr-libstdcpp/include",
-        "-DF_CPU=16000000UL",
-        "-Os",
-        "-fno-exceptions",
-        "-fno-rtti",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-    ],
-    includes = ["third_party/avr-libstdcpp/include"],
-)
-
 # Production telemetry firmware. This is the first production C/C++ target
 # migrated from the root CMake graph to the registered toolchains_avr
 # toolchain. The explicit Mega platform selects ATmega2560 and the rule emits
@@ -60,10 +41,8 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
-        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
-        "-D__cpp_lib_endian=201907L",
-        "-DARDUINO=10819",
+                "-DARDUINO=10819",
         "-Os",
         "-ffunction-sections",
         "-fdata-sections",
@@ -85,7 +64,6 @@ avr_cc_binary(
     }),
     includes = [
         "src",
-        "third_party/avr-libstdcpp/include",
     ],
     linkopts = [
         "-Wl,--gc-sections",
@@ -113,10 +91,8 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
-        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
-        "-D__cpp_lib_endian=201907L",
-        "-DARDUINO=10819",
+                "-DARDUINO=10819",
         "-DPW_RPC_DYNAMIC_ALLOCATION=0",
         "-Os",
         "-ffunction-sections",
@@ -139,7 +115,6 @@ avr_cc_binary(
     }),
     includes = [
         "src",
-        "third_party/avr-libstdcpp/include",
     ],
     linkopts = [
         "-Wl,--gc-sections",
@@ -176,10 +151,8 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
-        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
-        "-D__cpp_lib_endian=201907L",
-        "-DARDUINO=10819",
+                "-DARDUINO=10819",
         "-DPW_TRANSFER_COOPERATIVE=1",
         "-DPW_TRANSFER_COOPERATIVE_TEST=1",
         "-DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
@@ -206,7 +179,6 @@ avr_cc_binary(
     }),
     includes = [
         "src",
-        "third_party/avr-libstdcpp/include",
     ],
     linkopts = [
         "-Wl,--gc-sections",
