@@ -62,6 +62,7 @@ int main(void) {
   sei();
 
   uart0_write("PW_EMU_UART_READY\r\n");
+  uart0_write("PW_EMU_UART0_READY\r\n");
   uart1_write("PW_EMU_UART1_READY\r\n");
 
   uint8_t done0 = 0U;
@@ -85,9 +86,10 @@ int main(void) {
         uart0_write_hex8(ee0);
         uart0_write("\r\n");
       } else if (command == 'X') {
-        // ATmega2560 has 256 KiB of flash. AVR function pointers use word
-        // addresses, so 0x20000 maps one word beyond the 0x3FFFF byte limit.
-        ((void (*)(void))0x20000UL)();
+        // ATmega2560 has 0x20000 words of flash. Emit a long JMP directly:
+        // a C function pointer may be truncated to 16 bits by the AVR ABI.
+        // Word address 0x20000 is one past the final valid flash word.
+        __asm__ volatile("jmp 0x20000" ::: "memory");
       } else {
         uart0_write("PW_EMU_UART_FAIL\r\n");
         done0 = 1U;
