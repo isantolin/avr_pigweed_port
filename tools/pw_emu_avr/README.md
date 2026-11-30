@@ -26,7 +26,7 @@ the host runner still links against the Ubuntu image's system SimAVR library.
 On Debian/Ubuntu, install the host SimAVR development package and GDB:
 
 ```sh
-sudo apt-get install libsimavr-dev build-essential gdb-avr
+sudo apt-get install libelf-dev build-essential gdb-avr
 ```
 
 From the repository root:
