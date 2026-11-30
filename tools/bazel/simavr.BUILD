@@ -55,6 +55,11 @@ cc_library(
     copts = [
         "-std=gnu99",
         "-DAVR_CORE=1",
+        # Keep the pinned upstream MCU core buildable under the strict host
+        # toolchain without weakening warnings for the PTY runner or our code.
+        "-Wno-undef",
+        "-Wno-strict-prototypes",
+        "-Wno-unused-parameter",
     ],
     deps = [":simavr_common"],
 )
