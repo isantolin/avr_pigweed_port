@@ -162,7 +162,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
        : status_(OkStatus()),
          write_when_empty_(true),
          parent_(nullptr),
-@@ -638,20 +640,32 @@ class StreamEncoder {
+@@ -638,20 +640,30 @@ class StreamEncoder {
    ///
    /// @pre Encoder has no active child encoder.
    Status WriteDouble(uint32_t field_number, double value) {
@@ -174,11 +174,9 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
 -    std::array<std::byte, sizeof(value)> data =
 -        bytes::CopyInOrder(endian::little, integral_value);
 -    return WriteFixed(field_number, data);
-+    std::array<std::byte, sizeof(value)> data{};
-+    for (size_t i = 0; i < sizeof(value); ++i) {
-+      data[i] = static_cast<std::byte>((integral_value >> (8U * i)) & 0xffU);
-+    }
-+    return WriteFixed(field_number, span<const std::byte>(data.data(), data.size()));
++    std::array<std::byte, sizeof(value)> data =
++        bytes::CopyInOrder(endian::little, integral_value);
++    return WriteFixed(field_number, data);
 +#else
 +    (void)field_number;
 +    (void)value;
@@ -201,7 +199,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
    }
  
    /// Writes a repeated `double` field using packed encoding.
-@@ -659,9 +671,15 @@ class StreamEncoder {
+@@ -659,9 +669,15 @@ class StreamEncoder {
    /// @pre Encoder has no active child encoder.
    Status WriteRepeatedDouble(uint32_t field_number,
                               const pw::Vector<double>& values) {
@@ -220,7 +218,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
    }
  
    /// Writes a proto `bytes` field as a key-value pair. This can also be used to
-@@ -787,7 +805,7 @@ class StreamEncoder {
+@@ -787,7 +803,7 @@ class StreamEncoder {
    struct NestedCountingEncoderTag {};
  
    // Constructor for MemoryEncoder.
@@ -229,7 +227,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
        : status_(OkStatus()),
          write_when_empty_(true),
          parent_(nullptr),
-@@ -798,9 +816,9 @@ class StreamEncoder {
+@@ -798,9 +814,9 @@ class StreamEncoder {
  
    // If this encoder was spawned from a failed encoder, it also starts in a
    // failed state.
@@ -242,7 +240,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
        : status_(parent.status_),
          write_when_empty_(write_when_empty),
          parent_(&parent),
-@@ -1055,7 +1073,7 @@ class MemoryEncoder : public StreamEncoder {
+@@ -1055,7 +1071,7 @@ class MemoryEncoder : public StreamEncoder {
    /// Constructs a `MemoryEncoder` targeting the `dest` buffer.
    ///
    /// @param[in] dest The destination buffer for serialized protobuf data.
@@ -711,12 +709,11 @@ index db7642e0e0d162801c301e46033e7513863b87c5..865d1c4f8fe2f7ccaaa5f7358ce93f64
  }
  
  uint32_t Context::MaxWriteChunkSize(uint32_t max_chunk_size_bytes,
-
 diff --git a/pw_transfer/public/pw_transfer/internal/context.h b/pw_transfer/public/pw_transfer/internal/context.h
 index c06b402529ea58dc7e01c9c0342ec00e499946de..db445d7bae9a14e422c795ceca7c70c894e3778d 100644
 --- a/pw_transfer/public/pw_transfer/internal/context.h
 +++ b/pw_transfer/public/pw_transfer/internal/context.h
-@@ -227,10 +230,10 @@ class Context {
+@@ -227,10 +227,10 @@ class Context {
  
    void set_transfer_state(TransferState state) { transfer_state_ = state; }
  
@@ -768,10 +765,11 @@ diff --git a/pw_transfer/public/pw_transfer/transfer_thread.h b/pw_transfer/publ
 index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d96a1437ec 100644
 --- a/pw_transfer/public/pw_transfer/transfer_thread.h
 +++ b/pw_transfer/public/pw_transfer/transfer_thread.h
-@@ -21,10 +21,28 @@
+@@ -21,10 +21,29 @@
  #include "pw_function/function.h"
  #include "pw_rpc/raw/client_reader_writer.h"
  #include "pw_rpc/raw/server_reader_writer.h"
++#include <array>
 +#include <cstddef>
 +#include <cstring>
 +
@@ -784,7 +782,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
 +#define PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY 2
 +#endif
 +#ifndef PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE
-+#define PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE 64
++#define PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE 128
 +#endif
 +
  #include "pw_span/span.h"
@@ -797,7 +795,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
  #include "pw_transfer/handler.h"
  #include "pw_transfer/internal/client_context.h"
  #include "pw_transfer/internal/config.h"
-@@ -38,7 +57,11 @@ class Client;
+@@ -38,7 +58,11 @@ class Client;
  
  namespace internal {
  
@@ -810,7 +808,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
   public:
    TransferThread(span<ClientContext> client_transfers,
                   span<ServerContext> server_transfers,
-@@ -243,14 +266,79 @@ class TransferThread : public thread::ThreadCore {
+@@ -243,14 +267,79 @@ class TransferThread : public thread::ThreadCore {
  
    size_t max_chunk_size() const { return chunk_buffer_.size(); }
  
@@ -890,7 +888,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
    }
  
    // For testing only: simulates a timeout event for a client transfer.
-@@ -332,18 +420,83 @@ class TransferThread : public thread::ThreadCore {
+@@ -332,18 +421,83 @@ class TransferThread : public thread::ThreadCore {
  
    const ByteSpan& encode_buffer() const { return encode_buffer_; }
  
@@ -939,12 +937,12 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
 +      return;
 +    }
 +    if (chunk_size != 0) {
-+      std::memcpy(slot.chunk_storage, chunk_data, chunk_size);
++      std::memcpy(slot.chunk_storage.data(), chunk_data, chunk_size);
 +      if (slot.event.type == EventType::kClientChunk ||
 +          slot.event.type == EventType::kServerChunk) {
-+        slot.event.chunk.data = slot.chunk_storage;
++        slot.event.chunk.data = slot.chunk_storage.data();
 +      } else {
-+        slot.event.new_transfer.raw_chunk_data = slot.chunk_storage;
++        slot.event.new_transfer.raw_chunk_data = slot.chunk_storage.data();
 +      }
 +    }
 +    event_queue_tail_ =
@@ -975,14 +973,14 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
    }
  
    // Returns the earliest timeout among all active transfers, if any.
-@@ -391,8 +544,29 @@ class TransferThread : public thread::ThreadCore {
+@@ -391,8 +545,29 @@ class TransferThread : public thread::ThreadCore {
  
    void GetResourceState(uint32_t resource_id);
  
 +#if defined(PW_TRANSFER_COOPERATIVE)
 +  struct CooperativeEventSlot {
 +    Event event{};
-+    std::byte chunk_storage[PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE]{};
++    std::array<std::byte, PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE> chunk_storage{};
 +  };
 +  static_assert(PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY >= 2,
 +                "The cooperative event queue must have at least two slots");
@@ -1038,21 +1036,14 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
  void TransferThread::Run() {
    // Next event starts freed.
    next_event_ownership_.release();
-@@ -93,6 +94,148 @@ void TransferThread::Run() {
+@@ -93,6 +94,119 @@ void TransferThread::Run() {
      }
    }
  }
 +#endif  // !PW_TRANSFER_COOPERATIVE
 +
 +#if defined(PW_TRANSFER_COOPERATIVE)
-+#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
-+extern "C" void pw_transfer_probe_marker(char marker);
-+#define PW_TRANSFER_PROBE_MARKER(marker) pw_transfer_probe_marker(marker)
-+#else
-+#define PW_TRANSFER_PROBE_MARKER(marker) ((void)0)
-+#endif
 +Status TransferThread::Poll(size_t budget) {
-+  PW_TRANSFER_PROBE_MARKER('P');
 +  if (event_overflowed_) {
 +    // Preserve accepted event ordering and consume staged objects before
 +    // aborting sessions after a dropped event. The initial count bounds work.
@@ -1105,7 +1096,6 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +
 +  size_t processed = 0;
 +  while (event_queue_size_ != 0 && processed < budget) {
-+    PW_TRANSFER_PROBE_MARKER('E');
 +    // Detach the head slot before dispatch. HandleEvent may synchronously
 +    // enqueue another event (for example while a transfer context installs
 +    // its stream). Dispatching from the live ring slot would either report a
@@ -1119,21 +1109,16 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +    // pointers to the detached local slot before the ring slot is reused.
 +    if (current.event.type == EventType::kClientChunk ||
 +        current.event.type == EventType::kServerChunk) {
-+      current.event.chunk.data = current.chunk_storage;
++      current.event.chunk.data = current.chunk_storage.data();
 +    } else if (current.event.type == EventType::kNewClientTransfer ||
 +               current.event.type == EventType::kNewServerTransfer) {
-+      current.event.new_transfer.raw_chunk_data = current.chunk_storage;
++      current.event.new_transfer.raw_chunk_data = current.chunk_storage.data();
 +    }
 +    HandleEvent(current.event);
-+    PW_TRANSFER_PROBE_MARKER('e');
 +    ++processed;
 +  }
-+  PW_TRANSFER_PROBE_MARKER('H');
 +  (void)HandleTimeouts();
-+  PW_TRANSFER_PROBE_MARKER('h');
-+  PW_TRANSFER_PROBE_MARKER('U');
 +  UpdateCooperativeRole();
-+  PW_TRANSFER_PROBE_MARKER('u');
 +  return event_queue_size_ != 0 ? Status::Unavailable() : OkStatus();
 +}
 +
@@ -1151,37 +1136,21 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +  cooperative_session_id_ = 0;
 +}
 +#endif  // PW_TRANSFER_COOPERATIVE
-+#undef PW_TRANSFER_PROBE_MARKER
 +
 +bool TransferThread::HandleTimeouts() {
-+#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
-+#define PW_TRANSFER_TIMEOUT_MARKER(marker) pw_transfer_probe_marker(marker)
-+#else
-+#define PW_TRANSFER_TIMEOUT_MARKER(marker) ((void)0)
-+#endif
 +  bool did_work = false;
-+  PW_TRANSFER_TIMEOUT_MARKER('T');
 +  for (Context& context : client_transfers_) {
-+    PW_TRANSFER_TIMEOUT_MARKER('c');
 +    if (context.timed_out()) {
-+      PW_TRANSFER_TIMEOUT_MARKER('C');
 +      context.HandleEvent({.type = EventType::kClientTimeout});
-+      PW_TRANSFER_TIMEOUT_MARKER('d');
 +      did_work = true;
 +    }
 +  }
-+  PW_TRANSFER_TIMEOUT_MARKER('s');
 +  for (Context& context : server_transfers_) {
-+    PW_TRANSFER_TIMEOUT_MARKER('v');
 +    if (context.timed_out()) {
-+      PW_TRANSFER_TIMEOUT_MARKER('V');
 +      context.HandleEvent({.type = EventType::kServerTimeout});
-+      PW_TRANSFER_TIMEOUT_MARKER('w');
 +      did_work = true;
 +    }
 +  }
-+  PW_TRANSFER_TIMEOUT_MARKER('t');
-+#undef PW_TRANSFER_TIMEOUT_MARKER
 +  return did_work;
 +}
  
