@@ -2347,7 +2347,7 @@ static void write_startup_error_file(const char *channels_file_path,
   if (!file) {
     return;
   }
-  (void)fprintf(file, "%s\\n", message);
+  (void)fprintf(file, "%s\n", message);
   (void)fclose(file);
 }
 
@@ -2567,6 +2567,11 @@ int main(int argc, char **argv) {
               "Unable to open monitor socket on a port distinct from GDB "
               "(requested %d): %s\n",
               monitor_port, strerror(errno));
+      char startup_error[192];
+      (void)snprintf(startup_error, sizeof(startup_error),
+                     "Unable to open monitor socket (requested %d): %s",
+                     monitor_port, strerror(errno));
+      write_startup_error_file(channels_file_path, startup_error);
       close_uart_channels();
       avr_terminate(avr);
       return 1;
@@ -2578,6 +2583,11 @@ int main(int argc, char **argv) {
     if (avr_gdb_init(avr) != 0) {
       fprintf(stderr, "Unable to initialize simavr GDB server on port %d\n",
               g_gdb_port);
+      char startup_error[160];
+      (void)snprintf(startup_error, sizeof(startup_error),
+                     "Unable to initialize simavr GDB server on port %d",
+                     g_gdb_port);
+      write_startup_error_file(channels_file_path, startup_error);
       close_monitor_server();
       close_uart_channels();
       avr_terminate(avr);
