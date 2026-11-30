@@ -64,6 +64,7 @@ cc_library(
         "@pigweed//pw_transfer:transfer_pwpb",
         "@pigweed//pw_transfer:transfer_raw_rpc",
         "@pigweed//pw_varint",
+        "@avr_libstdcpp//:avr_libstdcpp",
     ],
 )
 """
