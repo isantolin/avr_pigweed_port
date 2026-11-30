@@ -24,7 +24,10 @@ cc_library(
         "-fno-rtti",
         "-fno-threadsafe-statics",
     ],
-    includes = ["third_party/avr-libstdcpp/include"],
+    includes = [
+        "third_party/avr-libstdcpp/include",
+        "third_party/avr-libstdcpp/gcc15/include",
+    ],
     visibility = ["//visibility:public"],
 )
 
