@@ -94,7 +94,7 @@ This status is based on the repository files inspected on this date. It records 
 | Firmware and test runner | Root `CMakeLists.txt` remains the build entry point | Not migrated |
 | RPC/transfer probes | Current CI still reaches these through the CMake build/test flow | Not migrated |
 | Protobuf/PWPB generation | Root CMake flow still configures Pigweed generation and Python paths | Not migrated |
-| simavr PTY runner | `tools/pw_emu_avr/CMakeLists.txt` remains; CI invokes CMake/Ninja to build it | Not migrated |
+| simavr PTY runner | `//tools/pw_emu_avr:simavr_pty_runner` is a Bazel `cc_binary`; CI resolves SimAVR through a local external repository backed by the Ubuntu image | Partial (non-hermetic system dependency) |
 | Python emulation tests | CI invokes Python directly rather than through Bazel Python targets | Not migrated |
 | Arduino export and consumer probe | Still part of the existing non-Bazel build flow | Not migrated |
 | Flash/SRAM/stack reports | Existing compiler/resource tooling is not yet modeled as Bazel actions | Not migrated |
@@ -102,7 +102,7 @@ This status is based on the repository files inspected on this date. It records 
 
 ### CI boundary
 
-The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, the host simavr PTY runner, and lockfile reproducibility check. It separately installs `cmake`, `ninja-build`, AVR GCC, simavr and protocol tooling; CMake still builds AVR firmware and pw_emu test-firmware images, while the Python pw_emu suite is still invoked directly. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
+The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, the host simavr PTY runner, and lockfile reproducibility check. The runner's SimAVR headers and shared library are exposed through a local Bazel external repository rooted at `/usr`; this removes absolute include/library paths from compiler actions but remains tied to the Ubuntu runner image and is not hermetic. CI separately installs `cmake`, `ninja-build`, AVR GCC, SimAVR and protocol tooling; CMake still builds AVR firmware and pw_emu test-firmware images, while the Python pw_emu suite is still invoked directly. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
 
 ### Remaining work, in execution order
 
