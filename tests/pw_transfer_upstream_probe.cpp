@@ -415,6 +415,10 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
 
 }  // namespace
 
+extern "C" void pw_transfer_probe_marker(char marker) {
+  EmitProgress(marker);
+}
+
 int main() {
   InitializeUart();
   EmitProgress('S');
