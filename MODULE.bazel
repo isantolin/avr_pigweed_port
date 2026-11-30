@@ -56,22 +56,6 @@ exports_files(
 """,
 )
 
-# Pin SimAVR source and build only its ATmega2560 core with Bazel.
-# The upstream core registry is patched to this port's single supported MCU.
-git_repository = use_repo_rule(
-    "@bazel_tools//tools/build_defs/repo:git.bzl",
-    "git_repository",
-)
-
-git_repository(
-    name = "simavr_source",
-    remote = "https://github.com/buserror/simavr.git",
-    commit = "13d4ed32433ad7a37bb757b7e0f7dbb5373396c0",
-    patches = ["//tools/bazel:simavr_mega2560_core.patch"],
-    patch_args = ["-p1"],
-    build_file = "//tools/bazel:simavr.BUILD",
-)
-
 new_local_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:local.bzl",
     "new_local_repository",
@@ -114,3 +98,20 @@ cc_library(
 )
 """,
 )
+
+# Pin SimAVR source and build only its ATmega2560 core with Bazel.
+# The upstream core registry is patched to this port's single supported MCU.
+git_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:git.bzl",
+    "git_repository",
+)
+
+git_repository(
+    name = "simavr_source",
+    remote = "https://github.com/buserror/simavr.git",
+    commit = "13d4ed32433ad7a37bb757b7e0f7dbb5373396c0",
+    patches = ["//tools/bazel:simavr_mega2560_core.patch"],
+    patch_args = ["-p1"],
+    build_file = "//tools/bazel:simavr.BUILD",
+)
+
