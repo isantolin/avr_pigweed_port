@@ -1,6 +1,6 @@
 # Pigweed port for 8-bit AVR
 
-A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. The current firmware build still uses CMake; a staged migration to a pure Bazel build is tracked in [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
+A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. Firmware, RPC/transfer probes, and the module test runner are declared as Bazel targets. Arduino export and resource reports remain to be migrated; see [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
 
 The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw_rpc_avr` dispatcher has been removed; there is no parallel or fallback RPC implementation.
 
@@ -11,7 +11,7 @@ The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw
 - **Transfer:** upstream `pw_transfer::TransferService` and `pw_transfer::Client`, adapted for cooperative bare-metal execution.
 - **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule; CI emits compiler-measured stack-usage metadata for it.
 - **Simulation:** a `pw_emu` launcher/connector backed by `simavr` and a PTY UART.
-- **Build:** CMake + `avr-gcc`; Pigweed and the AVR C++ standard-library support are pinned submodules. ATmega2560 is the only supported target; no smaller AVR is used as an alternate validation target.
+- **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed and AVR standard-library support are pinned submodules. ATmega2560 is the only supported target.
 
 The Pigweed revision used by the current RPC/transfer work is:
 
@@ -61,7 +61,7 @@ Build the simulator firmware with:
 bazel build --config=avr //tools/pw_emu_avr:test_firmware_mega2560
 ```
 
-This is an incremental migration: production firmware, test runner, RPC/transfer probes, and Arduino export still use the existing CMake path.
+This is an incremental migration: production firmware, the module test runner, and RPC/transfer probes use Bazel. Arduino export and resource-report generation remain outside the Bazel graph.
 
 ## Bazel host integration (current partial coverage)
 
@@ -86,20 +86,15 @@ Initialize all submodules:
 git submodule update --init --recursive
 ```
 
-Configure and build:
+Build the production firmware and module test runner with Bazel:
 
 ```sh
-cmake -B build -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-  -DAVR_MCU=atmega2560 \
-  -DAVR_F_CPU=16000000UL \
-  -DAVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS
-
-cmake --build build --target all
-cmake --build build --target run_tests
+bazel build --lockfile_mode=error --config=avr --define=AVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS //:firmware_mega2560 //:test_runner_mega2560
+bazel build --lockfile_mode=error --config=avr --define=AVR_CRC32_IMPL=PW_CHECKSUM_CRC32_1BITS //:firmware_mega2560 //:test_runner_mega2560
+simavr -m atmega2560 bazel-bin/test_runner_mega2560.elf
 ```
 
-To use the smaller CRC implementation, configure with `-DAVR_CRC32_IMPL=PW_CHECKSUM_CRC32_1BITS`. CI builds both configurations.
+CI builds both CRC32 configurations. Do not treat the new Bazel runner as validated until its CI build and SimAVR PASS marker succeed.
 
 ## Upstream RPC validation
 
@@ -108,7 +103,7 @@ To use the smaller CRC implementation, configure with `-DAVR_CRC32_IMPL=PW_CHECK
 Run it with:
 
 ```sh
-simavr -m atmega2560 build-mega2560-probes/pw_rpc_upstream_probe.elf
+bazel build --config=avr //:pw_rpc_upstream_probe_mega2560\nsimavr -m atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf
 ```
 
 The firmware emits `PW_RPC_PROBE_PASS` only after the runtime assertions succeed.
@@ -161,14 +156,8 @@ Detailed design, constraints, and validation status: [Cooperative upstream pw_tr
 The full read/write transfer probe is built and run on the supported ATmega2560 target:
 
 ```sh
-cmake -B build-mega2560-probes -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-  -DAVR_MCU=atmega2560 \
-  -DAVR_F_CPU=16000000UL \
-  -DAVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS
-
-cmake --build build-mega2560-probes --target pw_transfer_upstream_probe.elf
-simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf
+bazel build --config=avr //:pw_transfer_upstream_probe_mega2560
+simavr -m atmega2560 bazel-bin/pw_transfer_upstream_probe_mega2560.elf
 ```
 
 The probe exercises read/write transfers, cancellation, recovery after a dropped response, retry exhaustion/deadline handling, and sequential client/server role reversal on the same two transfer-thread objects.
@@ -181,7 +170,7 @@ The exporter packages upstream RPC client/server sources and, when generated bin
 python3 tools/export_arduino_library.py
 ```
 
-Run the CMake configure/build steps above first, including the ATmega2560 transfer probe, so the generated `pw_transfer` PWPB and raw-RPC headers exist. Host-only and non-Mega exports may omit those generated bindings; the exporter warns when they are absent. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
+Build the declared transfer PWPB and raw-RPC generation targets with Bazel before export. Host-only and non-Mega exports may omit those generated bindings; the exporter warns when they are absent. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
 The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding headers take precedence over the Arduino AVR core's incompatible C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
 
