@@ -37,38 +37,6 @@ avr.cc_toolchain(
 use_repo(avr, "avr_cc_toolchains")
 register_toolchains("@avr_cc_toolchains//:all")
 
-# Transitional legacy compiler action for the pw_emu runfiles test. Remove once
-# the host test consumes the AVR-configured firmware artifact through a proper
-# Bazel configuration transition.
-# Pin the AVR compiler/binutils/avr-libc installation for the Bazel pw_emu C
-# firmware action. The production C/C++ graph still uses the root CMake
-# toolchain until its Bazel C/C++ toolchain migration is complete.
-http_archive = use_repo_rule(
-    "@bazel_tools//tools/build_defs/repo:http.bzl",
-    "http_archive",
-)
-
-http_archive(
-    name = "avr_gcc_16_1",
-    urls = [
-        "https://github.com/ZakKemble/avr-gcc-build/releases/download/v16.1.0-1/avr-gcc-16.1.0-x64-linux.tar.bz2",
-    ],
-    sha256 = "8621ecc6514df50202b58b23b0f8f72f0e535ec35ee40426194e9a15c57692f6",
-    strip_prefix = "avr-gcc-16.1.0-x64-linux",
-    build_file_content = """
-filegroup(
-    name = "toolchain_files",
-    srcs = glob(["**"]),
-    visibility = ["//visibility:public"],
-)
-
-exports_files(
-    ["bin/avr-gcc"],
-    visibility = ["//visibility:public"],
-)
-""",
-)
-
 new_local_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:local.bzl",
     "new_local_repository",
