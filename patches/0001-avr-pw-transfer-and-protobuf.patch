@@ -1,14 +1,3 @@
-diff --git a/pw_bytes/public/pw_bytes/span.h b/pw_bytes/public/pw_bytes/span.h
-index 506849f9e4f13ebd04c875cd953fdd3f39d9fa2d..2a2d6c935ce7445bb03e512c4c4552916645ad91 100644
---- a/pw_bytes/public/pw_bytes/span.h
-+++ b/pw_bytes/public/pw_bytes/span.h
-@@ -16,6 +16,6 @@
- #include <cstddef>
- #include <memory>
- #include <type_traits>
- 
- #include "pw_span/span.h"
- 
 diff --git a/pw_checksum/public/pw_checksum/internal/config.h b/pw_checksum/public/pw_checksum/internal/config.h
 index f35d28a4323477705a98036fd0a01c77644060fa..7a8e27bb89df82b3724404f190ea63d10ef70992 100644
 --- a/pw_checksum/public/pw_checksum/internal/config.h
@@ -1542,13 +1531,6 @@ diff --git a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bi
 index 37f0de1cc47de16249aed698fa01e3ea736732dd..900b2a3e3393c550965735ccdc4bc24ad922f56d 100644
 --- a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
 +++ b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-@@ -10,6 +10,6 @@
- #include <cstring>
- #include <limits>
- #include <type_traits>
- 
- #include "internal/bit.h"
- #include "memory.h"
 @@ -173,7 +173,7 @@ using std::endian;
  
  #else  // Provide polyfill for endian enum.
