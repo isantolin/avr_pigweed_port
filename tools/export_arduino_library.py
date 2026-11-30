@@ -484,9 +484,9 @@ def export_library(dest_dir: Path):
     # build-system overrides while defaulting the AVR library to no global RPC
     # mutex, matching the Bazel ATmega2560 platform.
     rpc_config = (
-        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\\n"
-        "#define PW_RPC_USE_GLOBAL_MUTEX 0\\n"
-        "#endif\\n"
+        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
+        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
+        "#endif\n"
     )
     for source_path in sorted(src_dir.rglob("*.cpp")):
         source = source_path.read_text(encoding="utf-8")
