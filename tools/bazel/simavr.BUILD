@@ -2,14 +2,15 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-# Build the pinned upstream SimAVR sources for the only MCU supported by this
-# port. The core registry headers are patched to contain ATmega2560 only.
+# Common simulator implementation. The generated core registry contains only
+# the ATmega2560 core, but peripheral and CPU implementation sources remain
+# upstream SimAVR sources.
 cc_library(
-    name = "simavr",
+    name = "simavr_common",
     srcs = glob([
         "simavr/sim/sim_*.c",
         "simavr/sim/avr_*.c",
-    ]) + ["simavr/cores/sim_mega2560.c"],
+    ]),
     hdrs = glob([
         "simavr/sim/**/*.h",
         "simavr/cores/**/*.h",
@@ -20,13 +21,32 @@ cc_library(
     ],
     copts = [
         "-std=gnu99",
-        "-DAVR_CORE=1",
         "-DHAVE_LIBELF=1",
         "-pthread",
+    ],
+    deps = ["@libelf_system//:libelf"],
+)
+
+# The upstream Makefile applies AVR_CORE only to MCU core implementation
+# files, not to the common simulator sources.
+cc_library(
+    name = "simavr_core_mega2560",
+    srcs = ["simavr/cores/sim_mega2560.c"],
+    copts = [
+        "-std=gnu99",
+        "-DAVR_CORE=1",
+    ],
+    deps = [":simavr_common"],
+)
+
+cc_library(
+    name = "simavr",
+    deps = [
+        ":simavr_common",
+        ":simavr_core_mega2560",
     ],
     linkopts = [
         "-lm",
         "-pthread",
     ],
-    deps = ["@libelf_system//:libelf"],
 )
