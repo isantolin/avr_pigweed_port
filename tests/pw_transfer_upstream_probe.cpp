@@ -109,7 +109,7 @@ void MarkFailure(bool& success, uint8_t& failure_code, uint8_t code) {
   if (failure_code == 0) failure_code = code;
 }
 
-void EmitResult(bool success, uint8_t failure_code) {
+void InitializeUart() {
   const uint16_t ubrr =
       static_cast<uint16_t>((F_CPU / (16UL * 115200UL)) - 1UL);
   UBRR0H = static_cast<uint8_t>(ubrr >> 8);
@@ -117,6 +117,15 @@ void EmitResult(bool success, uint8_t failure_code) {
   UCSR0B = (1 << TXEN0);
   UCSR0A = (1 << TXC0);
   UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
+}
+
+void EmitProgress(char marker) {
+  while (!(UCSR0A & (1 << UDRE0))) {}
+  UDR0 = static_cast<uint8_t>(marker);
+}
+
+void EmitResult(bool success, uint8_t failure_code) {
+  InitializeUart();
   char failure_marker[] = "PW_TRANSFER_PROBE_FAIL_00\r\n";
   const size_t code_index = sizeof("PW_TRANSFER_PROBE_FAIL_") - 1;
   failure_marker[code_index] =
@@ -195,6 +204,7 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   g_server_process_packets = 0;
   g_server_process_status = 0;
   for (size_t i = 0; i < 2048 && !complete; ++i) {
+    if ((i & 0xFFU) == 0) EmitProgress('.');
     const pw::Status client_status = client_thread.Poll(2);
     const pw::Status server_status = server_thread.Poll(2);
     if (client_status == pw::Status::ResourceExhausted()) {
@@ -257,6 +267,7 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   // the final acknowledgement. Drain both cooperative endpoints before
   // allowing the next transfer to claim their single active role.
   for (size_t i = 0; i < 2048; ++i) {
+    if ((i & 0xFFU) == 0) EmitProgress('+');
     const bool settled =
         client_thread.PendingEventsForTest() == 0 &&
         server_thread.PendingEventsForTest() == 0 &&
@@ -308,6 +319,8 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
 }  // namespace
 
 int main() {
+  InitializeUart();
+  EmitProgress('S');
   pw_chrono_avr_InitTimer0();
   sei();
 
@@ -358,6 +371,7 @@ int main() {
   if (!client_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
   if (!client_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   if (!first_callback_called) MarkFailure(success, failure_code, 4);
+  EmitProgress('1');
 
   static HdlcLoopbackWriter server_to_client_writer;
   static pw::hdlc::RpcChannelOutput server_output(
@@ -411,6 +425,7 @@ int main() {
       std::memcmp(read_output.data(), source_buffer, (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0) {
     MarkFailure(success, failure_code, 8);
   }
+  EmitProgress('2');
 
   for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
     source_buffer[i] = static_cast<std::byte>(0xA0 + i);
@@ -439,6 +454,7 @@ int main() {
                          (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0) {
     MarkFailure(success, failure_code, 24);
   }
+  EmitProgress('3');
 
   // Cancel an in-flight read before its payload is drained. The transfer
   // callback must report CANCELLED and release the client role.
@@ -465,6 +481,7 @@ int main() {
     }
   }
   if (cancel_completion_status != pw::Status::Cancelled()) MarkFailure(success, failure_code, 16);
+  EmitProgress('4');
 
   // Drop one server response. A zero initial-chunk timeout forces an upstream
   // retry; the next response is delivered and the transfer must complete.
@@ -495,6 +512,7 @@ int main() {
       server_to_client_writer.dropped_frames() != 1) {
     MarkFailure(success, failure_code, 21);
   }
+  EmitProgress('5');
 
   // Drop every server response and exhaust the retry budget. The cooperative
   // Poll path must complete the client with DEADLINE_EXCEEDED.
@@ -523,6 +541,7 @@ int main() {
   if (timeout_completion_status != pw::Status::DeadlineExceeded()) {
     MarkFailure(success, failure_code, 26);
   }
+  EmitProgress('6');
 
   // Reuse the same two TransferThread instances with their roles reversed.
   // The first endpoint now serves transfers and the second endpoint is client.
@@ -583,6 +602,7 @@ int main() {
       reverse_registration.IsAttached()) {
     MarkFailure(success, failure_code, 30);
   }
+  EmitProgress('7');
 
   EmitResult(success, failure_code);
   return success ? 0 : 1;
