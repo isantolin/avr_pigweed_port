@@ -5,7 +5,7 @@ diff --git a/pw_span/BUILD.bazel b/pw_span/BUILD.bazel
      strip_include_prefix = "public",
      deps = [
          ":config",
-+        "@//:avr_libstdcpp",
++        "@avr_pigweed_port//:avr_libstdcpp",
      ],
  )
 diff --git a/pw_bytes/BUILD.bazel b/pw_bytes/BUILD.bazel
@@ -15,7 +15,7 @@ diff --git a/pw_bytes/BUILD.bazel b/pw_bytes/BUILD.bazel
          "//pw_preprocessor",
          "//pw_span",
          "//pw_status",
-+        "@//:avr_libstdcpp",
++        "@avr_pigweed_port//:avr_libstdcpp",
      ],
  )
 diff --git a/pw_containers/BUILD.bazel b/pw_containers/BUILD.bazel
@@ -25,7 +25,7 @@ diff --git a/pw_containers/BUILD.bazel b/pw_containers/BUILD.bazel
      hdrs = ["public/pw_containers/internal/intrusive_item.h"],
      implementation_deps = ["//pw_assert:check"],
      strip_include_prefix = "public",
-+    deps = ["@//:avr_libstdcpp"],
++    deps = ["@avr_pigweed_port//:avr_libstdcpp"],
  )
 diff --git a/pw_status/BUILD.bazel b/pw_status/BUILD.bazel
 --- a/pw_status/BUILD.bazel
@@ -34,6 +34,6 @@ diff --git a/pw_status/BUILD.bazel b/pw_status/BUILD.bazel
          ":config_override",
          ":message_config",
          "//pw_enum",
-+        "@//:avr_libstdcpp",
++        "@avr_pigweed_port//:avr_libstdcpp",
      ],
  )
