@@ -2,6 +2,8 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "pw_transfer.bzl",
+    "pw_crypto.BUILD",
+    "pw_ring_buffer.BUILD",
     "avr_firmware_runfile.bzl",
     "simavr.BUILD",
     "simavr_mega2560_core.patch",
