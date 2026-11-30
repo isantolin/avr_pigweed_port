@@ -984,7 +984,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
 +  };
 +  static_assert(PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY >= 2,
 +                "The cooperative event queue must have at least two slots");
-+  CooperativeEventSlot event_queue_[PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY]{};
++  std::array<CooperativeEventSlot, PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY> event_queue_{};
 +  size_t event_queue_head_ = 0;
 +  size_t event_queue_tail_ = 0;
 +  size_t event_queue_size_ = 0;
