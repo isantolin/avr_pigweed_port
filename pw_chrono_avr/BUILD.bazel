@@ -1,0 +1,8 @@
+package(default_visibility = ["//visibility:public"])
+
+# Host regression target compiles the same cooperative timer implementation
+# used by AVR firmware, with the test's deterministic single-threaded clock.
+filegroup(
+    name = "system_timer_host_source",
+    srcs = ["src/system_timer.cpp"],
+)
