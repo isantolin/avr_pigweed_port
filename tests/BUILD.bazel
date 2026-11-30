@@ -7,6 +7,7 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "pw_rpc_upstream_probe.cpp",
     "pw_transfer_upstream_probe.cpp",
+    "avr_stdlib_probe.cpp",
 ])
 
 # Generate the raw RPC service directly from the canonical .proto schema.

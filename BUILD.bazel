@@ -4,7 +4,6 @@ load("@avr//cc:defs.bzl", "avr_cc_binary")
 exports_files([
     "pigweed.json",
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
-    "patches/0002-avr-pw-metric-no-stl.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
 
@@ -21,6 +20,53 @@ platform(
 )
 
 
+# AVR libstdc++ implementation. The pinned headers select the GCC 15.2
+# header set used by toolchains_avr; the runtime supplies allocation, C++ ABI,
+# atomic builtins, and out-of-line libstdc++ support needed by Pigweed.
+cc_library(
+    name = "avr_libstdcpp",
+    hdrs = glob(["third_party/avr-libstdcpp/include/**"]),
+    srcs = glob(["third_party/avr-libstdcpp/src/*.cc"]) + [
+        "third_party/avr-libstdcpp/runtime/atomic.cpp",
+        "third_party/avr-libstdcpp/runtime/cxxabi.cpp",
+        "third_party/avr-libstdcpp/runtime/new.cpp",
+    ],
+    copts = [
+        "-std=gnu++17",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-ffunction-sections",
+        "-fdata-sections",
+    ],
+    includes = ["third_party/avr-libstdcpp/include"],
+    linkopts = ["-lm"],
+    visibility = ["//visibility:public"],
+)
+
+# Compile and link real libstdc++ facilities with the same ATmega2560 toolchain
+# used by firmware. This catches missing headers, ABI support, and allocator
+# runtime regressions before the Pigweed compatibility patches are removed.
+avr_cc_binary(
+    name = "avr_stdlib_probe_mega2560",
+    srcs = ["tests/avr_stdlib_probe.cpp"],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++17",
+        "-Os",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    linkopts = ["-Wl,--gc-sections"],
+    deps = [":avr_libstdcpp"],
+)
+
 # Select the CRC implementation through a Bazel build define so the same
 # production target is compiled independently in both CI matrix variants.
 config_setting(
@@ -35,7 +81,6 @@ config_setting(
 avr_cc_binary(
     name = "firmware_mega2560",
     srcs = [
-        "src/cxx_abi_stubs.cpp",
         "src/main.cpp",
     ],
     compatible_mcus = ["atmega2560"],
@@ -70,6 +115,7 @@ avr_cc_binary(
         "-flto",
     ],
     deps = [
+        ":avr_libstdcpp",
         "@pigweed//pw_bytes",
         "@pigweed//pw_hdlc:pw_hdlc",
         "@pigweed//pw_span",
