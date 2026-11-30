@@ -126,6 +126,13 @@ void EmitProgress(char marker) {
   UDR0 = static_cast<uint8_t>('\n');
 }
 
+void EmitHex32(uint32_t value) {
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  for (int shift = 28; shift >= 0; shift -= 4) {
+    EmitProgress(kHex[(value >> shift) & 0x0FU]);
+  }
+}
+
 void EmitResult(bool success, uint8_t failure_code) {
   InitializeUart();
   char failure_marker[] = "PW_TRANSFER_PROBE_FAIL_00\r\n";
@@ -639,6 +646,14 @@ int main() {
       server_to_client_writer.dropped_frames() != 1) {
     MarkFailure(success, failure_code, 21);
   }
+  // Emit retry diagnostics so failures identify whether the callback,
+  // payload length, or intentional dropped-frame count diverged.
+  EmitProgress('q');
+  EmitHex32(static_cast<uint32_t>(retry_completion_status.code()));
+  EmitHex32(static_cast<uint32_t>(retry_output.bytes_written()));
+  EmitHex32(static_cast<uint32_t>(server_to_client_writer.dropped_frames()));
+  EmitProgress(retry_complete ? '1' : '0');
+  EmitProgress('Q');
   EmitProgress('5');
 
   // Drop every server response and exhaust the retry budget. The cooperative
