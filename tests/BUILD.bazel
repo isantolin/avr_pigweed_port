@@ -1,0 +1,17 @@
+load("@com_google_protobuf//bazel:proto_library.bzl", "proto_library")
+load("@pigweed//pw_protobuf_compiler:pw_proto_library.bzl", "raw_rpc_proto_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Generate the raw RPC service directly from the canonical .proto schema.
+# This is the Bazel equivalent of CMake's pw_proto_library(...)/raw_rpc
+# output and is consumed by the ATmega2560 RPC probe.
+proto_library(
+    name = "rpc_probe_proto",
+    srcs = ["rpc_probe.proto"],
+)
+
+raw_rpc_proto_library(
+    name = "rpc_probe_raw_rpc",
+    deps = [":rpc_probe_proto"],
+)
