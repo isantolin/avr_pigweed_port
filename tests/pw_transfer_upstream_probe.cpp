@@ -33,7 +33,7 @@ constexpr uint32_t kCancelResourceId = 0x1235;
 constexpr uint32_t kRetryResourceId = 0x1236;
 constexpr uint32_t kTimeoutResourceId = 0x1237;
 constexpr uint32_t kRegistrationResourceId = 0x1238;
-constexpr size_t kHdlcDecoderBufferSize = 128;
+constexpr size_t kHdlcDecoderBufferSize = 96;
 
 bool first_callback_called = false;
 bool duplicate_rejected = false;
@@ -258,8 +258,7 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
   pw::hdlc::Decoder decoder_;
 };
 
-bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
-                   pw::transfer::Thread<1, 1>& server_thread,
+bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
                    bool& complete,
                    HdlcFrameQueue& client_to_server_queue,
                    pw::rpc::Server& server,
@@ -273,7 +272,7 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   for (size_t i = 0; i < 2048 && !complete; ++i) {
     if ((i & 0xFFU) == 0) EmitProgress('.');
     if (i == 0) EmitProgress('a');
-    const pw::Status client_status = client_thread.Poll(1);
+    const pw::Status client_status = transfer_thread.Poll(1);
     if (i == 0) EmitProgress('b');
     if (client_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 1;
@@ -292,7 +291,7 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
     }
 
     if (i == 0) EmitProgress('c');
-    const pw::Status server_status = server_thread.Poll(1);
+    const pw::Status server_status = transfer_thread.Poll(1);
     if (i == 0) EmitProgress('d');
     if (server_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 2;
@@ -313,9 +312,9 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   }
   if (!complete) {
     if (g_client_to_server_frames < 2) {
-      if (client_thread.PendingEventsForTest() != 0) {
+      if (transfer_thread.PendingEventsForTest() != 0) {
         g_pump_failure_reason = 17;
-      } else if (client_thread.ActiveClientTransfersForTest() == 0) {
+      } else if (transfer_thread.ActiveClientTransfersForTest() == 0) {
         g_pump_failure_reason = 18;
       } else {
         g_pump_failure_reason = 19;
@@ -327,14 +326,12 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
         g_pump_failure_reason = 9;
       } else if (g_server_process_status != 0) {
         g_pump_failure_reason = 10;
-      } else if (server_thread.PendingEventsForTest() != 0) {
+      } else if (transfer_thread.PendingEventsForTest() != 0) {
         g_pump_failure_reason = static_cast<uint8_t>(
-            20U + server_thread.PendingEventTypeForTest());
-      } else if (server_thread.ActiveServerTransfersForTest() == 0) {
+            20U + transfer_thread.PendingEventTypeForTest());
+      } else if (transfer_thread.ActiveServerTransfersForTest() == 0) {
         g_pump_failure_reason = 13;
-      } else if (client_thread.PendingEventsForTest() != 0) {
-        g_pump_failure_reason = 14;
-      } else if (client_thread.ActiveClientTransfersForTest() == 0) {
+      } else if (transfer_thread.ActiveClientTransfersForTest() == 0) {
         g_pump_failure_reason = 15;
       } else {
         g_pump_failure_reason = 16;
@@ -350,17 +347,14 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   // bounded frame queues before allowing the next transfer to claim a role.
   for (size_t i = 0; i < 2048; ++i) {
     const bool settled =
-        client_thread.PendingEventsForTest() == 0 &&
-        server_thread.PendingEventsForTest() == 0 &&
-        client_thread.ActiveClientTransfersForTest() == 0 &&
-        client_thread.ActiveServerTransfersForTest() == 0 &&
-        server_thread.ActiveClientTransfersForTest() == 0 &&
-        server_thread.ActiveServerTransfersForTest() == 0 &&
+        transfer_thread.PendingEventsForTest() == 0 &&
+        transfer_thread.ActiveClientTransfersForTest() == 0 &&
+        transfer_thread.ActiveServerTransfersForTest() == 0 &&
         client_to_server_queue.empty() &&
         server_to_client_queue.empty();
     if (settled) return true;
 
-    const pw::Status client_status = client_thread.Poll(1);
+    const pw::Status client_status = transfer_thread.Poll(1);
     if (client_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 21;
       return false;
@@ -377,7 +371,7 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
       return false;
     }
 
-    const pw::Status server_status = server_thread.Poll(1);
+    const pw::Status server_status = transfer_thread.Poll(1);
     if (server_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 22;
       return false;
@@ -395,20 +389,18 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
     }
     pw_chrono_avr_StepMillis(1);
   }
-  if (server_thread.ActiveServerTransfersForTest() != 0) {
-    if (server_thread.TimedOutServerTransfersForTest() != 0) {
+  if (transfer_thread.ActiveServerTransfersForTest() != 0) {
+    if (transfer_thread.TimedOutServerTransfersForTest() != 0) {
       g_pump_failure_reason = 35;
-    } else if (server_thread.ServerTransfersWithTimeoutForTest() != 0) {
+    } else if (transfer_thread.ServerTransfersWithTimeoutForTest() != 0) {
       g_pump_failure_reason = 36;
     } else {
       g_pump_failure_reason = 30;
     }
-  } else if (server_thread.PendingEventsForTest() != 0) {
+  } else if (transfer_thread.PendingEventsForTest() != 0) {
     g_pump_failure_reason = 31;
-  } else if (client_thread.ActiveClientTransfersForTest() != 0) {
+  } else if (transfer_thread.ActiveClientTransfersForTest() != 0) {
     g_pump_failure_reason = 32;
-  } else if (client_thread.PendingEventsForTest() != 0) {
-    g_pump_failure_reason = 33;
   } else {
     g_pump_failure_reason = 34;
   }
@@ -442,22 +434,17 @@ int main() {
   pw_chrono_avr_InitTimer0();
   sei();
 
-  static std::byte client_chunk[64] {};
-  static std::byte client_encode[128] {};
-  static std::byte server_chunk[64] {};
-  static std::byte server_encode[128] {};
-  // Reuse the same bounded scratch storage across sequential transfer cases.
-  // This keeps the combined client/server probe's stack below the Mega SRAM budget.
+  // Pigweed permits a TransferService and Client to share one cooperative
+  // Thread. A single Thread<1, 1> avoids duplicating transfer state on Mega.
+  static std::byte transfer_chunk[32] {};
+  static std::byte transfer_encode[96] {};
   static std::byte source_buffer[80] {};
   static std::byte output_buffer[96] {};
   static_assert(sizeof(source_buffer) > PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE,
                 "transfer cancellation must span multiple chunks");
-  static_assert(sizeof(client_encode) > sizeof(client_chunk));
-  static_assert(sizeof(server_encode) > sizeof(server_chunk));
-  static pw::transfer::Thread<1, 1> client_thread{
-      pw::ByteSpan(client_chunk), pw::ByteSpan(client_encode)};
-  static pw::transfer::Thread<1, 1> server_thread{
-      pw::ByteSpan(server_chunk), pw::ByteSpan(server_encode)};
+  static_assert(sizeof(transfer_encode) > sizeof(transfer_chunk));
+  static pw::transfer::Thread<1, 1> transfer_thread{
+      pw::ByteSpan(transfer_chunk), pw::ByteSpan(transfer_encode)};
 
   // Fill the bounded event queue and verify overflow is explicit, observable,
   // and resets the queue so subsequent transfer events can proceed.
@@ -470,10 +457,10 @@ int main() {
       pw::chrono::SystemClock::now() <= system_clock_before) {
     MarkFailure(success, failure_code, 32);
   }
-  client_thread.EnqueueTestEvent();
-  client_thread.EnqueueTestEvent();
-  client_thread.EnqueueTestEvent();
-  if (client_thread.Poll(0) != pw::Status::ResourceExhausted()) {
+  transfer_thread.EnqueueTestEvent();
+  transfer_thread.EnqueueTestEvent();
+  transfer_thread.EnqueueTestEvent();
+  if (transfer_thread.Poll(0) != pw::Status::ResourceExhausted()) {
     MarkFailure(success, failure_code, 1);
   }
 
@@ -481,15 +468,15 @@ int main() {
   // Verify the cooperative queue preserves that contract and honors budgets.
   first_callback_called = false;
   duplicate_rejected = false;
-  g_resource_status_thread = &client_thread;
-  client_thread.EnqueueResourceEvent(0x9999, OnFirstResourceStatus);
+  g_resource_status_thread = &transfer_thread;
+  transfer_thread.EnqueueResourceEvent(0x9999, OnFirstResourceStatus);
   g_resource_status_thread = nullptr;
 
   if (!duplicate_rejected) MarkFailure(success, failure_code, 31);
   // Resource-status lookup is dispatched inline on the cooperative owner
   // loop; it must not leave a deferred queue event or block waiting for Poll.
-  if (!client_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
-  if (!client_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
+  if (!transfer_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
+  if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   if (!first_callback_called) MarkFailure(success, failure_code, 4);
   EmitProgress('1');
 
@@ -514,14 +501,14 @@ int main() {
   EmitProgress('A');
 
   static pw::transfer::TransferService transfer_service(
-      server_thread,
+      transfer_thread,
       64,
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
       64);
   server.RegisterService(transfer_service);
   EmitProgress('B');
   static pw::transfer::Client transfer_client(
-      rpc_client, kRpcChannelId, client_thread, 64);
+      rpc_client, kRpcChannelId, transfer_thread, 64);
 
   for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
     source_buffer[i] = static_cast<std::byte>(i + 1);
@@ -544,7 +531,7 @@ int main() {
     MarkFailure(success, failure_code, 6);
   } else {
     EmitProgress('r');
-    if (!PumpTransfers(client_thread, server_thread, read_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
+    if (!PumpTransfers(transfer_thread, read_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
       MarkFailure(success, failure_code,
                   static_cast<uint8_t>(40U + g_pump_failure_reason));
     }
@@ -569,7 +556,7 @@ int main() {
       transfer_client.Write(kWriteResourceId, write_source, OnWriteComplete);
   if (!write_result.ok()) {
     MarkFailure(success, failure_code, 10);
-  } else if (!PumpTransfers(client_thread, server_thread, write_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
+  } else if (!PumpTransfers(transfer_thread, write_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
     MarkFailure(success, failure_code, 11);
   }
   if (!write_completion_status.ok()) {
@@ -602,10 +589,10 @@ int main() {
   if (!cancel_result.ok()) {
     MarkFailure(success, failure_code, 14);
   } else {
-    (void)client_thread.Poll(1);
-    (void)server_thread.Poll(1);
+    (void)transfer_thread.Poll(1);
+    (void)transfer_thread.Poll(1);
     cancel_result->Cancel();
-    if (!PumpTransfers(client_thread, server_thread, cancel_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
+    if (!PumpTransfers(transfer_thread, cancel_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
       MarkFailure(success, failure_code, 15);
     }
   }
@@ -636,7 +623,7 @@ int main() {
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(10)));
   if (!retry_result.ok()) {
     MarkFailure(success, failure_code, 19);
-  } else if (!PumpTransfers(client_thread, server_thread, retry_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
+  } else if (!PumpTransfers(transfer_thread, retry_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
     MarkFailure(success, failure_code, 20);
   }
   if (!retry_completion_status.ok() ||
@@ -674,7 +661,7 @@ int main() {
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(0)));
   if (!timeout_result.ok()) {
     MarkFailure(success, failure_code, 24);
-  } else if (!PumpTransfers(client_thread, server_thread, timeout_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
+  } else if (!PumpTransfers(transfer_thread, timeout_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
     MarkFailure(success, failure_code,
                 static_cast<uint8_t>(50U + g_pump_failure_reason));
   }
@@ -692,10 +679,10 @@ int main() {
       kRegistrationResourceId, registration_sink);
   pw::transfer::CooperativeHandlerRegistration registration;
   if (!registration.Attach(registration_handler, transfer_service,
-                           server_thread) ||
+                           transfer_thread) ||
       !registration.IsAttachedTo(transfer_service) ||
       !registration.Attach(registration_handler, transfer_service,
-                           server_thread) ||
+                           transfer_thread) ||
       !registration.DetachFrom(registration_handler, transfer_service) ||
       registration.IsAttached()) {
     MarkFailure(success, failure_code, 27);
