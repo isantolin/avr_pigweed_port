@@ -212,12 +212,12 @@ class HdlcFrameQueue final {
 class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
  public:
   explicit HdlcLoopbackWriter(HdlcFrameQueue& queue)
-      : queue_(&queue), decoder_(pw::ByteSpan(decoder_storage_)) {}
+      : queue_(&queue), decoder_(pw::ByteSpan(decoder_storage_.data(), decoder_storage_.size())) {}
 
   HdlcLoopbackWriter(HdlcFrameQueue& queue, pw::rpc::Server& server)
       : queue_(&queue),
         server_(&server),
-        decoder_(pw::ByteSpan(decoder_storage_)) {}
+        decoder_(pw::ByteSpan(decoder_storage_.data(), decoder_storage_.size())) {}
 
   void set_client(pw::rpc::Client& client) { client_ = &client; }
   void DropNextFrames(size_t count) { frames_to_drop_ = count; }
@@ -538,20 +538,20 @@ int main() {
     }
   }
   if (!read_completion_status.ok() ||
-      read_output.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
-      std::memcmp(read_output.data(), source_buffer, (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0) {
+      read_output.bytes_written() != source_buffer.size() ||
+      std::memcmp(read_output.data(), source_buffer.data(), source_buffer.size()) != 0) {
     MarkFailure(success, failure_code, 8);
   }
   EmitProgress('2');
 
-  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+  for (size_t i = 0; i < source_buffer.size(); ++i) {
     source_buffer[i] = static_cast<std::byte>(0xA0 + i);
   }
-  pw::stream::MemoryWriter write_sink{pw::ByteSpan(output_buffer)};
+  pw::stream::MemoryWriter write_sink{pw::ByteSpan(output_buffer.data(), output_buffer.size())};
   pw::transfer::WriteOnlyHandler write_handler(kWriteResourceId, write_sink);
   if (!transfer_service.RegisterHandler(write_handler)) MarkFailure(success, failure_code, 9);
 
-  pw::stream::MemoryReader write_source{pw::ConstByteSpan(source_buffer)};
+  pw::stream::MemoryReader write_source{pw::ConstByteSpan(source_buffer.data(), source_buffer.size())};
   write_complete = false;
   auto write_result =
       transfer_client.Write(kWriteResourceId, write_source, OnWriteComplete);
@@ -564,26 +564,26 @@ int main() {
     MarkFailure(success, failure_code,
                 static_cast<uint8_t>(30U +
                     static_cast<uint8_t>(write_completion_status.code())));
-  } else if (write_sink.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0]))) {
+  } else if (write_sink.bytes_written() != source_buffer.size()) {
     MarkFailure(success, failure_code, 23);
   } else if (std::memcmp(write_sink.data(),
                          source_buffer,
-                         (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0) {
+                         source_buffer.size()) != 0) {
     MarkFailure(success, failure_code, 24);
   }
   EmitProgress('3');
 
   // Cancel an in-flight read before its payload is drained. The transfer
   // callback must report CANCELLED and release the client role.
-  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+  for (size_t i = 0; i < source_buffer.size(); ++i) {
     source_buffer[i] = static_cast<std::byte>(0x20 + (i & 0x3F));
   }
-  pw::stream::MemoryReader cancel_source{pw::ConstByteSpan(source_buffer)};
+  pw::stream::MemoryReader cancel_source{pw::ConstByteSpan(source_buffer.data(), source_buffer.size())};
   pw::transfer::ReadOnlyHandler cancel_handler(kCancelResourceId,
                                                 cancel_source);
   if (!transfer_service.RegisterHandler(cancel_handler)) MarkFailure(success, failure_code, 13);
 
-  pw::stream::MemoryWriter cancel_output{pw::ByteSpan(output_buffer)};
+  pw::stream::MemoryWriter cancel_output{pw::ByteSpan(output_buffer.data(), output_buffer.size())};
   cancel_complete = false;
   auto cancel_result =
       transfer_client.Read(kCancelResourceId, cancel_output, OnCancelComplete);
@@ -602,13 +602,13 @@ int main() {
 
   // Drop one server response. A zero initial-chunk timeout forces an upstream
   // retry; the next response is delivered and the transfer must complete.
-  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+  for (size_t i = 0; i < source_buffer.size(); ++i) {
     source_buffer[i] = static_cast<std::byte>(0x60 + i);
   }
-  pw::stream::MemoryReader retry_source{pw::ConstByteSpan(source_buffer)};
+  pw::stream::MemoryReader retry_source{pw::ConstByteSpan(source_buffer.data(), source_buffer.size())};
   pw::transfer::ReadOnlyHandler retry_handler(kRetryResourceId, retry_source);
   if (!transfer_service.RegisterHandler(retry_handler)) MarkFailure(success, failure_code, 17);
-  pw::stream::MemoryWriter retry_output{pw::ByteSpan(output_buffer)};
+  pw::stream::MemoryWriter retry_output{pw::ByteSpan(output_buffer.data(), output_buffer.size())};
   server_to_client_writer.DropNextFrames(1);
   if (!transfer_client.set_max_retries(2).ok()) MarkFailure(success, failure_code, 18);
   retry_complete = false;
@@ -628,8 +628,8 @@ int main() {
     MarkFailure(success, failure_code, 20);
   }
   if (!retry_completion_status.ok() ||
-      retry_output.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
-      std::memcmp(retry_output.data(), source_buffer, (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0 ||
+      retry_output.bytes_written() != source_buffer.size() ||
+      std::memcmp(retry_output.data(), source_buffer.data(), source_buffer.size()) != 0 ||
       server_to_client_writer.dropped_frames() != 1) {
     MarkFailure(success, failure_code, 21);
   }
@@ -645,12 +645,12 @@ int main() {
 
   // Drop every server response and exhaust the retry budget. The cooperative
   // Poll path must complete the client with DEADLINE_EXCEEDED.
-  std::memset(source_buffer, 0, sizeof(source_buffer));
-  pw::stream::MemoryReader timeout_source{pw::ConstByteSpan(source_buffer)};
+  source_buffer.fill(std::byte{0});
+  pw::stream::MemoryReader timeout_source{pw::ConstByteSpan(source_buffer.data(), source_buffer.size())};
   pw::transfer::ReadOnlyHandler timeout_handler(kTimeoutResourceId,
                                                  timeout_source);
   if (!transfer_service.RegisterHandler(timeout_handler)) MarkFailure(success, failure_code, 22);
-  pw::stream::MemoryWriter timeout_output{pw::ByteSpan(output_buffer)};
+  pw::stream::MemoryWriter timeout_output{pw::ByteSpan(output_buffer.data(), output_buffer.size())};
   server_to_client_writer.SetDropAll(true);
   if (!transfer_client.set_max_retries(1).ok()) MarkFailure(success, failure_code, 23);
   timeout_complete = false;
@@ -675,7 +675,7 @@ int main() {
   // Exercise the upstream cooperative handler registration contract on the
   // existing server endpoint. Reusing its service avoids a second RPC
   // server/client/channel graph in this SRAM-constrained integration image.
-  pw::stream::MemoryWriter registration_sink{pw::ByteSpan(output_buffer)};
+  pw::stream::MemoryWriter registration_sink{pw::ByteSpan(output_buffer.data(), output_buffer.size())};
   pw::transfer::WriteOnlyHandler registration_handler(
       kRegistrationResourceId, registration_sink);
   pw::transfer::CooperativeHandlerRegistration registration;
