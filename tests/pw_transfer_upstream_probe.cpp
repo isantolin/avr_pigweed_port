@@ -169,9 +169,21 @@ class HdlcFrameQueue final {
       Frame& frame = frames_[head_];
       ++g_server_process_packets;
       if (g_server_process_packets == 1) EmitProgress('x');
+      if (g_server_process_packets == 2) {
+        // Capture the second client-to-server RPC payload before dispatch.
+        // The first dispatch returns; the current SimAVR trace stalls in the
+        // next ProcessPacket call, before any server response reaches HDLC.
+        EmitProgress('Q');
+        EmitHex32(static_cast<uint32_t>(frame.size));
+        for (size_t i = 0; i < frame.size; ++i) {
+          EmitHex32(static_cast<uint8_t>(frame.data[i]));
+        }
+        EmitProgress('q');
+      }
       const pw::Status status =
           server.ProcessPacket(pw::ConstByteSpan(frame.data.data(), frame.size));
       if (g_server_process_packets == 1) EmitProgress('y');
+      if (g_server_process_packets == 2) EmitProgress('R');
       g_server_process_status = static_cast<uint8_t>(status.code());
       if (!status.ok()) return status;
       if (g_server_process_packets == 1) EmitProgress('z');
