@@ -9,7 +9,7 @@ set(CMAKE_AR avr-gcc-ar)
 set(CMAKE_RANLIB avr-gcc-ranlib)
 
 # Target microcontroller parameters (can be overridden via command line)
-set(AVR_MCU "atmega328p" CACHE STRING "Target AVR microcontroller")
+set(AVR_MCU "atmega2560" CACHE STRING "Target AVR microcontroller")
 set(AVR_F_CPU "16000000UL" CACHE STRING "MCU clock frequency in Hz")
 
 set(AVR_STDLIB_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/third_party/avr-libstdcpp/include")
