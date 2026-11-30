@@ -484,6 +484,16 @@ def export_library(dest_dir: Path):
         if fuchsia_include.exists():
             shutil.copytree(fuchsia_include, src_dir, dirs_exist_ok=True)
 
+    # Copy the small compiled avr-libstdcpp support sources as Arduino
+    # translation units. Do not export runtime/new.cpp or runtime/atomic.cpp:
+    # the Bridge remains heap-free and pw_metric_avr owns atomic shims.
+    stdcpp_sources = REPO_ROOT / "third_party" / "avr-libstdcpp" / "src"
+    for source_file in sorted(stdcpp_sources.glob("*.cc")):
+        shutil.copy2(
+            source_file,
+            src_dir / f"avr_libstdcpp_{source_file.stem}.cpp",
+        )
+
     # Copy avr-libstdcpp versioned trees
     for gcc_ver in ["gcc10", "gcc12", "gcc13", "gcc15", "gcc16"]:
         gcc_path = REPO_ROOT / "third_party" / "avr-libstdcpp" / gcc_ver
