@@ -8,9 +8,11 @@
 #include <type_traits>
 #include <utility>
 
+#include <cstddef>
 #include <cstdint>
 
-static_assert(std::is_same_v<std::remove_cv_t<const std::uint16_t>, std::uint16_t>);
+static_assert(std::is_same_v<std::remove_cv_t<const std::uint16_t>,
+                             std::uint16_t>);
 static_assert(std::numeric_limits<std::uint16_t>::max() == 65535U);
 
 int main() {
