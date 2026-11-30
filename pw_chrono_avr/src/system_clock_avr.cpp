@@ -29,9 +29,9 @@ bool g_arduino_clock_initialized = false;
 #if !defined(ARDUINO)
 #if defined(__AVR_ATmega328P__) || defined(__AVR_ATmega2560__)
 ISR(TIMER0_COMPA_vect) {
-  ++g_system_clock_millis;
+  g_system_clock_millis = g_system_clock_millis + 1U;
   if (g_system_clock_millis == 0U) {
-    ++g_system_clock_epoch_high;
+    g_system_clock_epoch_high = g_system_clock_epoch_high + 1U;
   }
 }
 #endif
