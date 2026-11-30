@@ -41,7 +41,7 @@ from serial import SerialException
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = ROOT / 'pigweed.json'
-RUNNER_BIN = ROOT / 'build/pw_emu_avr/simavr_pty_runner'
+RUNNER_BIN = Path(os.environ.get('PW_EMU_AVR_RUNNER', ROOT / 'bazel-bin/tools/pw_emu_avr/simavr_pty_runner'))
 FIRMWARE_328P = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware.elf'
 FIRMWARE_2560 = ROOT / 'build/pw_emu_avr/pw_emu_test_firmware_mega2560.elf'
 
@@ -183,6 +183,23 @@ class SimavrUnitTest(unittest.TestCase):
             self.assertIn('--vcc', command)
             self.assertIn('--cycles-per-uart-byte', command)
             self.assertIn('--aref', command)
+
+    def test_launcher_honors_bazel_runner_environment_override(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            runner = Path(directory) / 'simavr_pty_runner'
+            runner.write_text('#!/bin/sh\\nexit 0\\n', encoding='utf-8')
+            runner.chmod(0o755)
+            previous = os.environ.get('PW_EMU_AVR_RUNNER')
+            os.environ['PW_EMU_AVR_RUNNER'] = str(runner)
+            try:
+                launcher = SimavrLauncher(CONFIG)
+                launcher._config.set_target('atmega328p')
+                self.assertEqual(launcher._resolve_executable(), str(runner.resolve()))
+            finally:
+                if previous is None:
+                    os.environ.pop('PW_EMU_AVR_RUNNER', None)
+                else:
+                    os.environ['PW_EMU_AVR_RUNNER'] = previous
 
     def test_launcher_requires_channels_uarts_and_supports_gdb_without_firmware(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

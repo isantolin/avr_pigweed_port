@@ -1,0 +1,26 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+# Transitional host target using the runner image's packaged SimAVR through a
+# Bazel external repository. Header files are declared inputs and exposed via
+# virtual includes; the package itself is still host-image-dependent.
+cc_binary(
+    name = "simavr_pty_runner",
+    srcs = ["simavr_pty_runner.c"],
+    copts = [
+        "-std=gnu11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wconversion",
+        "-Wno-sign-conversion",
+        # SimAVR is a third-party C library. Keep strict warnings for this
+        # runner while not promoting diagnostics inside its public headers.
+        "-Wno-undef",
+        "-Wno-implicit-int-conversion",
+    ],
+    linkopts = ["-lutil"],
+    deps = ["@simavr_system//:simavr"],
+    tags = ["requires-simavr-system-deps"],
+)
