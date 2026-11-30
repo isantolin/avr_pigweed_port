@@ -24,6 +24,17 @@ void ResetCapture() {
   g_log_count = 0U;
 }
 
+void ReplacementSink(uint8_t level, const uint8_t*, size_t) {
+  if (level == 3U) {
+    ++g_log_count;
+  }
+}
+
+void ReplacingSink(uint8_t, const uint8_t*, size_t) {
+  // The backend must invoke sinks outside its atomic snapshot section.
+  pw_log_avr_SetLogSink(&ReplacementSink);
+}
+
 }  // namespace
 
 int main() {
@@ -48,6 +59,13 @@ int main() {
   assert(g_log_count == 2U);
   assert(g_levels[0] == 2U);
   assert(g_levels[1] == 4U);
+
+  pw_log_avr_SetLogSink(&ReplacingSink);
+  ResetCapture();
+  pw_log_avr_HandleLog(2U, payload, sizeof(payload));
+  assert(g_log_count == 0U);
+  pw_log_avr_HandleLog(3U, payload, sizeof(payload));
+  assert(g_log_count == 1U);
 
   pw_log_avr_SetLogSink(nullptr);
   pw_log_avr_HandleLog(4U, payload, sizeof(payload));
