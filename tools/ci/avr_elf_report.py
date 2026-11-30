@@ -48,8 +48,10 @@ def main() -> int:
     args = parser.parse_args()
     lines = []
     failed = False
-    for item in args.elfs:
-        path = Path(item)
+    elf_inputs = [Path(item) for item in args.elfs if item.endswith(".elf")]
+    if not elf_inputs:
+        parser.error("no .elf input was provided")
+    for path in elf_inputs:
         sec = sections(path)
         size = {name: sec.get(name, (0, 0))[0] for name in
                 (".text", ".data", ".bss", ".noinit", ".rodata", ".eeprom")}
