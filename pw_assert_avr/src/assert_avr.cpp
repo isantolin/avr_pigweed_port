@@ -39,21 +39,23 @@ void TxStringRam(const char* str) {
 }
 
 void TxInt(int value) {
-  char buf[8];
-  int i = 0;
-  if (value < 0) {
+  // Convert through the unsigned domain so INT_MIN is representable. Negating
+  // INT_MIN in the signed domain is undefined behavior on both AVR and host.
+  const bool negative = value < 0;
+  unsigned int magnitude = static_cast<unsigned int>(value);
+  if (negative) {
+    magnitude = 0U - magnitude;
     TxChar('-');
-    value = -value;
   }
-  if (value == 0) {
-    TxChar('0');
-    return;
-  }
-  while (value > 0 && i < 7) {
-    buf[i++] = static_cast<char>('0' + (value % 10));
-    value /= 10;
-  }
-  while (i > 0) {
+
+  char buf[sizeof(unsigned int) * 3U + 1U];
+  size_t i = 0U;
+  do {
+    buf[i++] = static_cast<char>('0' + (magnitude % 10U));
+    magnitude /= 10U;
+  } while (magnitude != 0U);
+
+  while (i > 0U) {
     TxChar(buf[--i]);
   }
 }
