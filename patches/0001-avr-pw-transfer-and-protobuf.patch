@@ -476,22 +476,6 @@ index 74f4ed0f86cfff85d5661f216319edf4d484ada1..ce44d2c9a7a737d16529976e5c2b2453
  #endif  // PW_RPC_ENCODING_BUFFER_SIZE_BYTES
  
  /// The log level to use for this module. Logs below this level are omitted.
-diff --git a/pw_rpc/py/pw_rpc/__init__.py b/pw_rpc/py/pw_rpc/__init__.py
-index 45948b19b214ab30cb1b1fbbf7f90445aa81fc7b..d168f20414838fc6ad689336c37d0df6b39c2860 100644
---- a/pw_rpc/py/pw_rpc/__init__.py
-+++ b/pw_rpc/py/pw_rpc/__init__.py
-@@ -17,5 +17,11 @@ from pkgutil import extend_path  # type: ignore
- 
- __path__ = extend_path(__path__, __name__)  # type: ignore
- 
-+from pkgutil import extend_path
-+
-+# Generated pw_rpc.protos Python modules live in a sibling build directory.
-+# Extend this package so pw_rpc.internal.packet_pb2 is importable by protoc.
-+__path__ = extend_path(__path__, __name__)
-+
- from pw_rpc.client import Client
- from pw_rpc.descriptors import Channel, ChannelManipulator
 diff --git a/pw_stream/memory_stream.cc b/pw_stream/memory_stream.cc
 index 1a0de5181d21ba49108c09c56f1da96841bf7f45..73cb870fb989ec4c9b090f31bf8ba4eae28b7b86 100644
 --- a/pw_stream/memory_stream.cc
