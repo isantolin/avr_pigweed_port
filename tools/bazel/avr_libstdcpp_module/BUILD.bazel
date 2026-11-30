@@ -7,11 +7,10 @@ cc_library(
         "gcc15/include/**",
     ]),
     srcs = [
-        "examples/common/new.cpp",
         "gcc15/src/functexcept.cc",
     ],
     copts = [
-        "-std=gnu++20",
+        "-std=gnu++17",
         "-fno-exceptions",
         "-fno-rtti",
         "-fno-threadsafe-statics",
