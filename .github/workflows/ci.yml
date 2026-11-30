@@ -586,14 +586,14 @@ jobs:
           # Validate the exported umbrella header against the exact pinned
           # avr-libstdcpp headers selected for this AVR GCC version.
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -D__cpp_lib_endian=201907L -D_GLIBCXX_USE_C99_STDIO=1 \
+            -D__cpp_lib_endian=201907L \
             -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tools/ci/arduino_export_probe.cpp
           # Compile a consumer translation unit that instantiates upstream
           # pw::Vector from the exported headers and the selected C++17 AVR
           # standard-library headers. This is a test-only probe, not production.
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -D_GLIBCXX_USE_C99_STDIO=1 -fsyntax-only \
+            -fsyntax-only \
             -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tests/arduino_vector_export_probe.cpp
           # The Bridge application supplies Nanopb separately; mirror its
@@ -622,7 +622,7 @@ jobs:
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -D_GLIBCXX_USE_C99_STDIO=1 -I${AVR_STDCPP_INC}" \
+            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -I${AVR_STDCPP_INC}" \
             --libraries "$HOME/Arduino/libraries" \
             --verbose \
             --build-path build/arduino-transfer-export-probe \
@@ -632,7 +632,7 @@ jobs:
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -D_GLIBCXX_USE_C99_STDIO=1 -I${AVR_STDCPP_INC}" \
+            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -I${AVR_STDCPP_INC}" \
             --libraries "$HOME/Arduino/libraries" \
             --verbose \
             --build-path build/arduino-metric-export-probe \
