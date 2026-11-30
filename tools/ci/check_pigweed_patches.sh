@@ -15,6 +15,12 @@ git -C "${PW_ROOT}" clean -fdx
 # Diagnostic context for the first failing upstream HDLC compatibility hunk.
 echo "=== Pinned upstream pw_hdlc/decoder.cc lines 15-32 ==="
 sed -n '15,32p' "${PW_ROOT}/pw_hdlc/decoder.cc"
+echo "=== Pinned upstream pw_hdlc/encoder.h lines 10-25 ==="
+sed -n '10,25p' "${PW_ROOT}/pw_hdlc/public/pw_hdlc/encoder.h"
+echo "=== Pinned upstream pw_hdlc/encoder.cc lines 1-30 ==="
+sed -n '1,30p' "${PW_ROOT}/pw_hdlc/encoder.cc"
+echo "=== Pinned upstream pw_stream/stream.h lines 55-75 ==="
+sed -n '55,75p' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
 
 # First application
 python3 "${APPLY}"
