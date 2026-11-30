@@ -1,7 +1,8 @@
 diff --git a/pw_status/public/pw_status/internal/status_storage.h b/pw_status/public/pw_status/internal/status_storage.h
 --- a/pw_status/public/pw_status/internal/status_storage.h
 +++ b/pw_status/public/pw_status/internal/status_storage.h
-@@ -14,0 +15,30 @@
+@@ -14,1 +14,31 @@
+ #pragma once
 +#if defined(__AVR__)
 +
 +#include "pw_status/internal/config.h"
@@ -32,12 +33,14 @@ diff --git a/pw_status/public/pw_status/internal/status_storage.h b/pw_status/pu
 +}  // namespace pw
 +
 +#else
-@@ -235,0 +265,1 @@
+@@ -234,1 +264,2 @@
+ }  // namespace pw
 +#endif  // defined(__AVR__)
 diff --git a/pw_status/public/pw_status/status_base.h b/pw_status/public/pw_status/status_base.h
 --- a/pw_status/public/pw_status/status_base.h
 +++ b/pw_status/public/pw_status/status_base.h
-@@ -14,0 +15,59 @@
+@@ -14,1 +14,60 @@
+ #pragma once
 +#if defined(__AVR__)
 +
 +#include "pw_status/internal/status_storage.h"
@@ -97,26 +100,34 @@ diff --git a/pw_status/public/pw_status/status_base.h b/pw_status/public/pw_stat
 +}  // namespace pw
 +
 +#else
-@@ -308,0 +367,1 @@
+@@ -307,1 +366,2 @@
+ }  // namespace pw
 +#endif  // defined(__AVR__)
 diff --git a/pw_status/public/pw_status/status.h b/pw_status/public/pw_status/status.h
 --- a/pw_status/public/pw_status/status.h
 +++ b/pw_status/public/pw_status/status.h
-@@ -97,0 +98,1 @@
+@@ -96,1 +96,3 @@
+ }  // extern "C"
++
 +#if !defined(__AVR__)
-@@ -103,0 +105,1 @@
+@@ -103,1 +105,2 @@
+ #include "pw_enum/traits.h"         // IWYU pragma: keep
 +#endif  // !defined(__AVR__)
-@@ -109,0 +112,1 @@
+@@ -109,1 +112,2 @@
+ /// @cond
 +#if !defined(__AVR__)
-@@ -172,0 +176,1 @@
+@@ -172,1 +176,2 @@
+ /// @endcond
 +#endif  // !defined(__AVR__)
-@@ -202,0 +207,5 @@
+@@ -202,1 +207,6 @@
+   using Code = pw_Status;
 +#if defined(__AVR__)
 +  [[nodiscard]] constexpr const char* str() const noexcept {
 +    return pw_StatusString(code());
 +  }
 +#endif
-@@ -580,0 +590,9 @@
+@@ -580,1 +590,10 @@
+ /// Accepts any integer type (except `bool`) as well as `Status::Code`.
 +#if defined(__AVR__)
 +template <typename T>
 +[[nodiscard]] constexpr Status StatusFromCodeOrUnknown(T code) noexcept {
@@ -126,5 +137,6 @@ diff --git a/pw_status/public/pw_status/status.h b/pw_status/public/pw_status/st
 +             : Status::Unknown();
 +}
 +#else
-@@ -596,0 +615,1 @@
+@@ -596,1 +615,2 @@
+ }
 +#endif  // defined(__AVR__)
