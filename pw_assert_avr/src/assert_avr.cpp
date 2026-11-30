@@ -86,11 +86,11 @@ void pw_assert_avr_HandleFailure(const char* file, int line, const char* express
   // Bare-metal builds may use UART0 for diagnostics. Arduino builds must opt
   // in explicitly because the active HardwareSerial stream may carry HDLC.
   TxString_P(kMsgHeader);
-  TxStringRam(file);
+  TxString_P(file);
   TxString_P(kFileSeparator);
   TxInt(line);
   TxString_P(kExpressionSeparator);
-  TxStringRam(expression);
+  TxString_P(expression);
   TxString_P(kMsgEnd);
 #else
   // Diagnostics are intentionally disabled on Arduino to protect framed UART.
