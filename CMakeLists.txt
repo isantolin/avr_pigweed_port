@@ -104,6 +104,10 @@ pw_add_library(pw_assert_avr STATIC
     pw_preprocessor
 )
 
+target_compile_definitions(pw_assert_avr PUBLIC
+  PW_ASSERT_AVR_ENABLE_UART_DIAGNOSTICS=1
+)
+
 # 4. Bind assertion facades before adding subdirectories
 pw_set_backend(pw_assert.check pw_assert_avr)
 pw_set_backend(pw_assert.assert pw_assert_avr)
