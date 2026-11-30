@@ -211,107 +211,31 @@ jobs:
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:firmware_mega2560
           test -s bazel-bin/firmware_mega2560.elf
 
-      - name: Configure CMake (${{ matrix.crc_impl }})
+      - name: Build AVR module test runner with Bazel
         run: |
-          cmake -B build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-            -DAVR_MCU=atmega2560 \
-            -DAVR_F_CPU=16000000UL \
-            -DAVR_CRC32_IMPL=${{ matrix.crc_impl }} \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-
-      - name: Build remaining CMake-only AVR test runner
-        run: |
-          if ! cmake --build build --target test_runner.elf > build/test-runner-build.log 2>&1; then
-            tail -n 160 build/test-runner-build.log
-            exit 1
-          fi
-          tail -n 30 build/test-runner-build.log
-
-      - name: Report SHA-256 stack usage
-        run: |
-          # Build a diagnostic-only object from Ninja's real compiler argv.
-          # Do not depend on CMake target flags or ccache side-output behavior.
-          python3 - <<'PY'
-          import pathlib
-          import shlex
-          import subprocess
-
-          commands = subprocess.check_output(
-              ["ninja", "-C", "build", "-t", "commands"], text=True
-          ).splitlines()
-          argv = None
-          for command in commands:
-              candidate = shlex.split(command)
-              if any(arg.endswith("sha256_avr.cpp") for arg in candidate):
-                  argv = candidate
-                  break
-          if argv is None:
-              raise SystemExit("Could not find SHA-256 compile command in Ninja graph")
-
-          compiler_index = next(
-              (i for i, arg in enumerate(argv)
-               if pathlib.Path(arg).name == "avr-g++"),
-              None,
-          )
-          if compiler_index is None:
-              raise SystemExit(f"Unexpected SHA-256 compiler command: {argv[:8]}")
-          argv = argv[compiler_index:]
-
-          # Remove dependency-file arguments and redirect the object to /tmp.
-          clean = []
-          skip_next = False
-          for arg in argv:
-              if skip_next:
-                  skip_next = False
-                  continue
-              if arg in ("-MF", "-MT", "-MQ"):
-                  skip_next = True
-                  continue
-              if arg == "-o":
-                  clean.extend(["-o", "/tmp/sha256_stack_usage.o"])
-                  skip_next = True
-                  continue
-              if arg == "-flto" or arg.startswith("-flto="):
-                  continue
-              clean.append(arg)
-
-          clean.extend(["-fno-lto", "-fstack-usage"])
-          print("Running diagnostic compile:", shlex.join(clean))
-          subprocess.run(clean, check=True)
-          report = pathlib.Path("/tmp/sha256_stack_usage.su")
-          if not report.is_file() or report.stat().st_size == 0:
-              matches = list(pathlib.Path("/tmp").glob("*.su"))
-              raise SystemExit(f"Stack report missing; found: {matches}")
-          print(report.read_text())
-          PY
+          bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:test_runner_mega2560
+          test -s bazel-bin/test_runner_mega2560.elf
 
       - name: Measure application firmware and test runner on ATmega2560
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           echo "=== ATmega2560 application firmware (Bazel) ==="
           avr-size --format=avr --mcu=atmega2560 bazel-bin/firmware_mega2560.elf
-          echo "=== ATmega2560 test runner (temporary CMake target) ==="
-          avr-size --format=avr --mcu=atmega2560 build/test_runner.elf
+          echo "=== ATmega2560 test runner (Bazel) ==="
+          avr-size --format=avr --mcu=atmega2560 bazel-bin/test_runner_mega2560.elf
           DATA_BYTES="$(avr-size -A bazel-bin/firmware_mega2560.elf | awk '$1 == ".data" {d=$2} $1 == ".bss" {b=$2} $1 == ".noinit" {n=$2} END {print d+b+n}')"
           echo "ATmega2560 firmware static SRAM: ${DATA_BYTES} bytes / 8192 bytes"
           echo "ATmega2560 firmware static SRAM remaining before stack/heap: $((8192-DATA_BYTES)) bytes"
           test "$DATA_BYTES" -le 6144
 
-      # RPC and cooperative Transfer probes are built and run above with Bazel.
-      # Do not compile the same upstream sources a second time through CMake.
-
-      - name: Run Pigweed AVR Test Suite in simavr
+      - name: Run Pigweed AVR Test Suite in simavr (Bazel)
         run: |
-          if ! simavr -m atmega2560 build/test_runner.elf > build/test_runner.log 2>&1; then
+          if ! simavr -m atmega2560 bazel-bin/test_runner_mega2560.elf > build/test_runner.log 2>&1; then
             cat build/test_runner.log
             exit 1
           fi
           cat build/test_runner.log
           grep -q "100% OF PORTED PIGWEED MODULES VERIFIED OK!" build/test_runner.log
-          ccache --show-stats
 
       - name: Install Arduino CLI and AVR core
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
