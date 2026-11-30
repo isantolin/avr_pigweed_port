@@ -111,7 +111,8 @@ void InitializeUart() {
   UBRR0H = static_cast<uint8_t>(ubrr >> 8);
   UBRR0L = static_cast<uint8_t>(ubrr & 0xFF);
   UCSR0B = (1 << TXEN0);
-  UCSR0A = (1 << TXC0);
+  // Leave UCSR0A to the peripheral. Clearing TXC0 is unnecessary before
+  // the first byte and can leave SimAVR's UDRE0 model stalled at startup.
   UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
 }
 
