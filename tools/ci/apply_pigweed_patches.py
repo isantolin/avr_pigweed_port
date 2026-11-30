@@ -35,6 +35,34 @@ def patch_pigweed_module_dependencies() -> None:
     module_file.write_text(content)
 
 
+
+def patch_pigweed_avr_vsnprintf() -> None:
+    """Use avr-libc's global vsnprintf in the freestanding AVR build.
+
+    avr-libstdcpp deliberately disables the complete C99 stdio namespace
+    exposure because avr-libc does not provide every C99 stdio symbol
+    (notably vsscanf). Pigweed's formatter needs only vsnprintf, which AVR
+    libc provides globally. Patch that one call without fabricating symbols
+    in namespace std or enabling the incomplete C99 stdio feature group.
+    """
+    source = PW_ROOT / "pw_string" / "format.cc"
+    content = source.read_text()
+    standard_call = "std::vsnprintf("
+    avr_call = "::vsnprintf("
+    standard_count = content.count(standard_call)
+    avr_count = content.count(avr_call)
+    if standard_count == 1 and avr_count == 0:
+        source.write_text(content.replace(standard_call, avr_call, 1))
+        print("[apply_pigweed_patches] Applied AVR pw_string vsnprintf compatibility.")
+    elif standard_count == 0 and avr_count == 1:
+        print("[apply_pigweed_patches] AVR pw_string vsnprintf compatibility already applied.")
+    else:
+        raise RuntimeError(
+            "Pinned pw_string/format.cc changed: expected exactly one std::vsnprintf "
+            "or one already-patched ::vsnprintf call; refusing an ambiguous edit."
+        )
+
+
 def main() -> int:
     if not PW_ROOT.is_dir():
         print(f"ERROR: Pigweed directory not found: {PW_ROOT}", file=sys.stderr)
@@ -84,6 +112,8 @@ def main() -> int:
             capture_output=True,
         )
         print(f"[apply_pigweed_patches] Applied {patch_file.name}.")
+
+    patch_pigweed_avr_vsnprintf()
     return 0
 
 
