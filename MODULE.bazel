@@ -56,39 +56,54 @@ exports_files(
 """,
 )
 
-# Transitional only: consume Ubuntu's packaged SimAVR. Headers are exposed as
-# declared virtual include inputs instead of adding /usr/include to compiler
-# search paths. Replace this with a pinned source-built dependency before
-# claiming hermeticity.
-new_local_repository = use_repo_rule(
-    "@bazel_tools//tools/build_defs/repo:local.bzl",
-    "new_local_repository",
+# Pin SimAVR source and build only its ATmega2560 core with Bazel.
+# The upstream core registry is patched to this port's single supported MCU.
+git_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:git.bzl",
+    "git_repository",
 )
 
+git_repository(
+    name = "simavr_source",
+    remote = "https://github.com/buserror/simavr.git",
+    commit = "13d4ed32433ad7a37bb757b7e0f7dbb5373396c0",
+    patches = ["//tools/bazel:simavr_mega2560_core.patch"],
+    patch_args = ["-p1"],
+    build_file = "//tools/bazel:simavr.BUILD",
+)
+
+# Transitional system dependency: SimAVR is source-built above, but its ELF
+# parser still links to the host libelf development package. Replace this
+# local repository with a pinned Bazel-built libelf before claiming full
+# hermeticity.
 new_local_repository(
-    name = "simavr_system",
+    name = "libelf_system",
     path = "/usr",
     build_file_content = """
 load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
 
-cc_import(
-    name = "simavr_shared",
-    shared_library = "lib/x86_64-linux-gnu/libsimavr.so",
-    visibility = ["//visibility:public"],
-)
-
 cc_library(
-    name = "simavr_headers",
-    hdrs = glob(["include/simavr/**/*.h"]),
+    name = "libelf_headers",
+    hdrs = [
+        "include/elf.h",
+        "include/gelf.h",
+        "include/libelf.h",
+    ],
     strip_include_prefix = "include",
     visibility = ["//visibility:public"],
 )
 
+cc_import(
+    name = "libelf_shared",
+    shared_library = "lib/x86_64-linux-gnu/libelf.so",
+    visibility = ["//visibility:public"],
+)
+
 cc_library(
-    name = "simavr",
+    name = "libelf",
     deps = [
-        ":simavr_headers",
-        ":simavr_shared",
+        ":libelf_headers",
+        ":libelf_shared",
     ],
     visibility = ["//visibility:public"],
 )
