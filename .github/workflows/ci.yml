@@ -128,7 +128,7 @@ jobs:
             -o Acquire::https::Timeout=30 \
             -o DPkg::Lock::Timeout=120 \
             install -y --no-install-recommends \
-              gcc-avr avr-libc binutils-avr gdb-avr cmake ninja-build simavr \
+              gcc-avr avr-libc binutils-avr gdb-avr simavr \
               protobuf-compiler libprotobuf-dev python3-protobuf python3-jinja2 python3-serial python3-psutil ccache
 
           avr-gcc --version
@@ -149,7 +149,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-${{ hashFiles('CMakeLists.txt', 'avr-toolchain.cmake', 'tools/pw_emu_avr/simavr_pty_runner.c') }}
+          key: ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-${{ hashFiles('BUILD.bazel', 'MODULE.bazel', 'tools/pw_emu_avr/simavr_pty_runner.c') }}
           restore-keys: |
             ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-
 
