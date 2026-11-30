@@ -65,7 +65,7 @@ Bazel targets must own the full build graph, including toolchain selection, comp
 | 4 | RPC/transfer probes and generated bindings | Both upstream probes compile/run under simavr; protobuf generation is fully declared |
 | 5 | pw_emu and host tests | PTY runner and Python tests are Bazel-owned; no direct compiler invocation remains in CI |
 | 6 | Arduino export and resource gates | Bazel produces the export package, Arduino consumer probe and resource reports; Mega compilation passes |
-| 7 | Remove CMake | Delete root and pw_emu CMakeLists, `avr-toolchain.cmake`, and all CMake/Ninja CI/developer instructions and dependencies |
+| 7 | Remove CMake | Delete root `CMakeLists.txt`, `avr-toolchain.cmake`, and all CMake/Ninja CI/developer instructions and dependencies |
 
 Stages may be split across multiple PRs, but stage 7 is the completion condition. Do not delete CMake before every required Bazel target and CI gate is passing.
 
@@ -135,7 +135,7 @@ The host runner is still not hermetic: CI installs `libsimavr-dev`, and the targ
 
 ## Incremental migration record — ATmega2560-only pw_emu coverage
 
-The simulator target matrix and integration suite now use ATmega2560 exclusively. The former ATmega328P test firmware was removed after its UART lifecycle, GPIO, EEPROM and crash-diagnostic behaviors were consolidated into the ATmega2560 firmware; UART1 coverage remains in the same image. CI builds only this firmware target. This removes smaller-MCU simulator configurations, but does not yet make the firmware Bazel-owned: the temporary `tools/pw_emu_avr/CMakeLists.txt` and direct Python test invocation remain until equivalent Bazel actions and runfiles are validated.
+The simulator target matrix and integration suite now use ATmega2560 exclusively. The former ATmega328P test firmware was removed after its UART lifecycle, GPIO, EEPROM and crash-diagnostic behaviors were consolidated into the ATmega2560 firmware; UART1 coverage remains in the same image. CI builds only this firmware target. This removes smaller-MCU simulator configurations and the emulator CMake subproject. The firmware is now Bazel-owned; the direct Python test invocation and system SimAVR dependency remain to be migrated.
 
 
 ## Incremental migration record — pinned AVR compiler action
