@@ -198,7 +198,6 @@ avr_cc_binary(
         "@pigweed//pw_rpc/raw:client_api",
         "@pigweed//pw_rpc/raw:server_api",
         "@pigweed//pw_stream",
-        "@pigweed//pw_stream:memory_stream",
         "@pigweed//pw_sync:no_lock",
         "@pigweed//pw_build:default_link_extra_lib",
     ],
