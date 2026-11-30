@@ -375,6 +375,10 @@ target_link_libraries(pw_transfer_upstream_probe.elf PRIVATE
   pw_hdlc.rpc_channel_output
   pw_sync.no_lock
 )
+target_link_options(pw_transfer_upstream_probe.elf PRIVATE
+  "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/pw_transfer_upstream_probe.map"
+  "-Wl,--print-memory-usage"
+)
 add_custom_command(TARGET pw_transfer_upstream_probe.elf POST_BUILD
   COMMAND avr-size --format=avr --mcu=${AVR_MCU} $<TARGET_FILE:pw_transfer_upstream_probe.elf>
   COMMENT "Report upstream pw_transfer AVR probe memory usage (${AVR_MCU})"
