@@ -315,6 +315,10 @@ int main() {
   static std::byte client_encode[64] {};
   static std::byte server_chunk[24] {};
   static std::byte server_encode[64] {};
+  // Reuse the same bounded scratch storage across sequential transfer cases.
+  // This keeps the combined client/server probe's stack below the Mega SRAM budget.
+  std::byte source_buffer[32] {};
+  std::byte output_buffer[64] {};
   static_assert(sizeof(client_encode) > sizeof(client_chunk));
   static_assert(sizeof(server_encode) > sizeof(server_chunk));
   static pw::transfer::Thread<1, 1> client_thread{
@@ -381,16 +385,14 @@ int main() {
   static pw::transfer::Client transfer_client(
       rpc_client, kRpcChannelId, client_thread, 24);
 
-  std::byte read_data[32] {};
-  for (size_t i = 0; i < (sizeof(read_data) / sizeof(read_data[0])); ++i) {
-    read_data[i] = static_cast<std::byte>(i + 1);
+  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+    source_buffer[i] = static_cast<std::byte>(i + 1);
   }
-  pw::stream::MemoryReader read_source{pw::ConstByteSpan(read_data)};
+  pw::stream::MemoryReader read_source{pw::ConstByteSpan(source_buffer)};
   pw::transfer::ReadOnlyHandler read_handler(kReadResourceId, read_source);
   if (!transfer_service.RegisterHandler(read_handler)) MarkFailure(success, failure_code, 5);
 
-  std::byte read_output_buffer[64] {};
-  pw::stream::MemoryWriter read_output{pw::ByteSpan(read_output_buffer)};
+  pw::stream::MemoryWriter read_output{pw::ByteSpan(output_buffer)};
   read_complete = false;
   g_client_to_server_frames = 0;
   g_server_to_client_frames = 0;
@@ -405,21 +407,19 @@ int main() {
                 static_cast<uint8_t>(40U + g_pump_failure_reason));
   }
   if (!read_completion_status.ok() ||
-      read_output.bytes_written() != (sizeof(read_data) / sizeof(read_data[0])) ||
-      std::memcmp(read_output.data(), read_data, (sizeof(read_data) / sizeof(read_data[0]))) != 0) {
+      read_output.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
+      std::memcmp(read_output.data(), source_buffer, (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0) {
     MarkFailure(success, failure_code, 8);
   }
 
-  std::byte write_data[32] {};
-  for (size_t i = 0; i < (sizeof(write_data) / sizeof(write_data[0])); ++i) {
-    write_data[i] = static_cast<std::byte>(0xA0 + i);
+  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+    source_buffer[i] = static_cast<std::byte>(0xA0 + i);
   }
-  std::byte write_sink_buffer[64] {};
-  pw::stream::MemoryWriter write_sink{pw::ByteSpan(write_sink_buffer)};
+  pw::stream::MemoryWriter write_sink{pw::ByteSpan(output_buffer)};
   pw::transfer::WriteOnlyHandler write_handler(kWriteResourceId, write_sink);
   if (!transfer_service.RegisterHandler(write_handler)) MarkFailure(success, failure_code, 9);
 
-  pw::stream::MemoryReader write_source{pw::ConstByteSpan(write_data)};
+  pw::stream::MemoryReader write_source{pw::ConstByteSpan(source_buffer)};
   write_complete = false;
   auto write_result =
       transfer_client.Write(kWriteResourceId, write_source, OnWriteComplete);
@@ -432,27 +432,25 @@ int main() {
     MarkFailure(success, failure_code,
                 static_cast<uint8_t>(30U +
                     static_cast<uint8_t>(write_completion_status.code())));
-  } else if (write_sink.bytes_written() != (sizeof(write_data) / sizeof(write_data[0]))) {
+  } else if (write_sink.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0]))) {
     MarkFailure(success, failure_code, 23);
   } else if (std::memcmp(write_sink.data(),
-                         write_data,
-                         (sizeof(write_data) / sizeof(write_data[0]))) != 0) {
+                         source_buffer,
+                         (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0) {
     MarkFailure(success, failure_code, 24);
   }
 
   // Cancel an in-flight read before its payload is drained. The transfer
   // callback must report CANCELLED and release the client role.
-  std::byte cancel_data[256] {};
-  for (size_t i = 0; i < (sizeof(cancel_data) / sizeof(cancel_data[0])); ++i) {
-    cancel_data[i] = static_cast<std::byte>(0x20 + (i & 0x3F));
+  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+    source_buffer[i] = static_cast<std::byte>(0x20 + (i & 0x3F));
   }
-  pw::stream::MemoryReader cancel_source{pw::ConstByteSpan(cancel_data)};
+  pw::stream::MemoryReader cancel_source{pw::ConstByteSpan(source_buffer)};
   pw::transfer::ReadOnlyHandler cancel_handler(kCancelResourceId,
                                                 cancel_source);
   if (!transfer_service.RegisterHandler(cancel_handler)) MarkFailure(success, failure_code, 13);
 
-  std::byte cancel_output_buffer[256] {};
-  pw::stream::MemoryWriter cancel_output{pw::ByteSpan(cancel_output_buffer)};
+  pw::stream::MemoryWriter cancel_output{pw::ByteSpan(output_buffer)};
   cancel_complete = false;
   auto cancel_result =
       transfer_client.Read(kCancelResourceId, cancel_output, OnCancelComplete);
@@ -470,15 +468,13 @@ int main() {
 
   // Drop one server response. A zero initial-chunk timeout forces an upstream
   // retry; the next response is delivered and the transfer must complete.
-  std::byte retry_data[32] {};
-  for (size_t i = 0; i < (sizeof(retry_data) / sizeof(retry_data[0])); ++i) {
-    retry_data[i] = static_cast<std::byte>(0x60 + i);
+  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+    source_buffer[i] = static_cast<std::byte>(0x60 + i);
   }
-  pw::stream::MemoryReader retry_source{pw::ConstByteSpan(retry_data)};
+  pw::stream::MemoryReader retry_source{pw::ConstByteSpan(source_buffer)};
   pw::transfer::ReadOnlyHandler retry_handler(kRetryResourceId, retry_source);
   if (!transfer_service.RegisterHandler(retry_handler)) MarkFailure(success, failure_code, 17);
-  std::byte retry_output_buffer[64] {};
-  pw::stream::MemoryWriter retry_output{pw::ByteSpan(retry_output_buffer)};
+  pw::stream::MemoryWriter retry_output{pw::ByteSpan(output_buffer)};
   server_to_client_writer.DropNextFrames(1);
   if (!transfer_client.set_max_retries(2).ok()) MarkFailure(success, failure_code, 18);
   retry_complete = false;
@@ -494,21 +490,20 @@ int main() {
     MarkFailure(success, failure_code, 20);
   }
   if (!retry_completion_status.ok() ||
-      retry_output.bytes_written() != (sizeof(retry_data) / sizeof(retry_data[0])) ||
-      std::memcmp(retry_output.data(), retry_data, (sizeof(retry_data) / sizeof(retry_data[0]))) != 0 ||
+      retry_output.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
+      std::memcmp(retry_output.data(), source_buffer, (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0 ||
       server_to_client_writer.dropped_frames() != 1) {
     MarkFailure(success, failure_code, 21);
   }
 
   // Drop every server response and exhaust the retry budget. The cooperative
   // Poll path must complete the client with DEADLINE_EXCEEDED.
-  std::byte timeout_data[32] {};
-  pw::stream::MemoryReader timeout_source{pw::ConstByteSpan(timeout_data)};
+  std::memset(source_buffer, 0, sizeof(source_buffer));
+  pw::stream::MemoryReader timeout_source{pw::ConstByteSpan(source_buffer)};
   pw::transfer::ReadOnlyHandler timeout_handler(kTimeoutResourceId,
                                                  timeout_source);
   if (!transfer_service.RegisterHandler(timeout_handler)) MarkFailure(success, failure_code, 22);
-  std::byte timeout_output_buffer[64] {};
-  pw::stream::MemoryWriter timeout_output{pw::ByteSpan(timeout_output_buffer)};
+  pw::stream::MemoryWriter timeout_output{pw::ByteSpan(output_buffer)};
   server_to_client_writer.SetDropAll(true);
   if (!transfer_client.set_max_retries(1).ok()) MarkFailure(success, failure_code, 23);
   timeout_complete = false;
@@ -554,12 +549,10 @@ int main() {
   static pw::transfer::Client reverse_transfer_client(
       reverse_rpc_client, kRpcChannelId, server_thread, 24);
 
-  std::byte reverse_data[32] {};
-  for (size_t i = 0; i < (sizeof(reverse_data) / sizeof(reverse_data[0])); ++i) {
-    reverse_data[i] = static_cast<std::byte>(0x40 + i);
+  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+    source_buffer[i] = static_cast<std::byte>(0x40 + i);
   }
-  std::byte reverse_sink_buffer[64] {};
-  pw::stream::MemoryWriter reverse_sink{pw::ByteSpan(reverse_sink_buffer)};
+  pw::stream::MemoryWriter reverse_sink{pw::ByteSpan(output_buffer)};
   pw::transfer::WriteOnlyHandler reverse_handler(kWriteResourceId,
                                                   reverse_sink);
   pw::transfer::CooperativeHandlerRegistration reverse_registration;
@@ -571,7 +564,7 @@ int main() {
       reverse_registration.DetachFrom(reverse_handler, transfer_service)) {
     MarkFailure(success, failure_code, 27);
   }
-  pw::stream::MemoryReader reverse_source{pw::ConstByteSpan(reverse_data)};
+  pw::stream::MemoryReader reverse_source{pw::ConstByteSpan(source_buffer)};
   reverse_write_complete = false;
   auto reverse_result = reverse_transfer_client.Write(
       kWriteResourceId, reverse_source, OnReverseWriteComplete);
@@ -582,9 +575,9 @@ int main() {
     MarkFailure(success, failure_code, 29);
   }
   if (!reverse_write_completion_status.ok() ||
-      reverse_sink.bytes_written() != (sizeof(reverse_data) / sizeof(reverse_data[0])) ||
-      std::memcmp(reverse_sink.data(), reverse_data,
-                  (sizeof(reverse_data) / sizeof(reverse_data[0]))) != 0 ||
+      reverse_sink.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
+      std::memcmp(reverse_sink.data(), source_buffer,
+                  (sizeof(source_buffer) / sizeof(source_buffer[0]))) != 0 ||
       !reverse_registration.DetachFrom(reverse_handler,
                                        reverse_transfer_service) ||
       reverse_registration.IsAttached()) {
