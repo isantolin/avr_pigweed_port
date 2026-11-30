@@ -287,16 +287,13 @@ diff --git a/pw_hdlc/encoder.cc b/pw_hdlc/encoder.cc
 diff --git a/pw_stream/public/pw_stream/stream.h b/pw_stream/public/pw_stream/stream.h
 --- a/pw_stream/public/pw_stream/stream.h
 +++ b/pw_stream/public/pw_stream/stream.h
-@@ -14,7 +14,5 @@
- #pragma once
- 
+@@ -16,4 +16,2 @@
 -#include <array>
 -#include <cstddef>
 -#include <cstdint>
 -#include <limits>
 +#include <stddef.h>
 +#include <stdint.h>
- 
 @@ -66,1 +64,1 @@
 -  static constexpr size_t kUnlimited = std::numeric_limits<size_t>::max();
 +  static constexpr size_t kUnlimited = static_cast<size_t>(-1);
