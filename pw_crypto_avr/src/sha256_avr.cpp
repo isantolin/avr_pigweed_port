@@ -1,7 +1,11 @@
 // File: pw_crypto_avr/src/sha256_avr.cpp
 #include "pw_crypto/sha256.h"
 
-#include <string.h>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
 #include <avr/pgmspace.h>
 
 #define READ_K(idx) pgm_read_dword(&kSha256K[idx])
@@ -11,7 +15,7 @@ namespace pw::crypto::sha256::backend {
 
 namespace {
 
-const uint32_t kSha256K[64] SHA256_PROGMEM = {
+const std::array<std::uint32_t, 64> kSha256K SHA256_PROGMEM = {{
     0x428a2f98UL, 0x71374491UL, 0xb5c0fbcfUL, 0xe9b5dba5UL,
     0x3956c25bUL, 0x59f111f1UL, 0x923f82a4UL, 0xab1c5ed5UL,
     0xd807aa98UL, 0x12835b01UL, 0x243185beUL, 0x550c7dc3UL,
@@ -30,64 +34,64 @@ const uint32_t kSha256K[64] SHA256_PROGMEM = {
     0x90befffaUL, 0xa4506cebUL, 0xbef9a3f7UL, 0xc67178f2UL
 };
 
-inline uint32_t RotR(uint32_t x, uint8_t n) {
+inline std::uint32_t RotR(std::uint32_t x, std::uint8_t n) {
   return (x >> n) | (x << (32 - n));
 }
 
-inline uint32_t Ch(uint32_t x, uint32_t y, uint32_t z) {
+inline std::uint32_t Ch(std::uint32_t x, std::uint32_t y, std::uint32_t z) {
   return (x & y) ^ (~x & z);
 }
 
-inline uint32_t Maj(uint32_t x, uint32_t y, uint32_t z) {
+inline std::uint32_t Maj(std::uint32_t x, std::uint32_t y, std::uint32_t z) {
   return (x & y) ^ (x & z) ^ (y & z);
 }
 
-inline uint32_t Sigma0(uint32_t x) {
+inline std::uint32_t Sigma0(std::uint32_t x) {
   return RotR(x, 2) ^ RotR(x, 13) ^ RotR(x, 22);
 }
 
-inline uint32_t Sigma1(uint32_t x) {
+inline std::uint32_t Sigma1(std::uint32_t x) {
   return RotR(x, 6) ^ RotR(x, 11) ^ RotR(x, 25);
 }
 
-inline uint32_t Gamma0(uint32_t x) {
+inline std::uint32_t Gamma0(std::uint32_t x) {
   return RotR(x, 7) ^ RotR(x, 18) ^ (x >> 3);
 }
 
-inline uint32_t Gamma1(uint32_t x) {
+inline std::uint32_t Gamma1(std::uint32_t x) {
   return RotR(x, 17) ^ RotR(x, 19) ^ (x >> 10);
 }
 
-void Transform(NativeSha256Context& ctx, const uint8_t* chunk) {
+void Transform(NativeSha256Context& ctx, const std::uint8_t* chunk) {
   // SHA-256 only needs the previous 16 schedule words. A 16-word ring keeps
   // the working schedule at 64 bytes instead of 256 bytes on the AVR stack.
-  uint32_t w[16];
-  for (uint8_t i = 0; i < 16; ++i) {
-    w[i] = (static_cast<uint32_t>(chunk[i * 4]) << 24) |
-           (static_cast<uint32_t>(chunk[i * 4 + 1]) << 16) |
-           (static_cast<uint32_t>(chunk[i * 4 + 2]) << 8) |
-           (static_cast<uint32_t>(chunk[i * 4 + 3]));
+  std::array<std::uint32_t, 16> w;
+  for (std::uint8_t i = 0; i < 16; ++i) {
+    w[i] = (static_cast<std::uint32_t>(chunk[i * 4]) << 24) |
+           (static_cast<std::uint32_t>(chunk[i * 4 + 1]) << 16) |
+           (static_cast<std::uint32_t>(chunk[i * 4 + 2]) << 8) |
+           (static_cast<std::uint32_t>(chunk[i * 4 + 3]));
   }
 
-  uint32_t a = ctx.state[0];
-  uint32_t b = ctx.state[1];
-  uint32_t c = ctx.state[2];
-  uint32_t d = ctx.state[3];
-  uint32_t e = ctx.state[4];
-  uint32_t f = ctx.state[5];
-  uint32_t g = ctx.state[6];
-  uint32_t h = ctx.state[7];
+  std::uint32_t a = ctx.state[0];
+  std::uint32_t b = ctx.state[1];
+  std::uint32_t c = ctx.state[2];
+  std::uint32_t d = ctx.state[3];
+  std::uint32_t e = ctx.state[4];
+  std::uint32_t f = ctx.state[5];
+  std::uint32_t g = ctx.state[6];
+  std::uint32_t h = ctx.state[7];
 
-  for (uint8_t i = 0; i < 64; ++i) {
-    const uint8_t slot = static_cast<uint8_t>(i & 0x0FU);
+  for (std::uint8_t i = 0; i < 64; ++i) {
+    const std::uint8_t slot = static_cast<std::uint8_t>(i & 0x0FU);
     if (i >= 16) {
-      const uint8_t i2 = static_cast<uint8_t>((i - 2U) & 0x0FU);
-      const uint8_t i7 = static_cast<uint8_t>((i - 7U) & 0x0FU);
-      const uint8_t i15 = static_cast<uint8_t>((i - 15U) & 0x0FU);
+      const std::uint8_t i2 = static_cast<std::uint8_t>((i - 2U) & 0x0FU);
+      const std::uint8_t i7 = static_cast<std::uint8_t>((i - 7U) & 0x0FU);
+      const std::uint8_t i15 = static_cast<std::uint8_t>((i - 15U) & 0x0FU);
       w[slot] = Gamma1(w[i2]) + w[i7] + Gamma0(w[i15]) + w[slot];
     }
-    const uint32_t t1 = h + Sigma1(e) + Ch(e, f, g) + READ_K(i) + w[slot];
-    const uint32_t t2 = Sigma0(a) + Maj(a, b, c);
+    const std::uint32_t t1 = h + Sigma1(e) + Ch(e, f, g) + READ_K(i) + w[slot];
+    const std::uint32_t t2 = Sigma0(a) + Maj(a, b, c);
     h = g;
     g = f;
     f = e;
@@ -125,14 +129,14 @@ Status DoInit(NativeSha256Context& ctx) {
 }
 
 Status DoUpdate(NativeSha256Context& ctx, ConstByteSpan data) {
-  const uint8_t* ptr = reinterpret_cast<const uint8_t*>(data.data());
-  size_t len = data.size();
+  const std::uint8_t* ptr = reinterpret_cast<const std::uint8_t*>(data.data());
+  std::size_t len = data.size();
 
-  ctx.total_bits += static_cast<uint64_t>(len) * 8ULL;
+  ctx.total_bits += static_cast<std::uint64_t>(len) * 8ULL;
 
   while (len > 0) {
-    const size_t to_copy = (len < (64 - ctx.buffer_len)) ? len : (64 - ctx.buffer_len);
-    memcpy(&ctx.buffer[ctx.buffer_len], ptr, to_copy);
+    const std::size_t to_copy = (len < (64 - ctx.buffer_len)) ? len : (64 - ctx.buffer_len);
+    std::memcpy(&ctx.buffer[ctx.buffer_len], ptr, to_copy);
     ctx.buffer_len += to_copy;
     ptr += to_copy;
     len -= to_copy;
@@ -154,25 +158,25 @@ Status DoFinal(NativeSha256Context& ctx, ByteSpan out_digest) {
   // Padding
   ctx.buffer[ctx.buffer_len++] = 0x80;
   if (ctx.buffer_len > 56) {
-    memset(&ctx.buffer[ctx.buffer_len], 0, 64 - ctx.buffer_len);
+    std::memset(&ctx.buffer[ctx.buffer_len], 0, 64 - ctx.buffer_len);
     Transform(ctx, ctx.buffer.data());
     ctx.buffer_len = 0;
   }
-  memset(&ctx.buffer[ctx.buffer_len], 0, 56 - ctx.buffer_len);
+  std::memset(&ctx.buffer[ctx.buffer_len], 0, 56 - ctx.buffer_len);
 
   // Append total bits (big endian)
-  for (uint8_t i = 0; i < 8; ++i) {
-    ctx.buffer[63 - i] = static_cast<uint8_t>(ctx.total_bits >> (i * 8));
+  for (std::uint8_t i = 0; i < 8; ++i) {
+    ctx.buffer[63 - i] = static_cast<std::uint8_t>(ctx.total_bits >> (i * 8));
   }
   Transform(ctx, ctx.buffer.data());
 
   // Store output digest (big endian)
-  uint8_t* out = reinterpret_cast<uint8_t*>(out_digest.data());
-  for (uint8_t i = 0; i < 8; ++i) {
-    out[i * 4] = static_cast<uint8_t>(ctx.state[i] >> 24);
-    out[i * 4 + 1] = static_cast<uint8_t>(ctx.state[i] >> 16);
-    out[i * 4 + 2] = static_cast<uint8_t>(ctx.state[i] >> 8);
-    out[i * 4 + 3] = static_cast<uint8_t>(ctx.state[i]);
+  std::uint8_t* out = reinterpret_cast<std::uint8_t*>(out_digest.data());
+  for (std::uint8_t i = 0; i < 8; ++i) {
+    out[i * 4] = static_cast<std::uint8_t>(ctx.state[i] >> 24);
+    out[i * 4 + 1] = static_cast<std::uint8_t>(ctx.state[i] >> 16);
+    out[i * 4 + 2] = static_cast<std::uint8_t>(ctx.state[i] >> 8);
+    out[i * 4 + 3] = static_cast<std::uint8_t>(ctx.state[i]);
   }
 
   return OkStatus();
