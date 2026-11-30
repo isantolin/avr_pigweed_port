@@ -312,16 +312,7 @@ class SimavrLauncher(Launcher):
                         'simavr',
                         f'simavr exited before publishing channels metadata: {detail}',
                     )
-                exit_status = getattr(process, 'returncode', None)
-                if exit_status is None:
-                    poll = getattr(process, 'poll', None)
-                    if callable(poll):
-                        exit_status = poll()
-                raise RunError(
-                    'simavr',
-                    'simavr exited before publishing channels metadata '
-                    f'(process exit status: {exit_status})',
-                )
+                raise RunError('simavr', 'simavr exited before publishing channels metadata')
             if time.monotonic() >= deadline:
                 self._stop_procs()
                 raise RunError('simavr', 'timed out waiting for simavr channels metadata')
