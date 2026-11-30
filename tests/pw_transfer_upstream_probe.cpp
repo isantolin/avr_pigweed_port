@@ -174,7 +174,9 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
       if (server_ != nullptr) {
         ++g_client_to_server_frames;
         ++g_server_process_packets;
+        if (g_client_to_server_frames == 1) EmitProgress('x');
         pw::Status status = server_->ProcessPacket(frame->data());
+        if (g_client_to_server_frames == 1) EmitProgress('y');
         g_server_process_status = static_cast<uint8_t>(status.code());
         if (!status.ok()) return status;
       } else if (client_ != nullptr) {
@@ -207,8 +209,12 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& client_thread,
   g_server_process_status = 0;
   for (size_t i = 0; i < 2048 && !complete; ++i) {
     if ((i & 0xFFU) == 0) EmitProgress('.');
+    if (i == 0) EmitProgress('a');
     const pw::Status client_status = client_thread.Poll(2);
+    if (i == 0) EmitProgress('b');
+    if (i == 0) EmitProgress('c');
     const pw::Status server_status = server_thread.Poll(2);
+    if (i == 0) EmitProgress('d');
     if (client_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 1;
       return false;
@@ -424,9 +430,12 @@ int main() {
   EmitProgress('D');
   if (!read_result.ok()) {
     MarkFailure(success, failure_code, 6);
-  } else if (!PumpTransfers(client_thread, server_thread, read_complete)) {
-    MarkFailure(success, failure_code,
-                static_cast<uint8_t>(40U + g_pump_failure_reason));
+  } else {
+    EmitProgress('r');
+    if (!PumpTransfers(client_thread, server_thread, read_complete)) {
+      MarkFailure(success, failure_code,
+                  static_cast<uint8_t>(40U + g_pump_failure_reason));
+    }
   }
   if (!read_completion_status.ok() ||
       read_output.bytes_written() != (sizeof(source_buffer) / sizeof(source_buffer[0])) ||
