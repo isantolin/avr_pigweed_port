@@ -49,6 +49,13 @@ jobs:
         run: |
           bash tools/ci/check_pigweed_patches.sh
 
+      - name: Build isolated avr-libstdcpp ATmega2560 probe
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel build --config=avr //:avr_stdlib_probe_mega2560
+          test -s bazel-bin/avr_stdlib_probe_mega2560.elf
+          avr-size --format=avr --mcu=atmega2560 bazel-bin/avr_stdlib_probe_mega2560.elf
+
       - name: Build and test AVR peripheral backends against upstream Pigweed
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |

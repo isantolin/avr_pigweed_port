@@ -1,4 +1,5 @@
 load("@avr//cc:defs.bzl", "avr_cc_binary")
+load("@rules_cc//cc:defs.bzl", "cc_library")
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -7,6 +8,22 @@ exports_files([
     "patches/0002-avr-pw-metric-no-stl.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
+
+# Pinned upstream AVR libstdc++ headers. This target deliberately stays
+# header-only until the isolated ATmega2560 probe establishes which runtime
+# objects are actually required; no namespace std shims or local replacements.
+cc_library(
+    name = "avr_libstdcpp",
+    hdrs = glob(["third_party/avr-libstdcpp/include/**"]),
+    copts = [
+        "-std=gnu++17",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+    ],
+    includes = ["third_party/avr-libstdcpp/include"],
+    visibility = ["//visibility:public"],
+)
 
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
 platform(
@@ -196,4 +213,28 @@ avr_cc_binary(
         "@pigweed//pw_sync:no_lock",
         "@pigweed//pw_build:default_link_extra_lib",
     ],
+)
+
+
+# Compile and link a minimal set of real libstdc++ APIs with the pinned GCC 15.2
+# AVR toolchain. This target is intentionally isolated from Pigweed until it
+# proves the selected headers and ABI are usable on ATmega2560.
+avr_cc_binary(
+    name = "avr_stdlib_probe_mega2560",
+    srcs = ["//tests:avr_stdlib_probe.cpp"],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++17",
+        "-Os",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    linkopts = ["-Wl,--gc-sections"],
+    deps = [":avr_libstdcpp"],
 )
