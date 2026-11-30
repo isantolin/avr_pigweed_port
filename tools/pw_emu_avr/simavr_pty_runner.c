@@ -993,6 +993,7 @@ static void reset_mcu(avr_t *avr) {
   avr->vcc = g_vcc_mv;
   avr->avcc = g_avcc_mv;
   avr->aref = g_aref_mv;
+  write_startup_error_file(channels_file_path, "stage: MCU initialized");
   for (size_t i = 0; i < g_uart_count; ++i) {
     uart_disable_stdio(avr, g_uarts[i].uart_id);
   }
@@ -2118,6 +2119,7 @@ static int write_channels_file(const char *path, const char *mcu,
               (unsigned)g_monitor.port);
   }
   if (g_gdb_port > 0) {
+    write_startup_error_file(channels_file_path, "stage: before GDB initialization");
     sb_printf(&sb,
               ",\"gdb\":{\"type\":\"tcp\",\"host\":\"127.0.0.1\","
               "\"port\":%d}",
@@ -2343,7 +2345,7 @@ static void write_startup_error_file(const char *channels_file_path,
   if (written < 0 || (size_t)written >= sizeof(error_path)) {
     return;
   }
-  FILE *file = fopen(error_path, "w");
+  FILE *file = fopen(error_path, "a");
   if (!file) {
     return;
   }
@@ -2518,10 +2520,12 @@ int main(int argc, char **argv) {
 
   if (firmware_path) {
     if (load_firmware_image(avr, firmware_path, frequency) != 0) {
+      write_startup_error_file(channels_file_path, "stage: firmware load failed");
       write_startup_error_file(channels_file_path, "Unable to load firmware image");
       avr_terminate(avr);
       return 1;
     }
+    write_startup_error_file(channels_file_path, "stage: firmware loaded");
   }
   if (eeprom_path) {
     if (load_eeprom_image(avr, eeprom_path) != 0) {
@@ -2548,6 +2552,7 @@ int main(int argc, char **argv) {
       return 1;
     }
     g_uart_count = i + 1U;
+    write_startup_error_file(channels_file_path, "stage: UART channels initialized");
   }
 
   if (monitor_port >= 0) {
@@ -2590,6 +2595,8 @@ int main(int argc, char **argv) {
   if (g_gdb_port > 0) {
     avr->gdb_port = g_gdb_port;
     if (avr_gdb_init(avr) != 0) {
+      write_startup_error_file(channels_file_path, "stage: GDB initialization returned failure");
+    } else { write_startup_error_file(channels_file_path, "stage: GDB initialized"); }
       fprintf(stderr, "Unable to initialize simavr GDB server on port %d\n",
               g_gdb_port);
       char startup_error[160];
