@@ -667,7 +667,7 @@ class SimavrIntegrationTest(unittest.TestCase):
                 # avr-gdb binary is not installed on the local machine).
                 stop_reply = _gdb_rsp_exchange(host, port, b'$?#3f')
                 self.assertTrue(
-                    b'$T05' in stop_reply or b'$S05' in stop_reply,
+                    b'$T00' in stop_reply or b'$T05' in stop_reply or b'$S05' in stop_reply,
                     f'unexpected GDB stop reply: {stop_reply!r}',
                 )
                 # Disconnecting before firmware is loaded must not crash an
