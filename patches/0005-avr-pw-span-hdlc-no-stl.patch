@@ -1,7 +1,7 @@
 diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_span/internal/span_impl.h
 --- a/pw_span/public/pw_span/internal/span_impl.h
 +++ b/pw_span/public/pw_span/internal/span_impl.h
-@@ -35,0 +36,146 @@
+@@ -35,0 +36,147 @@
 +#if defined(__AVR__)
 +
 +// AVR implementation deliberately avoids the C++ standard library. It keeps
@@ -149,7 +149,7 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +}  // namespace pw
 +
 +#else
-@@ -474,0 +620,1 @@
+@@ -474,0 +621,1 @@
 +#endif  // defined(__AVR__)
 diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 --- a/pw_hdlc/public/pw_hdlc/decoder.h
