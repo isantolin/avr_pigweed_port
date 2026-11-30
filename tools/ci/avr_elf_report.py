@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 
-def sections(path: Path) -> dict[str, tuple[int, int]]:
+def sections(path: Path) -> dict[str, tuple[int, int, int]]:
     data = path.read_bytes()
     if len(data) < 52 or data[:4] != b"\x7fELF":
         raise ValueError(f"{path}: not an ELF file")
@@ -28,14 +28,14 @@ def sections(path: Path) -> dict[str, tuple[int, int]]:
     names = data[names_hdr[4]:names_hdr[4] + names_hdr[5]]
     result = {}
     for h in headers:
-        name_off, _typ, flags, _addr, _offset, size, *_ = h
+        name_off, section_type, flags, _addr, _offset, size, *_ = h
         if name_off >= len(names):
             continue
         end = names.find(b"\0", name_off)
         if end < 0:
             continue
         name = names[name_off:end].decode("ascii", errors="replace")
-        result[name] = (size, flags)
+        result[name] = (size, flags, section_type)
     return result
 
 
@@ -59,7 +59,7 @@ def main() -> int:
         static_sram = size[".data"] + size[".bss"] + size[".noinit"]
         lines.extend([
             f"ELF: {path.name}",
-            f"Flash bytes (.text + .data + .rodata): {flash}",
+            f"Flash bytes (all allocated PROGBITS sections): {flash}",
             f"Static SRAM bytes (.data + .bss + .noinit): {static_sram} / {args.sram}",
             f"SRAM remaining before stack/heap: {args.sram - static_sram}",
             "Sections: " + ", ".join(f"{k}={v}" for k, v in size.items()),
