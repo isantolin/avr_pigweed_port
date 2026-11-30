@@ -21,6 +21,8 @@ echo "=== Pinned upstream pw_hdlc/encoder.cc lines 1-30 ==="
 sed -n '1,30p' "${PW_ROOT}/pw_hdlc/encoder.cc"
 echo "=== Pinned upstream pw_stream/stream.h lines 55-75 ==="
 sed -n '55,75p' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
+echo "=== Pinned upstream pw_stream/stream.h target declarations ==="
+grep -n -C 3 -E 'kUnlimited|kUnknownPosition|Status Write\(const std::byte' "${PW_ROOT}/pw_stream/public/pw_stream/stream.h"
 
 # First application
 python3 "${APPLY}"

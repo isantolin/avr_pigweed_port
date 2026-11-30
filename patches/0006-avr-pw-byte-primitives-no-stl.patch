@@ -205,7 +205,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/internal/protocol.h b/pw_hdlc/public/pw_hdlc
 diff --git a/pw_hdlc/public/pw_hdlc/encoder.h b/pw_hdlc/public/pw_hdlc/encoder.h
 --- a/pw_hdlc/public/pw_hdlc/encoder.h
 +++ b/pw_hdlc/public/pw_hdlc/encoder.h
-@@ -14,4 +14,4 @@
+@@ -13,4 +13,4 @@
  #pragma once
  
 -#include <cstddef>
@@ -221,7 +221,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/encoder.h b/pw_hdlc/public/pw_hdlc/encoder.h
 diff --git a/pw_hdlc/encoder.cc b/pw_hdlc/encoder.cc
 --- a/pw_hdlc/encoder.cc
 +++ b/pw_hdlc/encoder.cc
-@@ -0,0 +1,61 @@
+@@ -1,1 +1,62 @@
 +#if defined(__AVR__)
 +
 +#include "pw_hdlc/encoder.h"
@@ -283,6 +283,7 @@ diff --git a/pw_hdlc/encoder.cc b/pw_hdlc/encoder.cc
 +}  // namespace pw::hdlc
 +
 +#else
+ // Copyright 2020 The Pigweed Authors
 @@ -105,0 +166,1 @@
 +#endif  // defined(__AVR__)
 diff --git a/pw_stream/public/pw_stream/stream.h b/pw_stream/public/pw_stream/stream.h
