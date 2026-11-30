@@ -7,7 +7,6 @@
 #include <type_traits>
 #include <utility>
 
-
 #include "PigweedAVR.h"
 #include "pw_assert/assert.h"
 #include "pw_assert/check.h"
@@ -22,7 +21,8 @@ class NullWriter final : public pw::stream::NonSeekableWriter {
 }  // namespace
 
 int main() {
-  static_assert(std::is_same_v<std::remove_cv_t<const std::uint16_t>, std::uint16_t>);
+  static_assert(std::is_same_v<std::remove_cv_t<const std::uint16_t>,
+                             std::uint16_t>);
   static_assert(std::numeric_limits<std::uint16_t>::max() == 65535U);
   std::array<std::uint16_t, 3> std_values{{300, 100, 200}};
   std::sort(std_values.begin(), std_values.end());
