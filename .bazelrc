@@ -27,6 +27,12 @@ build --host_per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implic
 build --per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implicit-fallthrough
 build --host_cxxopt=-std=c++20
 
+# GCC 15 avr-libstdc++ is supplied as a pinned submodule rather than by the
+# toolchain archive. Expose its real headers to every AVR compile action,
+# including upstream Pigweed targets that cannot depend on this root package.
+build:avr --cxxopt=-isystemthird_party/avr-libstdcpp/gcc15/include
+build:avr --cxxopt=-isystemthird_party/avr-libstdcpp/include
+
 # Select the single supported AVR MCU when building firmware targets.
 build:avr --platforms=//:atmega2560
 # Select the AVR assertion/check backend for the MCU; both facades use the
