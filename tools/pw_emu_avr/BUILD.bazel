@@ -1,5 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("//tools/bazel:avr_firmware.bzl", "avr_firmware")
+load("@pigweed//pw_build:python.bzl", "pw_py_library", "pw_py_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -33,4 +34,40 @@ avr_firmware(
     srcs = ["test_firmware_mega2560.c"],
     compiler = "@avr_gcc_16_1//:bin/avr-gcc",
     toolchain_files = "@avr_gcc_16_1//:toolchain_files",
+)
+
+# Pigweed's Python rules make the full pw_emu integration suite a Bazel test.
+pw_py_library(
+    name = "pw_emu_avr_py",
+    srcs = glob(["python/pw_emu_avr/*.py"]),
+    imports = ["python"],
+    deps = [
+        "@pigweed//pw_emu/py:pw_emu",
+        "@pigweed_python_packages//psutil",
+        "@pigweed_python_packages//pyserial",
+    ],
+)
+
+pw_py_test(
+    name = "simavr_integration_test",
+    srcs = ["tests/test_simavr.py"],
+    main = "tests/test_simavr.py",
+    data = [
+        ":simavr_pty_runner",
+        ":test_firmware_mega2560",
+        ":targets.json",
+        "//:pigweed.json",
+    ],
+    env = {
+        "PW_EMU_AVR_RUNNER": "$(rootpath :simavr_pty_runner)",
+        "PW_EMU_AVR_FIRMWARE": "$(rootpath :test_firmware_mega2560)",
+    },
+    deps = [
+        ":pw_emu_avr_py",
+        "@pigweed//pw_emu/py:pw_emu",
+        "@pigweed_python_packages//pyserial",
+    ],
+    size = "large",
+    timeout = "long",
+    tags = ["requires-simavr-system-deps"],
 )
