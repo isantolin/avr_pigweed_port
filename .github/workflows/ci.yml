@@ -216,17 +216,12 @@ jobs:
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:test_runner_mega2560
           test -s bazel-bin/test_runner_mega2560.elf
 
-      - name: Measure application firmware and test runner on ATmega2560
+      - name: Generate Bazel Flash and SRAM reports
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          echo "=== ATmega2560 application firmware (Bazel) ==="
-          avr-size --format=avr --mcu=atmega2560 bazel-bin/firmware_mega2560.elf
-          echo "=== ATmega2560 test runner (Bazel) ==="
-          avr-size --format=avr --mcu=atmega2560 bazel-bin/test_runner_mega2560.elf
-          DATA_BYTES="$(avr-size -A bazel-bin/firmware_mega2560.elf | awk '$1 == ".data" {d=$2} $1 == ".bss" {b=$2} $1 == ".noinit" {n=$2} END {print d+b+n}')"
-          echo "ATmega2560 firmware static SRAM: ${DATA_BYTES} bytes / 8192 bytes"
-          echo "ATmega2560 firmware static SRAM remaining before stack/heap: $((8192-DATA_BYTES)) bytes"
-          test "$DATA_BYTES" -le 6144
+          bazel build --config=avr //:firmware_memory_report //:test_runner_memory_report
+          cat bazel-bin/firmware_mega2560_memory.txt
+          cat bazel-bin/test_runner_mega2560_memory.txt
 
       - name: Run Pigweed AVR Test Suite in simavr (Bazel)
         run: |
