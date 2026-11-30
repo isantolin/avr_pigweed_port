@@ -102,50 +102,21 @@ diff --git a/pw_status/public/pw_status/status_base.h b/pw_status/public/pw_stat
 diff --git a/pw_status/public/pw_status/status.h b/pw_status/public/pw_status/status.h
 --- a/pw_status/public/pw_status/status.h
 +++ b/pw_status/public/pw_status/status.h
-@@ -96,9 +96,11 @@
- }  // extern "C"
- 
+@@ -97,0 +98,1 @@
 +#if !defined(__AVR__)
- #include <array>
- #include <cstddef>
- #include <string_view>
- #include <type_traits>
- 
- #include "pw_enum/traits.h"         // IWYU pragma: keep
+@@ -103,0 +105,1 @@
 +#endif  // !defined(__AVR__)
- #include "pw_status/status_base.h"  // IWYU pragma: export
-@@ -109,2 +111,3 @@
- /// @cond
+@@ -109,0 +112,1 @@
 +#if !defined(__AVR__)
- // pw_Status is a C enum that is not defined with pw_enum, so its EnumTraits
- // specialization is implemented manually rather than generated.
-@@ -172,1 +175,2 @@
- /// @endcond
+@@ -172,0 +176,1 @@
 +#endif  // !defined(__AVR__)
-@@ -202,1 +206,5 @@
-   using Code = pw_Status;
+@@ -202,0 +207,5 @@
 +#if defined(__AVR__)
 +  [[nodiscard]] constexpr const char* str() const noexcept {
 +    return pw_StatusString(code());
 +  }
 +#endif
-@@ -581,16 +589,25 @@
--template <
--    typename T,
--    typename = std::enable_if_t<
--        (std::is_integral_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool>) ||
--        std::is_same_v<std::remove_cv_t<T>, Status::Code>>>
--[[nodiscard]] constexpr Status StatusFromCodeOrUnknown(T code) noexcept {
--  if constexpr (std::is_enum_v<T>) {
--    return StatusFromCodeOrUnknown(
--        static_cast<std::underlying_type_t<T>>(code));
--  } else {
--    using Unsigned = std::common_type_t<std::make_unsigned_t<T>, unsigned int>;
--    return static_cast<Unsigned>(code) <= static_cast<Unsigned>(PW_STATUS_LAST)
--               ? Status(static_cast<Status::Code>(code))
--               : Status::Unknown();
--  }
--}
+@@ -580,0 +590,9 @@
 +#if defined(__AVR__)
 +template <typename T>
 +[[nodiscard]] constexpr Status StatusFromCodeOrUnknown(T code) noexcept {
@@ -155,20 +126,5 @@ diff --git a/pw_status/public/pw_status/status.h b/pw_status/public/pw_status/st
 +             : Status::Unknown();
 +}
 +#else
-+template <
-+    typename T,
-+    typename = std::enable_if_t<
-+        (std::is_integral_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool>) ||
-+        std::is_same_v<std::remove_cv_t<T>, Status::Code>>>
-+[[nodiscard]] constexpr Status StatusFromCodeOrUnknown(T code) noexcept {
-+  if constexpr (std::is_enum_v<T>) {
-+    return StatusFromCodeOrUnknown(
-+        static_cast<std::underlying_type_t<T>>(code));
-+  } else {
-+    using Unsigned = std::common_type_t<std::make_unsigned_t<T>, unsigned int>;
-+    return static_cast<Unsigned>(code) <= static_cast<Unsigned>(PW_STATUS_LAST)
-+               ? Status(static_cast<Status::Code>(code))
-+               : Status::Unknown();
-+  }
-+}
+@@ -596,0 +615,1 @@
 +#endif  // defined(__AVR__)
