@@ -1,7 +1,7 @@
 diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_span/internal/span_impl.h
 --- a/pw_span/public/pw_span/internal/span_impl.h
 +++ b/pw_span/public/pw_span/internal/span_impl.h
-@@ -35,0 +36,150 @@
+@@ -35,0 +36,146 @@
 +#if defined(__AVR__)
 +
 +// AVR implementation deliberately avoids the C++ standard library. It keeps
@@ -11,9 +11,9 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +#include "pw_span/internal/config.h"
 +
 +namespace pw {
-+
 +inline constexpr size_t dynamic_extent = static_cast<size_t>(-1);
-+
++template <typename T> struct AvrSpanValueType { using type = T; };
++template <typename T> struct AvrSpanValueType<const T> { using type = T; };
 +template <size_t Extent>
 +class ExtentStorage {
 + public:
@@ -28,13 +28,12 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 + private:
 +  size_t size_;
 +};
-+
 +template <typename T, size_t Extent = dynamic_extent>
 +class span : private ExtentStorage<Extent> {
 +  using Storage = ExtentStorage<Extent>;
 + public:
 +  using element_type = T;
-+  using value_type = T;
++  using value_type = typename AvrSpanValueType<T>::type;
 +  using size_type = size_t;
 +  using difference_type = ptrdiff_t;
 +  using pointer = T*;
@@ -46,8 +45,7 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +    static_assert(Extent == dynamic_extent || Extent == 0,
 +                  "A fixed-extent span must have a zero default extent");
 +  }
-+  constexpr span(T* data, size_t size) noexcept
-+      : Storage(size), data_(data) {
++  constexpr span(T* data, size_t size) noexcept : Storage(size), data_(data) {
 +    _PW_SPAN_ASSERT(Extent == dynamic_extent || Extent == size);
 +  }
 +  template <typename = void>
@@ -63,8 +61,6 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +  template <typename U, size_t OtherExtent>
 +  constexpr span(const span<U, OtherExtent>& other) noexcept
 +      : span(other.data(), other.size()) {
-+    static_assert(__is_convertible(U*, T*),
-+                  "Span element types are not convertible");
 +    static_assert(Extent == dynamic_extent || Extent == OtherExtent,
 +                  "Span extents are not compatible");
 +  }
@@ -91,7 +87,10 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +    return {data() + (size() - Count), Count};
 +  }
 +  template <size_t Offset, size_t Count = dynamic_extent>
-+  constexpr span<T, (Count == dynamic_extent ? dynamic_extent : Count)>
++  constexpr span<T, (Count != dynamic_extent
++                         ? Count
++                         : (Extent != dynamic_extent ? Extent - Offset
++                                                     : dynamic_extent))>
 +  subspan() const noexcept {
 +    static_assert(Offset <= Extent, "Offset exceeds span extent");
 +    static_assert(Count == dynamic_extent || Count <= Extent - Offset,
@@ -140,19 +139,16 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +  return {reinterpret_cast<const std::byte*>(view.data()),
 +          view.size_bytes()};
 +}
-+
 +template <typename T, size_t Extent>
 +span<std::byte,
 +     (Extent == dynamic_extent ? dynamic_extent : sizeof(T) * Extent)>
 +as_writable_bytes(span<T, Extent> view) noexcept {
-+  static_assert(!__is_const(T), "Cannot get writable bytes from const span");
 +  return {reinterpret_cast<std::byte*>(view.data()), view.size_bytes()};
 +}
-+
 +}  // namespace pw
 +
 +#else
-@@ -474,0 +624,1 @@
+@@ -474,0 +620,1 @@
 +#endif  // defined(__AVR__)
 diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 --- a/pw_hdlc/public/pw_hdlc/decoder.h
@@ -453,7 +449,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 +    for (std::byte b : data) {
 +      auto result = Process(b);
 +      if (result.status() != Status::Unavailable()) {
-+        callback(args..., result);
++        callback(static_cast<Args&&>(args)..., result);
 +      }
 +    }
 +  }
@@ -809,7 +805,7 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
 +    buffer_[current_frame_size_] = new_byte;
 +  }
 +
-+  if (current_frame_size_ >= last_read_bytes_.size()) {
++  if (current_frame_size_ >= sizeof(last_read_bytes_)) {
 +    // A byte will be ejected. Add it to the running checksum.
 +    fcs_.Update(last_read_bytes_[last_read_bytes_index_]);
 +  }
