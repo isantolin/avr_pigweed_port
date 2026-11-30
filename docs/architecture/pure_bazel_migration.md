@@ -15,7 +15,7 @@ The repository already has Bzlmod and Bazel 9.3.3, but Bazel is only used for th
 - `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, and `pw_spi_avr/BUILD.bazel` expose partial Bazel targets.
 - The application firmware, module test runner, RPC/transfer probes, protocol generation, and Arduino export still use the root CMake build. The host AVR-backend regression executable is a Bazel `cc_test`.
 - The `pw_emu` host runner, single ATmega2560 test firmware, Python adapter, and full integration suite are Bazel targets. Firmware is compiled with the registered `toolchains_avr` 0.1.2 C/C++ toolchain (GCC 15.2.0, AVR-LibC 2.3.1, binutils 2.46) and an explicit ATmega2560 platform; CI executes the suite through Pigweed's `pw_py_test`.
-- The root CI still installs CMake/Ninja and the system AVR compiler for the production firmware/probe build; SimAVR is built from pinned source; the host runner still links the Ubuntu image's system libelf library.
+- The root CI still installs CMake/Ninja and the system AVR compiler for the production firmware/probe build. SimAVR and elfutils/libelf are built through Bazel/Bzlmod for the pw_emu runner.
 
 Therefore the port is **not yet Bazel-native**. Existing Bazel files are partial integration and do not satisfy the pure-Bazel requirement.
 
@@ -135,7 +135,7 @@ SimAVR is now a Bazel-built library from a pinned upstream commit, configured fo
 
 ## Incremental migration record — ATmega2560-only pw_emu coverage
 
-The simulator target matrix and integration suite now use ATmega2560 exclusively. The former ATmega328P test firmware was removed after its UART lifecycle, GPIO, EEPROM and crash-diagnostic behaviors were consolidated into the ATmega2560 firmware; UART1 coverage remains in the same image. CI builds only this firmware target. This removes smaller-MCU simulator configurations and the emulator CMake subproject. The firmware and Python test suite are now Bazel-owned; the system libelf dependency remains to be migrated.
+The simulator target matrix and integration suite now use ATmega2560 exclusively. The former ATmega328P test firmware was removed after its UART lifecycle, GPIO, EEPROM and crash-diagnostic behaviors were consolidated into the ATmega2560 firmware; UART1 coverage remains in the same image. CI builds only this firmware target. This removes smaller-MCU simulator configurations and the emulator CMake subproject. The firmware and Python test suite are Bazel-owned; elfutils/libelf is now a Bzlmod dependency and awaits CI validation.
 
 
 ## Superseded migration record — hand-pinned AVR compiler action
@@ -149,4 +149,4 @@ The AVR adapter is now a Pigweed `pw_py_library` target and its complete unittes
 
 ## Incremental migration record — source-built SimAVR
 
-The host runner no longer links Ubuntu's packaged `libsimavr`. Bzlmod pins upstream SimAVR commit `13d4ed32433ad7a37bb757b7e0f7dbb5373396c0`, applies a small core-registry patch containing only `mega2560`, and builds the upstream simulator C sources as `@simavr_source//:simavr`. CI no longer installs `libsimavr-dev`. The remaining external dependency is `libelf` (headers and shared library from `libelf-dev` via `/usr`), used by SimAVR's ELF firmware parser; replace it with a pinned Bazel-built libelf to finish hermetic emulation.
+The host runner no longer links Ubuntu's packaged `libsimavr`. Bzlmod pins upstream SimAVR commit `13d4ed32433ad7a37bb757b7e0f7dbb5373396c0`, applies a small core-registry patch containing only `mega2560`, and builds the upstream simulator C sources as `@simavr_source//:simavr`. CI no longer installs `libsimavr-dev`. SimAVR's ELF parser now links to the BCR `elfutils` 0.195 module through `@elfutils//:libelf`; no host `libelf-dev` package is required for the pw_emu runner. The remaining external host runtime libraries and the system `simavr` CLI used by legacy production probes must be addressed as the CMake production graph migrates.
