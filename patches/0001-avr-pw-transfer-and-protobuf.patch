@@ -577,7 +577,8 @@ index b1c77db0792120cece6f95df8f44cbd0562cf2be..461d43144c136ccc6edb68699c000d92
    } else {
      static_assert(sizeof(ArgType) <= sizeof(int));
 diff --git a/pw_transfer/context.cc b/pw_transfer/context.cc
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,5 @@
++#include <stdint.h>
 +#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
 +extern "C" void pw_transfer_probe_values(uint32_t, uint32_t);
 +#endif
