@@ -1061,7 +1061,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
  void TransferThread::Run() {
    // Next event starts freed.
    next_event_ownership_.release();
-@@ -93,6 +94,133 @@ void TransferThread::Run() {
+@@ -93,6 +94,276 @@ void TransferThread::Run() {
      }
    }
  }
