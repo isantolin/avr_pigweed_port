@@ -147,14 +147,10 @@ jobs:
         run: |
           bazel build //tools/pw_emu_avr:test_firmware_mega2560
 
-      - name: Test pw_emu simavr runner and full pw_emu_avr suite
+      - name: Test pw_emu AVR integration suite with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          python3 -m py_compile tools/pw_emu_avr/python/pw_emu_avr/*.py tools/pw_emu_avr/tests/*.py
-          PW_EMU_AVR_RUNNER="$GITHUB_WORKSPACE/bazel-bin/tools/pw_emu_avr/simavr_pty_runner" \
-            PW_EMU_AVR_FIRMWARE="$GITHUB_WORKSPACE/bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf" \
-            PYTHONPATH="$GITHUB_WORKSPACE/tools/pw_emu_avr/python:$GITHUB_WORKSPACE/third_party/pigweed/pw_emu/py:$GITHUB_WORKSPACE/third_party/pigweed/pw_env_setup/py" \
-            python3 -m unittest discover -s tools/pw_emu_avr/tests -v
+          bazel test //tools/pw_emu_avr:simavr_integration_test --test_output=errors
 
       - name: Build and run host C++ backend and atomic shim tests with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
