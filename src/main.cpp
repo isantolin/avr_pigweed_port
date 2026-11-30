@@ -26,7 +26,8 @@ void InitAdc() {
   ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 }
 
-// Reads channel ADC0 and returns a pw::Result<std::uint16_t> without using exceptions
+// Reads channel ADC0 and returns a pw::Result<std::uint16_t> without using
+// exceptions.
 pw::Result<std::uint16_t> ReadAdcChannel0() {
   ADCSRA |= (1 << ADSC);
   while (ADCSRA & (1 << ADSC)) {
@@ -40,8 +41,8 @@ pw::Result<std::uint16_t> ReadAdcChannel0() {
 }
 
 // Packs sequence number and ADC reading using pw::varint into a fixed buffer
-pw::Result<std::size_t> BuildTelemetryPayload(std::uint16_t sequence,
-                                         pw::ByteSpan payload) {
+pw::Result<std::size_t> BuildTelemetryPayload(
+    std::uint16_t sequence, pw::ByteSpan payload) {
   std::uint16_t adc_sample{};
   PW_TRY_ASSIGN(adc_sample, ReadAdcChannel0());
 
