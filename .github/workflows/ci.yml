@@ -221,17 +221,13 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
-      - name: Build Firmware and Test Runner
+      - name: Build remaining CMake-only AVR test runner
         run: |
-          if ! cmake --build build --target all > build/build.log 2>&1; then
-            tail -n 160 build/build.log
+          if ! cmake --build build --target test_runner.elf > build/test-runner-build.log 2>&1; then
+            tail -n 160 build/test-runner-build.log
             exit 1
           fi
-          tail -n 20 build/build.log
-
-      - name: Build and link real avr-libstdcpp regression probe
-        run: |
-          cmake --build build --target avr_libstdcpp_probe.elf
+          tail -n 30 build/test-runner-build.log
 
       - name: Report SHA-256 stack usage
         run: |
@@ -294,191 +290,17 @@ jobs:
       - name: Measure application firmware and test runner on ATmega2560
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          echo "=== ATmega2560 application firmware ==="
-          avr-size --format=avr --mcu=atmega2560 build/firmware.elf
-          echo "=== ATmega2560 test runner ==="
+          echo "=== ATmega2560 application firmware (Bazel) ==="
+          avr-size --format=avr --mcu=atmega2560 bazel-bin/firmware_mega2560.elf
+          echo "=== ATmega2560 test runner (temporary CMake target) ==="
           avr-size --format=avr --mcu=atmega2560 build/test_runner.elf
-          DATA_BYTES="$(avr-size -A build/firmware.elf | awk '$1 == ".data" {d=$2} $1 == ".bss" {b=$2} $1 == ".noinit" {n=$2} END {print d+b+n}')"
+          DATA_BYTES="$(avr-size -A bazel-bin/firmware_mega2560.elf | awk '$1 == ".data" {d=$2} $1 == ".bss" {b=$2} $1 == ".noinit" {n=$2} END {print d+b+n}')"
           echo "ATmega2560 firmware static SRAM: ${DATA_BYTES} bytes / 8192 bytes"
           echo "ATmega2560 firmware static SRAM remaining before stack/heap: $((8192-DATA_BYTES)) bytes"
           test "$DATA_BYTES" -le 6144
 
-      - name: Build upstream pw_transfer and pw_rpc probes (ATmega2560)
-        run: |
-          cmake -B build-mega2560-probes -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-            -DAVR_MCU=atmega2560 \
-            -DAVR_F_CPU=16000000UL \
-            -DAVR_CRC32_IMPL=${{ matrix.crc_impl }} \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          if ! cmake --build build-mega2560-probes --target pw_transfer_upstream_probe.elf pw_rpc_upstream_probe.elf > build-mega2560-probes/transfer-build.log 2>&1; then
-            tail -n 160 build-mega2560-probes/transfer-build.log
-            if [ -f build-mega2560-probes/pw_transfer_upstream_probe.map ]; then
-              echo "=== ATmega2560 pw_transfer linker memory map (.bss/.data) ==="
-              grep -n -E '^\\.bss|^\\.data|^ \\.bss|^ \\.data|^ *0x[0-9a-f]+ +[^ ]+ +.*(transfer|rpc|hdlc|chunk|buffer|queue)' build-mega2560-probes/pw_transfer_upstream_probe.map | tail -n 240
-            fi
-            exit 1
-          fi
-          tail -n 30 build-mega2560-probes/transfer-build.log
-
-      - name: Report ATmega2560 transfer probe stack usage
-        run: |
-          python3 - <<'PY'
-          import json
-          import pathlib
-          import shlex
-          import subprocess
-
-          compile_commands = json.loads(
-              pathlib.Path("build-mega2560-probes/compile_commands.json").read_text()
-          )
-          entry = next(
-              (item for item in compile_commands
-               if item["file"].endswith("tests/pw_transfer_upstream_probe.cpp")),
-              None,
-          )
-          if entry is None:
-              raise SystemExit("Could not find pw_transfer probe in compile_commands.json")
-          argv = entry.get("arguments") or shlex.split(entry["command"])
-
-          compiler_index = next(
-              (i for i, arg in enumerate(argv)
-               if pathlib.Path(arg).name == "avr-g++"),
-              None,
-          )
-          if compiler_index is None:
-              raise SystemExit(f"Unexpected AVR compiler command: {argv[:8]}")
-          argv = argv[compiler_index:]
-
-          clean = []
-          skip_next = False
-          for arg in argv:
-              if skip_next:
-                  skip_next = False
-                  continue
-              if arg in ("-MF", "-MT", "-MQ"):
-                  skip_next = True
-                  continue
-              if arg == "-o":
-                  clean.extend(["-o", "/tmp/pw_transfer_stack_usage.o"])
-                  skip_next = True
-                  continue
-              if arg == "-flto" or arg.startswith("-flto="):
-                  continue
-              clean.append(arg)
-
-          clean.extend(["-fno-lto", "-fstack-usage"])
-          print("Running transfer probe stack diagnostic:", shlex.join(clean))
-          subprocess.run(clean, check=True)
-          report = pathlib.Path("/tmp/pw_transfer_stack_usage.su")
-          if not report.is_file() or report.stat().st_size == 0:
-              matches = list(pathlib.Path("/tmp").glob("*.su"))
-              raise SystemExit(f"Transfer stack report missing; found: {matches}")
-          print(report.read_text())
-          PY
-
-      - name: Report and archive ATmega2560 transfer memory map
-        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        run: |
-          if [ -f build-mega2560-probes/pw_transfer_upstream_probe.map ]; then
-            echo "=== Transfer probe section sizes ==="
-            avr-size -A build-mega2560-probes/pw_transfer_upstream_probe.elf
-            echo "=== Largest linked symbols ==="
-            avr-nm -S --size-sort --radix=d build-mega2560-probes/pw_transfer_upstream_probe.elf | tail -n 100
-          else
-            echo "Transfer linker map was not generated"
-          fi
-        continue-on-error: true
-
-      - name: Upload ATmega2560 transfer memory map
-        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: atmega2560-transfer-memory-map
-          path: |
-            build-mega2560-probes/pw_transfer_upstream_probe.map
-            build-mega2560-probes/pw_transfer_upstream_probe.elf
-            build-mega2560-probes/transfer-build.log
-            third_party/pigweed/pw_transfer/context.cc
-            build-mega2560-probes/pw_transfer_gdb.log
-            build-mega2560-probes/pw_transfer_gdb_simavr.log
-          if-no-files-found: warn
-
-      - name: Run upstream pw_rpc unary and bidirectional probe (ATmega2560)
-        run: |
-          # Run the complete two-endpoint HDLC/RPC probe on the supported ATmega2560 target.
-          set +e
-          timeout 5s simavr -m atmega2560 build-mega2560-probes/pw_rpc_upstream_probe.elf > build-mega2560-probes/pw_rpc_probe.log 2>&1
-          simavr_status=$?
-          set -e
-          cat build-mega2560-probes/pw_rpc_probe.log
-          echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          grep -q "PW_RPC_PROBE_PASS" build-mega2560-probes/pw_rpc_probe.log
-
-      - name: Run cooperative pw_transfer probe (ATmega2560)
-        run: |
-          # The UART marker is emitted only after all transfer assertions.
-          set +e
-          timeout 30s simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf > build-mega2560-probes/pw_transfer_probe.log 2>&1
-          simavr_status=$?
-          set -e
-          cat build-mega2560-probes/pw_transfer_probe.log
-          echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          echo "=== Pigweed context assertion source ==="
-          sed -n '1320,1360p' third_party/pigweed/pw_transfer/context.cc || true
-          if grep -q "PW_TRANSFER_PROBE_PASS" build-mega2560-probes/pw_transfer_probe.log; then
-            exit 0
-          fi
-          if grep -q "PW_TRANSFER_PROBE_FAIL" build-mega2560-probes/pw_transfer_probe.log; then
-            echo "Transfer assertions completed with a failure marker; skipping GDB attach"
-            exit 1
-          fi
-
-          # Re-run the stuck image and attach GDB to capture the exact AVR PC
-          # and call stack instead of inferring the blocked Poll path.
-          simavr -g -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf \
-            > build-mega2560-probes/pw_transfer_gdb_simavr.log 2>&1 &
-          simavr_pid=$!
-          sleep 2
-          set +e
-          ss -ltnp || true
-          avr-nm -C build-mega2560-probes/pw_transfer_upstream_probe.elf | grep -E "pw_assert_avr_HandleFailure|TransferThread::Poll"
-          assert_addr=$(avr-nm build-mega2560-probes/pw_transfer_upstream_probe.elf | awk '$3 == "pw_assert_avr_HandleFailure" { print "0x" $1; exit }')
-          if [[ -z "${assert_addr}" ]]; then
-            echo "Could not resolve pw_assert_avr_HandleFailure address"
-            exit 1
-          fi
-          timeout -s INT -k 3s 4s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
-            -ex "set remotetimeout 3" \
-            -ex "target remote localhost:1234" \
-            -ex "break *${assert_addr}" \
-            -ex "continue" \
-            -ex "bt" \
-            -ex "info registers" \
-            -ex "x/16i \$pc" \
-            > build-mega2560-probes/pw_transfer_gdb.log 2>&1
-          gdb_status=$?
-          set -e
-          cat build-mega2560-probes/pw_transfer_gdb.log
-          echo "avr-gdb exit status: ${gdb_status}"
-          kill "${simavr_pid}" 2>/dev/null || true
-          wait "${simavr_pid}" 2>/dev/null || true
-          exit 1
-
-      - name: Upload transfer probe GDB diagnostics
-        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_1BITS'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: atmega2560-transfer-gdb-diagnostics
-          path: |
-            build-mega2560-probes/pw_transfer_probe.log
-            build-mega2560-probes/pw_transfer_gdb.log
-            build-mega2560-probes/pw_transfer_gdb_simavr.log
-            build-mega2560-probes/pw_transfer_upstream_probe.map
-            build-mega2560-probes/transfer-build.log
-          if-no-files-found: warn
+      # RPC and cooperative Transfer probes are built and run above with Bazel.
+      # Do not compile the same upstream sources a second time through CMake.
 
       - name: Run Pigweed AVR Test Suite in simavr
         run: |
@@ -646,7 +468,7 @@ jobs:
         with:
           name: avr-pigweed-firmware
           path: |
-            build/firmware.hex
-            build/firmware.lst
+            bazel-bin/firmware_mega2560.elf
+            bazel-bin/firmware_mega2560.hex
             build/test_runner.elf
             
