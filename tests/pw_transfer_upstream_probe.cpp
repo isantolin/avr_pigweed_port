@@ -393,6 +393,7 @@ int main() {
   static pw::rpc::Client rpc_client(pw::span<pw::rpc::Channel>(
       client_channels, (sizeof(client_channels) / sizeof(client_channels[0]))));
   server_to_client_writer.set_client(rpc_client);
+  EmitProgress('A');
 
   static pw::transfer::TransferService transfer_service(
       server_thread,
@@ -400,6 +401,7 @@ int main() {
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(100)),
       0);
   server.RegisterService(transfer_service);
+  EmitProgress('B');
   static pw::transfer::Client transfer_client(
       rpc_client, kRpcChannelId, client_thread, 24);
 
@@ -409,6 +411,7 @@ int main() {
   pw::stream::MemoryReader read_source{pw::ConstByteSpan(source_buffer)};
   pw::transfer::ReadOnlyHandler read_handler(kReadResourceId, read_source);
   if (!transfer_service.RegisterHandler(read_handler)) MarkFailure(success, failure_code, 5);
+  EmitProgress('C');
 
   pw::stream::MemoryWriter read_output{pw::ByteSpan(output_buffer)};
   read_complete = false;
@@ -418,6 +421,7 @@ int main() {
   g_server_process_status = 0;
   auto read_result =
       transfer_client.Read(kReadResourceId, read_output, OnReadComplete);
+  EmitProgress('D');
   if (!read_result.ok()) {
     MarkFailure(success, failure_code, 6);
   } else if (!PumpTransfers(client_thread, server_thread, read_complete)) {
