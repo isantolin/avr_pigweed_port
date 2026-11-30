@@ -209,6 +209,78 @@ avr_cc_binary(
 )
 
 
+# Full on-device module suite. This is the Bazel replacement for the
+# CMake test_runner.elf target; it links the same production AVR backends and
+# upstream Pigweed libraries used by the firmware.
+avr_cc_binary(
+    name = "test_runner_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "//tests:test_runner.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++20",
+        "-DF_CPU=16000000UL",
+        "-DARDUINO=10819",
+        "-DPW_RPC_DYNAMIC_ALLOCATION=0",
+        "-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+        "pw_log_avr/public",
+        "pw_log_avr/public_overrides",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "@avr_libstdcpp//:avr_libstdcpp",
+        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert:check_backend_impl",
+        "@pigweed//pw_base64",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_checksum",
+        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_containers:vector",
+        "@pigweed//pw_function",
+        "@pigweed//pw_hdlc:pw_hdlc",
+        "@pigweed//pw_metric:metric",
+        "@pigweed//pw_result",
+        "@pigweed//pw_span",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_string",
+        "@pigweed//pw_tokenizer",
+        "@pigweed//pw_varint",
+        "//pw_assert_avr:pw_assert_avr",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "//pw_crypto_avr:pw_crypto_avr",
+        "//pw_log_avr:pw_log_avr",
+        "//pw_metric_avr:pw_metric_avr",
+        "@pigweed_pw_ring_buffer//:pw_ring_buffer",
+        "@pigweed//pw_log",
+    ],
+)
+
 # Compile and link a minimal set of real libstdc++ APIs with the pinned GCC 15.2
 # AVR toolchain. This target is intentionally isolated from Pigweed until it
 # proves the selected headers and ABI are usable on ATmega2560.
