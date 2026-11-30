@@ -102,7 +102,7 @@ This status is based on the repository files inspected on this date. It records 
 
 ### CI boundary
 
-The current CI invokes Bazel for host peripheral tests, AVR backend/atomic-shim tests, the SimAVR PTY runner, the ATmega2560 pw_emu firmware, and the complete `pw_py_test` integration suite. The AVR compiler for that test image is a pinned GCC 16.1.0 archive and the action declares the complete toolchain as inputs. SimAVR itself is compiled from the pinned upstream source and only the ELF parser's libelf headers/shared library are exposed through a local external repository rooted at `/usr`. Production firmware, test runner, RPC/transfer probes, protocol generation, resource reporting, and Arduino export still use the root CMake/toolchain flow. A green Bazel host test therefore does **not** mean the port is pure Bazel.
+The current CI invokes Bazel for host peripheral tests, AVR backend/atomic-shim tests, the SimAVR PTY runner, the ATmega2560 pw_emu firmware, and the complete `pw_py_test` integration suite. The firmware uses the BCR `toolchains_avr` 0.1.2 module and registered C/C++ toolchain; its host-side test runfile uses a Bazel platform transition to select ATmega2560 without cross-compiling the Python test or simulator runner. SimAVR itself is compiled from pinned upstream source and only the ELF parser's libelf headers/shared library are exposed through a local external repository rooted at `/usr`. Production firmware, test runner, RPC/transfer probes, protocol generation, resource reporting, and Arduino export still use the root CMake/toolchain flow. A green Bazel host test therefore does **not** mean the port is pure Bazel.
 
 ### Remaining work, in execution order
 
