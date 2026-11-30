@@ -4,9 +4,8 @@ load("@pigweed//pw_build:python.bzl", "pw_py_library", "pw_py_test")
 
 package(default_visibility = ["//visibility:public"])
 
-# Transitional host target using the runner image's packaged SimAVR through a
-# Bazel external repository. Header files are declared inputs and exposed via
-# virtual includes; the package itself is still host-image-dependent.
+# Build the pinned upstream SimAVR sources for ATmega2560; only libelf remains
+# a host package dependency for ELF parsing.
 cc_binary(
     name = "simavr_pty_runner",
     srcs = ["simavr_pty_runner.c"],
@@ -23,8 +22,8 @@ cc_binary(
         "-Wno-implicit-int-conversion",
     ],
     linkopts = ["-lutil"],
-    deps = ["@simavr_system//:simavr"],
-    tags = ["requires-simavr-system-deps"],
+    deps = ["@simavr_source//:simavr"],
+    tags = ["requires-libelf-system-deps"],
 )
 
 # ATmega2560-only pw_emu test firmware. The complete pinned compiler runtime
