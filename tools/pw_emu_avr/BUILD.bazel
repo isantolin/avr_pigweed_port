@@ -2,11 +2,9 @@ load("@rules_cc//cc:defs.bzl", "cc_binary")
 
 package(default_visibility = ["//visibility:public"])
 
-# Transitional host target: the CI job installs libsimavr-dev. Pigweed's
-# hermetic Clang sysroot intentionally does not contain distro headers, so
-# expose the runner image's declared system include and library directories.
-# Replace these paths with a pinned Bazel-built simavr dependency before
-# claiming this target is hermetic.
+# Transitional host target using the runner image's packaged SimAVR through a
+# Bazel external repository. This removes undeclared absolute paths from the
+# compile/link action; the dependency itself is not yet hermetic or pinned.
 cc_binary(
     name = "simavr_pty_runner",
     srcs = ["simavr_pty_runner.c"],
@@ -17,13 +15,8 @@ cc_binary(
         "-Werror",
         "-Wconversion",
         "-Wno-sign-conversion",
-        "-isystem/usr/include",
-        "-isystem/usr/include/x86_64-linux-gnu",
     ],
-    linkopts = [
-        "-L/usr/lib/x86_64-linux-gnu",
-        "-lsimavr",
-        "-lutil",
-    ],
+    linkopts = ["-lutil"],
+    deps = ["@simavr_system//:simavr"],
     tags = ["requires-simavr-system-deps"],
 )
