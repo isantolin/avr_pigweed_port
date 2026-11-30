@@ -63,7 +63,7 @@ Bazel targets must own the full build graph, including toolchain selection, comp
 | 2 | Pigweed and backend graph | All currently selected upstream modules and local AVR backends build as Bazel targets with the same backend/configuration semantics |
 | 3 | Firmware and test binaries | Firmware and test runner match the CMake build's required sources/flags; simavr suite passes in both CRC variants |
 | 4 | RPC/transfer probes and generated bindings | Both upstream probes compile/run under simavr; protobuf generation is fully declared |
-| 5 | pw_emu and host tests | PTY runner and Python tests are Bazel-owned; no direct compiler invocation remains in CI |
+| 5 | pw_emu and host tests | Host runner, ATmega2560 test firmware, Python adapter and integration suite are Bazel-owned; SimAVR runtime is a declared hermetic dependency |
 | 6 | Arduino export and resource gates | Bazel produces the export package, Arduino consumer probe and resource reports; Mega compilation passes |
 | 7 | Remove CMake | Delete root `CMakeLists.txt`, `avr-toolchain.cmake`, and all CMake/Ninja CI/developer instructions and dependencies |
 
