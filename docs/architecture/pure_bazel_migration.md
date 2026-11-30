@@ -13,7 +13,7 @@ The repository already has Bzlmod and Bazel 9.3.3, but Bazel is only used for th
 - `MODULE.bazel` and `MODULE.bazel.lock` resolve Pigweed, rules_cc, platforms, protobuf, and nanopb.
 - `//tests/host:peripheral_backends_upstream_test` compiles the upstream-Pigweed digital IO, SPI, and analog adapter integration test.
 - `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, and `pw_spi_avr/BUILD.bazel` expose partial Bazel targets.
-- The actual firmware, module test runner, RPC/transfer probes, and simavr PTY runner are still configured or built through CMake or direct compiler commands.
+- The actual firmware, module test runner, RPC/transfer probes, and simavr PTY runner are still configured or built through CMake or direct compiler commands. The host AVR-backend regression executable is now declared as `//tests/host:avr_port_backends_test` and invoked through Bazel CI.
 - `tools/pw_emu_avr/CMakeLists.txt` is a second independent CMake project.
 - CI installs CMake/Ninja, configures the AVR toolchain with `avr-toolchain.cmake`, and uses `cmake --build`.
 
@@ -89,7 +89,7 @@ This status is based on the repository files inspected on this date. It records 
 | Bzlmod and dependency lock | `MODULE.bazel`, committed `MODULE.bazel.lock`, CI check with `--lockfile_mode=error` | Implemented |
 | Bazel version | `.bazelversion` pins Bazel 9.3.3; CI uses Bazelisk/setup-bazel | Implemented |
 | Host peripheral adapters | `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, `pw_spi_avr/BUILD.bazel` | Partial |
-| Host tests | `tests/host/BUILD.bazel` defines upstream peripheral integration and AVR log-level filter `cc_test` targets | Partial |
+| Host tests | `tests/host/BUILD.bazel` defines upstream peripheral integration, AVR log-level filter, and AVR backend/atomic-shim regression `cc_test` targets | Partial |
 | AVR cross-toolchain | CI still installs system `gcc-avr`; root build still uses `avr-toolchain.cmake` | Not migrated |
 | Firmware and test runner | Root `CMakeLists.txt` remains the build entry point | Not migrated |
 | RPC/transfer probes | Current CI still reaches these through the CMake build/test flow | Not migrated |
@@ -102,7 +102,7 @@ This status is based on the repository files inspected on this date. It records 
 
 ### CI boundary
 
-The current CI invokes Bazel for the host peripheral targets and lockfile reproducibility check. It separately installs `cmake`, `ninja-build`, AVR GCC, simavr and protocol tooling, then builds/runs the AVR firmware and emulator through the existing CMake/Python flow. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
+The current CI invokes Bazel for the host peripheral targets, AVR backend/atomic-shim host regression target, and lockfile reproducibility check. It separately installs `cmake`, `ninja-build`, AVR GCC, simavr and protocol tooling, then builds/runs the AVR firmware and emulator through the existing CMake/Python flow. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
 
 ### Remaining work, in execution order
 
@@ -117,3 +117,10 @@ The current CI invokes Bazel for the host peripheral targets and lockfile reprod
 ### Completion gate
 
 Pure Bazel is complete only when a clean checkout can build, test, simulate, generate protocol code, export the Arduino library and produce resource reports using Bazel alone. No CMake fallback, direct `avr-g++` build path, or undocumented generated-file side effect may remain. Both CRC32 variants must pass. ATmega2560 remains the minimum supported application target; smaller AVR targets are allowed only for documented isolated probes.
+
+
+## Incremental migration record — host backend tests
+
+The CI step that previously invoked a hand-written `g++` command for `tests/host/test_avr_port_backends.cpp` now runs `bazel test //tests/host:avr_port_backends_test`. The test target owns its source list, test-only stub headers, compile definitions, and include flags; the timer, SPI, GPIO, and atomic-shim implementation sources are exposed by small Bazel filegroups. This is a host-only test target and does not add test code or dependencies to production firmware.
+
+This is an incremental conversion only. It does not migrate the AVR cross toolchain, firmware/test-runner link, protocol generation, simavr runner, Arduino export, or resource reports. The PR's Bazel CI result is the first validation gate; no successful Bazel execution is claimed until that run completes successfully.
