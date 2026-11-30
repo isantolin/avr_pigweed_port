@@ -39,10 +39,37 @@ from pw_emu_avr import (
 from serial import SerialException
 
 
-ROOT = Path(__file__).resolve().parents[3]
+_TEST_SRCDIR = os.environ.get('TEST_SRCDIR')
+_TEST_WORKSPACE = os.environ.get('TEST_WORKSPACE')
+ROOT = (
+    Path(_TEST_SRCDIR) / _TEST_WORKSPACE
+    if _TEST_SRCDIR and _TEST_WORKSPACE
+    else Path(__file__).resolve().parents[3]
+)
 CONFIG = ROOT / 'pigweed.json'
-RUNNER_BIN = Path(os.environ.get('PW_EMU_AVR_RUNNER', ROOT / 'bazel-bin/tools/pw_emu_avr/simavr_pty_runner'))
-FIRMWARE_2560 = Path(os.environ.get('PW_EMU_AVR_FIRMWARE', ROOT / 'bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf'))
+
+
+def _resolve_test_path(name: str, default: Path) -> Path:
+    value = os.environ.get(name)
+    if value is None:
+        return default.resolve()
+    candidate = Path(value).expanduser()
+    if not candidate.is_absolute():
+        candidate = ROOT / candidate
+    return candidate.resolve()
+
+
+RUNNER_BIN = _resolve_test_path(
+    'PW_EMU_AVR_RUNNER',
+    ROOT / 'tools/pw_emu_avr/simavr_pty_runner',
+)
+FIRMWARE_2560 = _resolve_test_path(
+    'PW_EMU_AVR_FIRMWARE',
+    ROOT / 'tools/pw_emu_avr/test_firmware_mega2560.elf',
+)
+if 'PW_EMU_AVR_RUNNER' in os.environ:
+    # pigweed.json consumes this value through pw_emu's $pw_env substitution.
+    os.environ['PW_EMU_AVR_RUNNER'] = str(RUNNER_BIN)
 
 
 def _write_temp_config(directory: Path, pw_emu_cfg: dict[str, Any]) -> Path:
