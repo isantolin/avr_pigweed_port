@@ -142,3 +142,64 @@ avr_cc_binary(
         "@pigweed//pw_build:default_link_extra_lib",
     ],
 )
+
+# Cooperative upstream pw_transfer integration probe. The repository rule
+# compiles the pinned Pigweed sources with the reviewed AVR cooperative patch.
+avr_cc_binary(
+    name = "pw_transfer_upstream_probe_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "tests/pw_transfer_upstream_probe.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++17",
+        "-DF_CPU=16000000UL",
+        "-D__cpp_lib_endian=201907L",
+        "-DARDUINO=10819",
+        "-DPW_TRANSFER_COOPERATIVE=1",
+        "-DPW_TRANSFER_COOPERATIVE_TEST=1",
+        "-DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
+        "-DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=64",
+        "-DPW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS=1",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+        "-include",
+        "src/avr_stdio_compat.h",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+        "third_party/avr-libstdcpp/include",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "@avr_pw_transfer//:pw_transfer",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "@pigweed//pw_hdlc:rpc_channel_output",
+        "@pigweed//pw_rpc:client_server",
+        "@pigweed//pw_rpc/raw:client_api",
+        "@pigweed//pw_rpc/raw:server_api",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_stream:memory_stream",
+        "@pigweed//pw_sync:no_lock",
+        "@pigweed//pw_build:default_link_extra_lib",
+    ],
+)
