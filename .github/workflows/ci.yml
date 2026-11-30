@@ -164,7 +164,9 @@ jobs:
           bazel build \
             //tests:rpc_probe_raw_rpc \
             @pigweed//pw_metric:metric_service_pwpb \
-            @pigweed//pw_metric:metric_service_nanopb
+            @pigweed//pw_metric:metric_service_nanopb \
+            @pigweed//pw_transfer:transfer_pwpb \
+            @pigweed//pw_transfer:transfer_raw_rpc
           test -s bazel-bin/tests/rpc_probe.raw_rpc.pb.h
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_rpc_upstream_probe_mega2560
           test -s bazel-bin/pw_rpc_upstream_probe_mega2560.elf
