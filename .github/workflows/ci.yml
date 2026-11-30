@@ -388,7 +388,7 @@ jobs:
             -ex "interrupt" \
             -ex "bt" \
             -ex "info registers" \
-            -ex "x/12i \\$pc" \
+            -ex "x/12i \$pc" \
             > build-mega2560-probes/pw_transfer_gdb.log 2>&1
           gdb_status=$?
           set -e
