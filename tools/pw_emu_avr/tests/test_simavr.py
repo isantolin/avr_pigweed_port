@@ -723,6 +723,8 @@ class SimavrIntegrationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             wdir = Path(directory) / 'cli_wdir'
             env = copy.deepcopy(os.environ)
+            # Preserve Bazel's runfiles import paths for the child CLI process.
+            env['PYTHONPATH'] = os.pathsep.join(path for path in sys.path if path)
 
             def _cli(*args: str) -> subprocess.CompletedProcess[str]:
                 return subprocess.run(
