@@ -65,5 +65,5 @@ pw_py_test(
     ],
     size = "large",
     timeout = "long",
-    tags = ["requires-simavr-system-deps"],
+    tags = ["requires-libelf-system-deps"],
 )
