@@ -1,9 +1,8 @@
 """Bazel repository rule exporting the AVR cooperative upstream pw_transfer.
 
-The rule assembles the pinned upstream Pigweed pw_transfer sources, applies the
-AVR port's cooperative execution patch, and exposes the resulting upstream
-implementation as a public cc_library. No transfer implementation is copied
-into the Bridge repository and no wrapper API is introduced.
+The rule exports the cooperative-patched upstream pw_transfer sources from the
+single pinned Pigweed checkout as a public cc_library. The compatibility patch
+is applied once to the submodule before Bazel resolves this repository rule.
 """
 
 _PW_TRANSFER_SOURCES = [
@@ -17,7 +16,6 @@ _PW_TRANSFER_SOURCES = [
     "transfer_thread.cc",
 ]
 
-_PATCH = "patches/0001-avr-pw-transfer-and-protobuf.patch"
 _REGISTRATION_HDR = (
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h"
 )
@@ -83,17 +81,6 @@ def _copy_tree(rctx, src, dest):
             else:
                 rctx.file(target, rctx.read(entry), executable = False)
 
-def _pw_transfer_hunks(patch_text):
-    blocks = patch_text.split("\ndiff --git ")
-    kept = []
-    for index, block in enumerate(blocks):
-        body = block if index == 0 else "diff --git " + block
-        if body.startswith("diff --git a/pw_transfer/"):
-            kept.append(body)
-    if not kept:
-        fail("No pw_transfer hunks found in " + _PATCH)
-    return "\n".join(kept) + "\n"
-
 def _avr_pigweed_transfer_impl(rctx):
     workspace_root = rctx.path(Label("@@//:MODULE.bazel")).dirname
     pigweed_root = workspace_root.get_child("third_party/pigweed")
@@ -104,14 +91,15 @@ def _avr_pigweed_transfer_impl(rctx):
     if not upstream_transfer.exists:
         fail("third_party/pigweed is not checked out; initialize the Pigweed submodule.")
 
+    # apply_pigweed_patches.py modifies this single pinned checkout before
+    # Bzlmod resolves the repository rule. Never apply the same patch twice.
+    context_source = rctx.read(upstream_transfer.get_child("context.cc"))
+    if "last_chunk_sent_ == Chunk::Type::kStartAck" not in context_source:
+        fail("Run tools/ci/apply_pigweed_patches.py before building AVR pw_transfer.")
+
     for name in _PW_TRANSFER_SOURCES:
         rctx.file("pw_transfer/" + name, rctx.read(upstream_transfer.get_child(name)))
     _copy_tree(rctx, upstream_transfer.get_child("public"), "pw_transfer/public")
-
-    patch_path = port_root.get_child(_PATCH)
-    rctx.file("pw_transfer.patch", _pw_transfer_hunks(rctx.read(patch_path)))
-    rctx.patch("pw_transfer.patch", strip = 1)
-    rctx.delete("pw_transfer.patch")
 
     registration = port_root.get_child(_REGISTRATION_HDR)
     rctx.file(

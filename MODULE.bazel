@@ -71,7 +71,7 @@ git_repository(
 
 
 # Export the patched upstream pw_transfer implementation with its cooperative
-# AVR backend. The repository rule copies only pinned Pigweed sources and
-# applies the reviewed transfer patch; it does not duplicate implementation.
+# AVR backend. The repository rule copies the already-patched pinned Pigweed
+# sources; it does not apply a second patch or duplicate implementation.
 avr_transfer = use_repo_rule("//tools/bazel:pw_transfer.bzl", "avr_pigweed_transfer")
 avr_transfer(name = "avr_pw_transfer")
