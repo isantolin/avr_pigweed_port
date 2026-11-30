@@ -56,7 +56,7 @@ The port contains two different probes because the RPC endpoint and transfer end
 - Real HDLC encode/decode loopback between the client and server channel outputs.
 - Generated service registration and response completion.
 
-The two-endpoint HDLC/RPC runtime probe is built and executed on ATmega1284P because the combined upstream client/server call state exceeds the 2 KiB SRAM limit of ATmega328P. The ATmega328P build still compiles the port's normal firmware and test runner; Its UART result marker is emitted only after all runtime assertions pass.
+The two-endpoint HDLC/RPC runtime probe is built and executed on the supported ATmega2560 target. Its UART result marker is emitted only after all runtime assertions pass.
 
 ### Upstream transfer probe
 
@@ -71,7 +71,7 @@ The two-endpoint HDLC/RPC runtime probe is built and executed on ATmega1284P bec
 
 The loopback probe uses separate `Thread<1, 1>` instances for the two simulated endpoints. That is intentional: one endpoint is a client and the other is a server during a transfer. A single AVR `Thread<1, 1>` is not permitted to run both roles concurrently.
 
-The end-to-end transfer probe is built for ATmega1284P (16 KiB SRAM) to provide enough memory for both simulated endpoints and the complete upstream RPC/transfer state. The runtime probe also deliberately fills the bounded event queue, verifies an explicit RESOURCE_EXHAUSTED result, and confirms that polling resets the queue for later transfers. The complete Bridge firmware footprint, worst-case stack, and hardware UART/HDLC validation remain release gates.
+The end-to-end transfer probe is built and executed on ATmega2560. The bounded cooperative chunk and queue configuration keeps both simulated endpoints within the target's SRAM budget; the linker map and runtime marker are checked by CI. The runtime probe also deliberately fills the bounded event queue, verifies an explicit RESOURCE_EXHAUSTED result, and confirms that polling resets the queue for later transfers. The complete Bridge firmware footprint, worst-case stack, and hardware UART/HDLC validation remain release gates.
 
 CI runs both `PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS`. The firmware UART pass marker, rather than simavr's terminal process status after firmware shutdown, is the runtime-probe result.
 
@@ -117,7 +117,7 @@ No production-readiness claim should be made until the physical UART/HDLC gate p
 ## AVR memory-class compatibility
 
 Arduino Mega 2560 (ATmega2560) is the minimum supported application target.
-ATmega32U4 is not part of the supported target or CI test matrix.
+ATmega1284P, ATmega328P, and ATmega32U4 are not supported targets or CI validation alternatives.
 
 The BridgeControl firmware resource report and simavr stack analysis from
 \`arduino-yun-bridge2\` CI run
@@ -134,7 +134,6 @@ record:
 | Stack margin reported by simavr | 798 bytes |
 
 The stack figure is an emulated runtime measurement, not a physical-board
-measurement. The transfer loopback probe remains on ATmega1284P; the Mega
-export probe proves the Arduino library compiles and links on the minimum
-application target, but does not claim that a complete two-endpoint transfer
-loopback fits or runs on the Mega.
+measurement. The transfer loopback probe now builds and runs on ATmega2560. The Mega
+export probe separately proves the Arduino library compiles and links on the
+same supported target.
