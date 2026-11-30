@@ -53,14 +53,6 @@ def main() -> int:
                 print(f"[apply_pigweed_patches] {patch_file.name} already applied.")
                 continue
 
-        if patch_file.name == "0006-avr-pw-byte-primitives-no-stl.patch":
-            byte_span = PW_ROOT / "pw_bytes" / "public" / "pw_bytes" / "span.h"
-            if byte_span.is_file() and (
-                "AVR byte spans use the native 8-bit integer type" in byte_span.read_text()
-            ):
-                print(f"[apply_pigweed_patches] {patch_file.name} already applied.")
-                continue
-
         if not patch_file.is_file():
             print(f"ERROR: Patch file not found: {patch_file}", file=sys.stderr)
             return 1
