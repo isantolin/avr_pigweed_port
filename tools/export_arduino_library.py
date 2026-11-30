@@ -566,6 +566,14 @@ void loop() {
 # std::array and Pigweed's bounded pw::Vector must not be rejected here.
 # Dynamic standard containers remain forbidden in production-owned sources.
 _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("#include <vector>", re.compile(r"#\s*include\s*<vector>")),
+    ("#include <string>", re.compile(r"#\s*include\s*<string>")),
+    ("#include <deque>", re.compile(r"#\s*include\s*<deque>")),
+    ("#include <list>", re.compile(r"#\s*include\s*<list>")),
+    ("#include <map>", re.compile(r"#\s*include\s*<map>")),
+    ("#include <set>", re.compile(r"#\s*include\s*<set>")),
+    ("#include <memory>", re.compile(r"#\s*include\s*<memory>")),
+    ("#include <functional>", re.compile(r"#\s*include\s*<functional>")),
     ("std::vector", re.compile(r"\bstd::vector\b")),
     ("std::string", re.compile(r"\bstd::string\b")),
     ("std::deque", re.compile(r"\bstd::deque\b")),
@@ -574,6 +582,9 @@ _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = 
     ("std::set", re.compile(r"\bstd::set\b")),
     ("std::unordered_map", re.compile(r"\bstd::unordered_map\b")),
     ("std::unordered_set", re.compile(r"\bstd::unordered_set\b")),
+    ("std::unique_ptr", re.compile(r"\bstd::unique_ptr\b")),
+    ("std::shared_ptr", re.compile(r"\bstd::shared_ptr\b")),
+    ("std::function", re.compile(r"\bstd::function\b")),
 )
 
 _HOSTED_STL_INCLUDE_RE = re.compile(
