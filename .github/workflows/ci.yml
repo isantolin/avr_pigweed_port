@@ -142,17 +142,17 @@ jobs:
         run: |
           bazel build //tools/pw_emu_avr:simavr_pty_runner
 
-      - name: Build pw_emu AVR test firmware images
+      - name: Build ATmega2560 pw_emu test firmware with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          cmake -S tools/pw_emu_avr -B build/pw_emu_avr -G Ninja
-          cmake --build build/pw_emu_avr --target pw_emu_test_firmware_mega2560
+          bazel build //tools/pw_emu_avr:test_firmware_mega2560
 
       - name: Test pw_emu simavr runner and full pw_emu_avr suite
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           python3 -m py_compile tools/pw_emu_avr/python/pw_emu_avr/*.py tools/pw_emu_avr/tests/*.py
           PW_EMU_AVR_RUNNER="$GITHUB_WORKSPACE/bazel-bin/tools/pw_emu_avr/simavr_pty_runner" \
+            PW_EMU_AVR_FIRMWARE="$GITHUB_WORKSPACE/bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf" \
             PYTHONPATH="$GITHUB_WORKSPACE/tools/pw_emu_avr/python:$GITHUB_WORKSPACE/third_party/pigweed/pw_emu/py:$GITHUB_WORKSPACE/third_party/pigweed/pw_env_setup/py" \
             python3 -m unittest discover -s tools/pw_emu_avr/tests -v
 
