@@ -32,13 +32,13 @@ sudo apt-get install libelf-dev build-essential gdb-avr
 From the repository root:
 
 ```sh
-bazel build //tools/pw_emu_avr:simavr_pty_runner //tools/pw_emu_avr:test_firmware_mega2560
+bazel build //tools/pw_emu_avr:simavr_pty_runner\nbazel build --config=avr //tools/pw_emu_avr:test_firmware_mega2560
 bazel test //tools/pw_emu_avr:simavr_integration_test --test_output=errors
 ```
 
 The resulting files are
 `bazel-bin/tools/pw_emu_avr/simavr_pty_runner` and
-`bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf`.
+`bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf`, `.hex`, `.asm`, and `.size`.
 
 ## Run standalone
 
