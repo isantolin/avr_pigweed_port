@@ -419,6 +419,19 @@ extern "C" void pw_transfer_probe_marker(char marker) {
   EmitProgress(marker);
 }
 
+extern "C" void pw_transfer_probe_values(uint32_t max_chunk_size,
+                                             uint32_t max_payload_size) {
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  EmitProgress('m');
+  for (int shift = 28; shift >= 0; shift -= 4) {
+    EmitProgress(kHex[(max_chunk_size >> shift) & 0x0FU]);
+  }
+  EmitProgress('n');
+  for (int shift = 28; shift >= 0; shift -= 4) {
+    EmitProgress(kHex[(max_payload_size >> shift) & 0x0FU]);
+  }
+}
+
 int main() {
   InitializeUart();
   EmitProgress('S');
