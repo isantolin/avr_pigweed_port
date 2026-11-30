@@ -48,6 +48,7 @@ size_t g_client_to_server_frames = 0;
 size_t g_server_to_client_frames = 0;
 size_t g_server_process_packets = 0;
 uint8_t g_server_process_status = 0;
+bool g_timeout_trace = false;
 pw::Status read_completion_status = pw::Status::Unknown();
 pw::Status write_completion_status = pw::Status::Unknown();
 pw::Status cancel_completion_status = pw::Status::Unknown();
@@ -311,7 +312,9 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
   for (size_t i = 0; i < 2048 && !complete; ++i) {
     if ((i & 0x0FU) == 0) EmitProgress('.');
     if (i == 0) EmitProgress('a');
+    if (g_timeout_trace && i < 3) EmitProgress('T');
     const pw::Status client_status = transfer_thread.Poll(1);
+    if (g_timeout_trace && i < 3) EmitProgress('t');
     if (i == 0) EmitProgress('b');
     if (client_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 1;
@@ -324,13 +327,16 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
     }
     const pw::Status client_delivery =
         client_to_server_queue.DeliverToServer(server);
+    if (g_timeout_trace && i < 3) EmitProgress('u');
     if (!client_delivery.ok()) {
       g_pump_failure_reason = 5;
       return false;
     }
 
     if (i == 0) EmitProgress('c');
+    if (g_timeout_trace && i < 3) EmitProgress('V');
     const pw::Status server_status = transfer_thread.Poll(1);
+    if (g_timeout_trace && i < 3) EmitProgress('v');
     if (i == 0) EmitProgress('d');
     if (server_status == pw::Status::ResourceExhausted()) {
       g_pump_failure_reason = 2;
@@ -343,11 +349,13 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
     }
     const pw::Status server_delivery =
         server_to_client_queue.DeliverToClient(client);
+    if (g_timeout_trace && i < 3) EmitProgress('w');
     if (!server_delivery.ok()) {
       g_pump_failure_reason = 6;
       return false;
     }
     pw_chrono_avr_StepMillis(1);
+    if (g_timeout_trace && i < 3) EmitProgress('z');
   }
   if (!complete) {
     if (g_client_to_server_frames < 2) {
@@ -700,9 +708,19 @@ int main() {
       pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(0)));
   if (!timeout_result.ok()) {
     MarkFailure(success, failure_code, 24);
-  } else if (!PumpTransfers(transfer_thread, timeout_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
-    MarkFailure(success, failure_code,
-                static_cast<uint8_t>(50U + g_pump_failure_reason));
+  } else {
+    g_timeout_trace = true;
+    const bool timeout_pumped = PumpTransfers(
+        transfer_thread, timeout_complete, client_to_server_queue, server,
+        server_to_client_queue, rpc_client);
+    g_timeout_trace = false;
+    EmitProgress('f');
+    EmitHex32(g_pump_failure_reason);
+    EmitProgress(timeout_pumped ? 'P' : 'F');
+    if (!timeout_pumped) {
+      MarkFailure(success, failure_code,
+                  static_cast<uint8_t>(50U + g_pump_failure_reason));
+    }
   }
   server_to_client_writer.SetDropAll(false);
   if (timeout_completion_status != pw::Status::DeadlineExceeded()) {
