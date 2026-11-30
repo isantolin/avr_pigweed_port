@@ -1,6 +1,8 @@
 #include <cstddef>
 
 #include "PigweedAVR.h"
+#include "pw_assert/assert.h"
+#include "pw_assert/check.h"
 
 namespace {
 
@@ -12,6 +14,13 @@ class NullWriter final : public pw::stream::NonSeekableWriter {
 }  // namespace
 
 int main() {
+  // Compile both upstream assertion facades against the exported AVR backend.
+  PW_ASSERT(true);
+  PW_CHECK(true);
+  PW_LOG_INFO("arduino-export-probe");
+  pw::chrono::SystemTimer timer(
+      [](pw::chrono::SystemClock::time_point) {});
+  timer.Cancel();
   std::byte chunk_storage[128] {};
   std::byte encode_storage[128] {};
   pw::transfer::Thread<1, 1> transfer_thread{
