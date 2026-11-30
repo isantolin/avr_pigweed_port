@@ -35,6 +35,7 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
         "-Os",
         "-fno-exceptions",
@@ -59,6 +60,7 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
         "-D__cpp_lib_endian=201907L",
         "-DARDUINO=10819",
@@ -111,6 +113,7 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
         "-D__cpp_lib_endian=201907L",
         "-DARDUINO=10819",
@@ -173,6 +176,7 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-Ithird_party/avr-libstdcpp/include",
         "-DF_CPU=16000000UL",
         "-D__cpp_lib_endian=201907L",
         "-DARDUINO=10819",
