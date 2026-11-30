@@ -231,7 +231,7 @@ bool TestPwVarint() {
 
   // Round-trip decode of unsigned value
   uint64_t decoded_val = 0;
-  size_t read_bytes = pw::varint::Decode(pw::span(buf, len), &decoded_val);
+  size_t read_bytes = pw::varint::Decode(pw::span<const std::byte>(buf.data(), len), &decoded_val);
   if (read_bytes != 2 || decoded_val != 300U) return false;
 
   // ZigZag encoding for signed integers
@@ -586,7 +586,7 @@ bool TestPwBase64() {
 
   decoded.fill(std::byte{0});
   const size_t decoded_len = pw::base64::Decode(
-      std::string_view(encoded, encoded_len), pw::span(decoded.data(), decoded.size()));
+      std::string_view(encoded.data(), encoded_len), pw::span(decoded.data(), decoded.size()));
   if (decoded_len != 7) {
     uart::Puts_P(PSTR("Base64: C++ decoded length mismatch\r\n"));
     return false;
