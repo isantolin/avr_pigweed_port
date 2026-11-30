@@ -14,3 +14,67 @@ platform(
         "@avr//avr/platform:atmega2560",
     ],
 )
+
+
+load("@avr//cc:defs.bzl", "avr_cc_binary")
+
+# Select the CRC implementation through a Bazel build define so the same
+# production target is compiled independently in both CI matrix variants.
+config_setting(
+    name = "crc32_1bits",
+    define_values = {"AVR_CRC32_IMPL": "PW_CHECKSUM_CRC32_1BITS"},
+)
+
+# Production telemetry firmware. This is the first production C/C++ target
+# migrated from the root CMake graph to the registered toolchains_avr
+# toolchain. The explicit Mega platform selects ATmega2560 and the rule emits
+# the ELF/HEX outputs without invoking avr-g++ or CMake from a shell action.
+avr_cc_binary(
+    name = "firmware_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "src/main.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++17",
+        "-DF_CPU=16000000UL",
+        "-D__cpp_lib_endian=201907L",
+        "-DARDUINO=10819",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+        "-include",
+        "src/avr_stdio_compat.h",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+        "third_party/avr-libstdcpp/include",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_hdlc:encoder",
+        "@pigweed//pw_result",
+        "@pigweed//pw_span",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream:stream",
+        "@pigweed//pw_varint",
+    ],
+)
