@@ -1,3 +1,4 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 
 # Root-level exports consumed by downstream Bzlmod modules.
