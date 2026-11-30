@@ -345,6 +345,7 @@ jobs:
             build-mega2560-probes/pw_transfer_upstream_probe.map
             build-mega2560-probes/pw_transfer_upstream_probe.elf
             build-mega2560-probes/transfer-build.log
+            third_party/pigweed/pw_transfer/context.cc
             build-mega2560-probes/pw_transfer_gdb.log
             build-mega2560-probes/pw_transfer_gdb_simavr.log
           if-no-files-found: warn
