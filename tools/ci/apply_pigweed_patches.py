@@ -21,6 +21,25 @@ AVR_LIB_ROOT = ROOT / "third_party" / "avr-libstdcpp"
 AVR_LIB_MODULE_ROOT = ROOT / "tools" / "bazel" / "avr_libstdcpp_module"
 
 
+def patch_pigweed_module_dependencies() -> None:
+    """Expose the AVR toolchain and libstdc++ modules to Pigweed's repo mapping."""
+    module_file = PW_ROOT / "MODULE.bazel"
+    content = module_file.read_text()
+    required = (
+        'bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")',
+        'bazel_dep(name = "avr_libstdcpp", version = "0.1.0")',
+    )
+    if all(line in content for line in required):
+        return
+    if any(line in content for line in required):
+        raise RuntimeError("Pigweed MODULE.bazel contains only part of the AVR dependencies")
+    anchor = 'bazel_dep(name = "platforms", version = "1.1.0")'
+    if anchor not in content:
+        raise RuntimeError("Pigweed MODULE.bazel platforms dependency anchor changed")
+    content = content.replace(anchor, anchor + "\\n" + "\\n".join(required), 1)
+    module_file.write_text(content)
+
+
 def sync_avr_libstdcpp_module() -> None:
     """Materialize the pinned upstream sources in the Bzlmod wrapper module."""
     for directory in ("include", "gcc15"):
@@ -53,6 +72,7 @@ def main() -> int:
         return 1
 
     sync_avr_libstdcpp_module()
+    patch_pigweed_module_dependencies()
 
     for patch_file in PATCH_FILES:
         # The AVR status patch uses insertion-only hunks so its reverse-check
