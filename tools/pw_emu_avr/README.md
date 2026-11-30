@@ -80,11 +80,11 @@ python3 -m pip install --no-build-isolation --no-deps -e tools/pw_emu_avr
 Launch an ELF through the standard `pw_emu` frontend or CLI:
 
 ```sh
-pw emu start --file build/test_runner.elf --pause atmega2560
+pw emu start --file bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf --pause atmega2560
 pw emu prop-get /cpu mcu
 pw emu resume
 pw emu term uart0
-pw emu gdb -e build/test_runner.elf
+pw emu gdb -e bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf
 pw emu stop
 ```
 
