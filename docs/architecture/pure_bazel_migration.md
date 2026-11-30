@@ -150,3 +150,10 @@ The AVR adapter is now a Pigweed `pw_py_library` target and its complete unittes
 ## Incremental migration record — source-built SimAVR
 
 The host runner no longer links Ubuntu's packaged `libsimavr`. Bzlmod pins upstream SimAVR commit `13d4ed32433ad7a37bb757b7e0f7dbb5373396c0`, applies a small core-registry patch containing only `mega2560`, and builds the upstream simulator C sources as `@simavr_source//:simavr`. CI no longer installs `libsimavr-dev`. SimAVR's ELF parser now links to the BCR `elfutils` 0.195 module through `@elfutils//:libelf`; no host `libelf-dev` package is required for the pw_emu runner. The remaining external host runtime libraries and the system `simavr` CLI used by legacy production probes must be addressed as the CMake production graph migrates.
+
+
+## Incremental migration record — production telemetry firmware
+
+The production telemetry application now has a Bazel target, `//:firmware_mega2560`, using the registered `toolchains_avr` `avr_cc_binary` rule and the explicit ATmega2560 platform selected by `--config=avr`. Its sources, freestanding C++17 flags, AVR C++ header overlay, linker garbage collection, and upstream Pigweed dependencies are declared in the root `BUILD.bazel`. The CRC32 implementation is selected with the `AVR_CRC32_IMPL` build define, and CI builds this target for both existing matrix variants.
+
+This is the first production firmware target migrated from the root CMake graph. It does not yet replace the CMake firmware build, prove output/resource parity, or migrate the test runner, RPC/transfer probes, generated protocol code, Arduino export, or resource reports. The target's first CI result is pending; do not treat the existence of the Bazel rule as validation.
