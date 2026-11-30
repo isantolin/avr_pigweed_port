@@ -443,23 +443,6 @@ index 1a0de5181d21ba49108c09c56f1da96841bf7f45..73cb870fb989ec4c9b090f31bf8ba4ea
  
  #include <cstddef>
  #include <cstring>
-diff --git a/pw_stream/public/pw_stream/null_stream.h b/pw_stream/public/pw_stream/null_stream.h
-index 40cdf4dc1ed1e279eeaf4f21d81a145392c2425f..a39f1f01bfc799ae50bbaba8e4ff59651209f372 100644
---- a/pw_stream/public/pw_stream/null_stream.h
-+++ b/pw_stream/public/pw_stream/null_stream.h
-@@ -33,7 +33,12 @@ class NullStream final : public SeekableReaderWriter {
-   // Gives access to a global NullStream instance. It is not necessary to have
-   // multiple NullStream instances since they have no state and do nothing.
-   static NullStream& Instance() {
-+#if (defined(__cpp_constinit) && __cpp_constinit >= 201907L) || \
-+    defined(__clang__) || (defined(__GNUC__) && __GNUC__ >= 10)
-     PW_CONSTINIT static NullStream stream;
-+#else
-+    static NullStream stream;
-+#endif
-     return stream;
-   }
- 
 diff --git a/pw_tokenizer/public/pw_tokenizer/encode_args.h b/pw_tokenizer/public/pw_tokenizer/encode_args.h
 index a6dfddd4a72a3bb514a8a7b730b4bc1863b1c7f2..1ddf420c9132382dbe237eb599fafc868e2f3780 100644
 --- a/pw_tokenizer/public/pw_tokenizer/encode_args.h
