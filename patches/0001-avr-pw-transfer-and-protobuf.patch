@@ -28,11 +28,6 @@ index c0087d4e64fe70dfe63011ce98c588108aeb1e60..e9b979a1a1626ec35cd02b45a12f8847
  class GenericIntrusiveQueue;
  
  /// Base class for items that can be included in intrusive lists.
-diff --git a/pw_containers/public/pw_containers/vector.h b/pw_containers/public/pw_containers/vector.h
-index 2656395d8a5d72302452c7215ddaa95167b08159..3f2e831e537698500df8dd149cab5b5aa954d38c 100644
---- a/pw_containers/public/pw_containers/vector.h
-+++ b/pw_containers/public/pw_containers/vector.h
-
 diff --git a/pw_protobuf/public/pw_protobuf/buffer_encoder.h b/pw_protobuf/public/pw_protobuf/buffer_encoder.h
 index 9a9a0c7212c5d4889260f51276da27551860d926..b16b17a602e068cc2403f6cbed61d90ef6ad48fc 100644
 --- a/pw_protobuf/public/pw_protobuf/buffer_encoder.h
