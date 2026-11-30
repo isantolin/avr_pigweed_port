@@ -17,10 +17,10 @@ build --cxxopt=-std=c++20
 # Scope only these third-party translation units; keep -Werror for our code.
 build --host_per_file_copt=external/rules_m4.*@-Wno-strict-prototypes,-Wno-cast-qual,-Wno-undef,-Wno-unused-parameter,-Wno-implicit-fallthrough,-Wno-sign-compare,-Wno-ignored-attributes
 # BCR elfutils 0.195 is a host-only dependency of the SimAVR ELF parser.
-# It is built in Bazel's exec configuration, so apply the source-scoped
-# suppression to that configuration as well as legacy host configuration.
-build --per_file_copt=external/elfutils[+].*@-Wno-undef,-Wno-cast-qual
-build --host_per_file_copt=external/elfutils[+].*@-Wno-undef,-Wno-cast-qual
+# Bazel labels materialize it as external/elfutils+; use a prefix-tolerant
+# source regex and suppress only diagnostics emitted by this third-party code.
+build --per_file_copt=.*elfutils[+].*@-Wno-undef,-Wno-cast-qual,-Wno-gnu-pointer-arith
+build --host_per_file_copt=.*elfutils[+].*@-Wno-undef,-Wno-cast-qual,-Wno-gnu-pointer-arith
 # Pinned zlib intentionally uses switch fall-through; suppress diagnostics only
 # for this third-party source in both host and target configurations.
 build --host_per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implicit-fallthrough
