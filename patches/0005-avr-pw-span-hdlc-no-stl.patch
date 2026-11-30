@@ -169,7 +169,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
          last_read_bytes_index_(0),
          current_frame_size_(0),
          state_(State::kInterFrame) {}
-@@ -107,7 +104,7 @@
+@@ -107,8 +103,8 @@
    void Process(ConstByteSpan data, F&& callback, Args&&... args) {
      for (std::byte b : data) {
        auto result = Process(b);
@@ -177,14 +177,16 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 -        callback(std::forward<Args>(args)..., result);
 +        callback(static_cast<Args&&>(args)..., result);
        }
-@@ -149,7 +146,7 @@
+     }
+   }
+@@ -148,5 +144,5 @@
    // calculating the frame's CRC incrementally. As data is evicted from this
    // buffer, it is added to the running CRC. Once a frame is complete, the
    // buffer contains the frame's FCS.
 -  std::array<std::byte, sizeof(uint32_t)> last_read_bytes_;
 +  std::byte last_read_bytes_[sizeof(uint32_t)]{};
    size_t last_read_bytes_index_;
-@@ -181,6 +178,6 @@
+@@ -179,6 +175,6 @@
  
   private:
    static_assert(kSizeBytes >= Frame::kMinContentSizeBytes);
