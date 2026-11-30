@@ -16,7 +16,6 @@ set(AVR_CRC32_IMPL "PW_CHECKSUM_CRC32_4BITS" CACHE STRING
 
 # Define compile definitions globally before evaluating Pigweed subdirectories
 add_compile_definitions(PW_CHECKSUM_CRC32_DEFAULT_IMPL=${AVR_CRC32_IMPL})
-add_compile_definitions(__cpp_lib_endian=201907L)
 add_compile_definitions(PW_RPC_DYNAMIC_ALLOCATION=0)
 
 # 2. Locate Pigweed root and import its CMake utilities

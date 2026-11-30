@@ -7,7 +7,8 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +// AVR implementation deliberately avoids the C++ standard library. It keeps
 +// the upstream pw::span API needed by Pigweed while storing only a pointer and
 +// a size for dynamic extents.
-+#include <cstddef>
++#include <stddef.h>
++#include <stdint.h>
 +#include "pw_span/internal/config.h"
 +
 +namespace pw {
@@ -133,17 +134,17 @@ diff --git a/pw_span/public/pw_span/internal/span_impl.h b/pw_span/public/pw_spa
 +};
 +
 +template <typename T, size_t Extent>
-+span<const std::byte,
++span<const uint8_t,
 +     (Extent == dynamic_extent ? dynamic_extent : sizeof(T) * Extent)>
 +as_bytes(span<T, Extent> view) noexcept {
-+  return {reinterpret_cast<const std::byte*>(view.data()),
++  return {reinterpret_cast<const uint8_t*>(view.data()),
 +          view.size_bytes()};
 +}
 +template <typename T, size_t Extent>
-+span<std::byte,
++span<uint8_t,
 +     (Extent == dynamic_extent ? dynamic_extent : sizeof(T) * Extent)>
 +as_writable_bytes(span<T, Extent> view) noexcept {
-+  return {reinterpret_cast<std::byte*>(view.data()), view.size_bytes()};
++  return {reinterpret_cast<uint8_t*>(view.data()), view.size_bytes()};
 +}
 +}  // namespace pw
 +
@@ -158,9 +159,12 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
  
 -#include <algorithm>
 -#include <array>
- #include <cstddef>
- #include <cstring>
+-#include <cstddef>
+-#include <cstring>
 -#include <functional>  // std::invoke
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
  
 @@ -68,6 +65,5 @@
    constexpr Decoder(ByteSpan buffer)
@@ -171,7 +175,8 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
          state_(State::kInterFrame) {}
 @@ -107,8 +103,8 @@
    void Process(ConstByteSpan data, F&& callback, Args&&... args) {
-     for (std::byte b : data) {
+-    for (std::byte b : data) {
++    for (byte b : data) {
        auto result = Process(b);
        if (result.status() != Status::Unavailable()) {
 -        callback(std::forward<Args>(args)..., result);
@@ -184,7 +189,7 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
    // buffer, it is added to the running CRC. Once a frame is complete, the
    // buffer contains the frame's FCS.
 -  std::array<std::byte, sizeof(uint32_t)> last_read_bytes_;
-+  std::byte last_read_bytes_[sizeof(uint32_t)]{};
++  byte last_read_bytes_[sizeof(uint32_t)]{};
    size_t last_read_bytes_index_;
 @@ -179,6 +175,6 @@
  
@@ -192,27 +197,28 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
    static_assert(kSizeBytes >= Frame::kMinContentSizeBytes);
  
 -  std::array<std::byte, kSizeBytes> frame_buffer_;
-+  std::byte frame_buffer_[kSizeBytes];
++  byte frame_buffer_[kSizeBytes];
  };
 diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
 --- a/pw_hdlc/decoder.cc
 +++ b/pw_hdlc/decoder.cc
+@@ -23,1 +23,1 @@
+-using std::byte;
++using byte = pw::byte;
 @@ -104,17 +104,17 @@
  void Decoder::AppendByte(byte new_byte) {
    if (current_frame_size_ < max_size()) {
      buffer_[current_frame_size_] = new_byte;
    }
  
--  if (current_frame_size_ >= last_read_bytes_.size()) {
-+  if (current_frame_size_ >= sizeof(last_read_bytes_)) {
+   if (current_frame_size_ >= sizeof(last_read_bytes_)) {
      // A byte will be ejected. Add it to the running checksum.
      fcs_.Update(last_read_bytes_[last_read_bytes_index_]);
    }
  
    last_read_bytes_[last_read_bytes_index_] = new_byte;
    last_read_bytes_index_ =
--      (last_read_bytes_index_ + 1) % last_read_bytes_.size();
-+      (last_read_bytes_index_ + 1) % sizeof(last_read_bytes_);
+       (last_read_bytes_index_ + 1) % sizeof(last_read_bytes_);
  
    // Always increase size: if it is larger than the buffer, overflow occurred.
    current_frame_size_ += 1;
@@ -221,14 +227,12 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
  bool Decoder::VerifyFrameCheckSequence() const {
    // De-ring the last four bytes read, which at this point contain the FCS.
 -  std::array<std::byte, sizeof(uint32_t)> fcs_buffer;
-+  std::byte fcs_buffer[sizeof(uint32_t)];
++  byte fcs_buffer[sizeof(uint32_t)];
    size_t index = last_read_bytes_index_;
  
--  for (size_t i = 0; i < fcs_buffer.size(); ++i) {
-+  for (size_t i = 0; i < sizeof(fcs_buffer); ++i) {
+   for (size_t i = 0; i < sizeof(fcs_buffer); ++i) {
      fcs_buffer[i] = last_read_bytes_[index];
--    index = (index + 1) % last_read_bytes_.size();
-+    index = (index + 1) % sizeof(last_read_bytes_);
+     index = (index + 1) % sizeof(last_read_bytes_);
    }
  
    uint32_t actual_fcs =
