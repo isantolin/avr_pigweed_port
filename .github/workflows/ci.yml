@@ -176,6 +176,10 @@ jobs:
           fi
           tail -n 20 build/build.log
 
+      - name: Build and link real avr-libstdcpp regression probe
+        run: |
+          cmake --build build --target avr_libstdcpp_probe.elf
+
       - name: Report SHA-256 stack usage
         run: |
           # Build a diagnostic-only object from Ninja's real compiler argv.
@@ -334,6 +338,8 @@ jobs:
             dist/PigweedAVR/src/pw_metric_metric_service_pwpb.cpp
             dist/PigweedAVR/src/pw_transfer_transfer_thread.cpp
             dist/PigweedAVR/src/array
+            dist/PigweedAVR/src/avr_libstdcpp_functexcept.cpp
+            dist/PigweedAVR/src/avr_libstdcpp_math.cpp
           )
           for required_file in "${required_files[@]}"; do
             if [ ! -s "$required_file" ]; then
