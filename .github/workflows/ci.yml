@@ -257,6 +257,10 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           if ! cmake --build build-mega2560-probes --target pw_transfer_upstream_probe.elf pw_rpc_upstream_probe.elf > build-mega2560-probes/transfer-build.log 2>&1; then
             tail -n 160 build-mega2560-probes/transfer-build.log
+            if [ -f build-mega2560-probes/pw_transfer_upstream_probe.map ]; then
+              echo "=== ATmega2560 pw_transfer linker memory map (.bss/.data) ==="
+              grep -n -E '^\\.bss|^\\.data|^ \\.bss|^ \\.data|^ *0x[0-9a-f]+ +[^ ]+ +.*(transfer|rpc|hdlc|chunk|buffer|queue)' build-mega2560-probes/pw_transfer_upstream_probe.map | tail -n 240
+            fi
             exit 1
           fi
           tail -n 30 build-mega2560-probes/transfer-build.log
