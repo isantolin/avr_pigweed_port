@@ -56,7 +56,7 @@ avr_cc_binary(
         "-Wno-conversion",
         "-Wno-pedantic",
         "-include",
-        "src/avr_stdio_compat.h",
+        "avr_stdio_compat.h",
     ] + select({
         ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
         "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
@@ -109,7 +109,7 @@ avr_cc_binary(
         "-Wno-conversion",
         "-Wno-pedantic",
         "-include",
-        "src/avr_stdio_compat.h",
+        "avr_stdio_compat.h",
     ] + select({
         ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
         "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
@@ -175,7 +175,7 @@ avr_cc_binary(
         "-Wno-conversion",
         "-Wno-pedantic",
         "-include",
-        "src/avr_stdio_compat.h",
+        "avr_stdio_compat.h",
     ] + select({
         ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
         "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
