@@ -1,6 +1,13 @@
 // File: src/PigweedAVR.h
 #pragma once
 
+// AVR RPC runs on the cooperative single-threaded event loop. Match the
+// ATmega2560 Bazel platform's upstream Pigweed no-global-mutex configuration;
+// do not pull in an unavailable/unsafe bare-metal mutex backend.
+#ifndef PW_RPC_USE_GLOBAL_MUTEX
+#define PW_RPC_USE_GLOBAL_MUTEX 0
+#endif
+
 #ifndef PW_TRANSFER_COOPERATIVE
 #define PW_TRANSFER_COOPERATIVE 1
 #endif
