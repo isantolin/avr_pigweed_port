@@ -1,6 +1,6 @@
 # Pigweed port for 8-bit AVR
 
-A port of selected upstream Pigweed modules for bare-metal AVR MCUs, including ATmega328P for constrained probes and ATmega2560 as the minimum supported application target. The current firmware build still uses CMake; a staged migration to a pure Bazel build is tracked in [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
+A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. The current firmware build still uses CMake; a staged migration to a pure Bazel build is tracked in [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
 
 The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw_rpc_avr` dispatcher has been removed; there is no parallel or fallback RPC implementation.
 
@@ -11,7 +11,7 @@ The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw
 - **Transfer:** upstream `pw_transfer::TransferService` and `pw_transfer::Client`, adapted for cooperative bare-metal execution.
 - **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule; CI emits compiler-measured stack-usage metadata for it.
 - **Simulation:** a `pw_emu` launcher/connector backed by `simavr` and a PTY UART.
-- **Build:** CMake + `avr-gcc`; Pigweed and the AVR C++ standard-library support are pinned submodules. ATmega2560 is the minimum supported application target; smaller AVRs are used only for isolated component probes.
+- **Build:** CMake + `avr-gcc`; Pigweed and the AVR C++ standard-library support are pinned submodules. ATmega2560 is the only supported target; no smaller AVR is used as an alternate validation target.
 
 The Pigweed revision used by the current RPC/transfer work is:
 
@@ -57,12 +57,12 @@ To use the smaller CRC implementation, configure with `-DAVR_CRC32_IMPL=PW_CHECK
 
 ## Upstream RPC validation
 
-`pw_rpc_upstream_probe.elf` is an isolated diagnostic target; CI builds and runs it on ATmega1284P because it contains both RPC endpoints. It exercises unary request/response and bidirectional raw streaming through upstream `pw_rpc` and an HDLC encode/decode loopback.
+`pw_rpc_upstream_probe.elf` is an isolated diagnostic target; CI builds and runs it on ATmega2560 because it contains both RPC endpoints. It exercises unary request/response and bidirectional raw streaming through upstream `pw_rpc` and an HDLC encode/decode loopback.
 
 Run it with:
 
 ```sh
-simavr -m atmega1284p build-transfer/pw_rpc_upstream_probe.elf
+simavr -m atmega2560 build-mega2560-probes/pw_rpc_upstream_probe.elf
 ```
 
 The firmware emits `PW_RPC_PROBE_PASS` only after the runtime assertions succeed.
@@ -112,17 +112,17 @@ Detailed design, constraints, and validation status: [Cooperative upstream pw_tr
 
 ### End-to-end transfer probe
 
-The full read/write transfer probe is an isolated ATmega1284P component test (not an application target):
+The full read/write transfer probe is built and run on the supported ATmega2560 target:
 
 ```sh
-cmake -B build-transfer -G Ninja \
+cmake -B build-mega2560-probes -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
   -DAVR_MCU=atmega2560 \
   -DAVR_F_CPU=16000000UL \
   -DAVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS
 
-cmake --build build-transfer --target pw_transfer_upstream_probe.elf
-simavr -m atmega1284p build-transfer/pw_transfer_upstream_probe.elf
+cmake --build build-mega2560-probes --target pw_transfer_upstream_probe.elf
+simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf
 ```
 
 The probe exercises read/write transfers, cancellation, recovery after a dropped response, retry exhaustion/deadline handling, and sequential client/server role reversal on the same two transfer-thread objects.
@@ -135,7 +135,7 @@ The exporter packages upstream RPC client/server sources and, when generated bin
 python3 tools/export_arduino_library.py
 ```
 
-Run the CMake configure/build steps above first, including the ATmega1284P transfer probe, so the generated `pw_transfer` PWPB and raw-RPC headers exist. Host-only and non-Mega exports may omit those generated bindings; the exporter warns when they are absent. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
+Run the CMake configure/build steps above first, including the ATmega2560 transfer probe, so the generated `pw_transfer` PWPB and raw-RPC headers exist. Host-only and non-Mega exports may omit those generated bindings; the exporter warns when they are absent. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
 The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Port-owned headers, sketches, and probes avoid STL containers (`std::array`, `std::vector`) and `PigweedAVR.h` intentionally omits `pw_containers/vector.h`. Because upstream Google Pigweed C++17 internals rely on freestanding `<new>`, `<array>`, and `<type_traits>`, Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++17 `<new>` takes precedence over the Arduino AVR core's C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
 
@@ -143,7 +143,7 @@ The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on suppo
 
 The `tools/pw_emu_avr` directory contains the host-side simavr PTY runner and Pigweed `pw_emu` launcher/connector. It exposes UART as a PTY and supports pause, resume, reset, and process lifecycle handling.
 
-See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage. CI builds a minimal ATmega328P UART firmware and checks the runner's UART/lifecycle integration.
+See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage. CI builds one ATmega2560 test firmware and checks UART0/UART1, GPIO, EEPROM, crash diagnostics, and runner lifecycle integration.
 
 ## Repository layout
 
@@ -157,6 +157,6 @@ See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage
 
 ## Current validation boundary
 
-The port's CI validates both CRC32 configurations and runs the full module test suite on the ATmega2560 minimum application target. Isolated upstream RPC and transfer runtime probes run on ATmega1284P; CI also checks the Arduino Mega 2560 export syntax and export contents.
+The port's CI validates both CRC32 configurations and runs the full module test suite on the ATmega2560 minimum application target. Upstream RPC and transfer runtime probes run on ATmega2560; CI also checks the Arduino Mega 2560 export syntax and export contents.
 
 Physical UART/HDLC interoperability on the Bridge hardware, complete Bridge firmware memory/stack measurements, and application-level migration of the Bridge's file operations remain separate integration gates. Do not treat the isolated probes as proof that the complete Bridge firmware is production-ready.
