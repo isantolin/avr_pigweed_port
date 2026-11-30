@@ -38,7 +38,7 @@ bazel test //tools/pw_emu_avr:simavr_integration_test --test_output=errors
 
 The resulting files are
 `bazel-bin/tools/pw_emu_avr/simavr_pty_runner` and
-`bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf`, `.hex`, `.asm`, and `.size`.
+`bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf` and `bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.hex`.
 
 ## Run standalone
 
