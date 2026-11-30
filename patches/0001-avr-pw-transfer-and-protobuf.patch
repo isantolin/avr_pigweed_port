@@ -1114,7 +1114,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
      return;
    }
  
-@@ -207,7 +335,42 @@ void TransferThread::StartTransfer(
+@@ -207,7 +335,40 @@ void TransferThread::StartTransfer(
      }
    }
  
