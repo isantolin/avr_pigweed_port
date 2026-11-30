@@ -97,6 +97,16 @@ class SimavrLauncher(Launcher):
             return int(sock.getsockname()[1])
 
     def _resolve_executable(self) -> str:
+        override = os.environ.get('PW_EMU_AVR_RUNNER')
+        if override:
+            candidate = Path(override).expanduser().resolve()
+            if not candidate.is_file():
+                raise RunError(
+                    'simavr',
+                    f'PW_EMU_AVR_RUNNER does not name an executable file: {candidate}',
+                )
+            return str(candidate)
+
         raw = self._config.get_target_emu(['executable'])
         if not raw:
             raw = self._config.get_emu(['executable'], optional=False)
