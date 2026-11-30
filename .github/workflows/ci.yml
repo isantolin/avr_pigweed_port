@@ -557,7 +557,8 @@ jobs:
             exit 1
           fi
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -D__cpp_lib_endian=201907L -fsyntax-only \
+            -D__cpp_lib_endian=201907L \
+            -include dist/PigweedAVR/src/avr_stdio_compat.h -fsyntax-only \
             -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
           # Use the same modern AVR toolchain as the CMake port build. The
           # Arduino AVR core's bundled GCC 7.3 is too old for avr-libstdcpp.
@@ -568,6 +569,8 @@ jobs:
           mkdir -p "$HOME/Arduino/libraries" "$HOME/Arduino/libraries/Nanopb/src"
           rm -rf "$HOME/Arduino/libraries/PigweedAVR"
           cp -a dist/PigweedAVR "$HOME/Arduino/libraries/"
+          AVR_STDIO_COMPAT="$HOME/Arduino/libraries/PigweedAVR/src/avr_stdio_compat.h"
+          test -s "$AVR_STDIO_COMPAT"
           # Select the matching versioned avr-libstdcpp header tree and place
           # it in compiler.cpp.extra_flags (ahead of cores/arduino) so C++17
           # <new> (std::launder, aligned operator new) is not shadowed by the
@@ -590,7 +593,8 @@ jobs:
           # pw::Vector from the exported headers and the selected C++17 AVR
           # standard-library headers. This is a test-only probe, not production.
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
+            -include "$AVR_STDIO_COMPAT" -fsyntax-only \
+            -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tests/arduino_vector_export_probe.cpp
           # The Bridge application supplies Nanopb separately; mirror its
           # pinned runtime dependency (nanopb-0.4.9.3) without bundling
@@ -618,7 +622,7 @@ jobs:
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -I${AVR_STDCPP_INC}" \
+            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -include ${AVR_STDIO_COMPAT} -I${AVR_STDCPP_INC}" \
             --libraries "$HOME/Arduino/libraries" \
             --verbose \
             --build-path build/arduino-transfer-export-probe \
@@ -628,7 +632,7 @@ jobs:
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -I${AVR_STDCPP_INC}" \
+            --build-property "compiler.cpp.extra_flags=-std=gnu++17 -D__cpp_lib_endian=201907L -include ${AVR_STDIO_COMPAT} -I${AVR_STDCPP_INC}" \
             --libraries "$HOME/Arduino/libraries" \
             --verbose \
             --build-path build/arduino-metric-export-probe \
