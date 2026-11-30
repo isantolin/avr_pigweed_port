@@ -31,13 +31,6 @@ void TxString_P(const char* str) {
   }
 }
 
-void TxStringRam(const char* str) {
-  if (str == nullptr) return;
-  while (*str != '\0') {
-    TxChar(*str++);
-  }
-}
-
 void TxInt(int value) {
   // Convert through the unsigned domain so INT_MIN is representable. Negating
   // INT_MIN in the signed domain is undefined behavior on both AVR and host.
