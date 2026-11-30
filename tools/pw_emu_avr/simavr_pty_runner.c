@@ -2332,6 +2332,25 @@ static void usage(const char *program) {
           program);
 }
 
+static void write_startup_error_file(const char *channels_file_path,
+                                      const char *message) {
+  if (!channels_file_path || !message) {
+    return;
+  }
+  char error_path[4096];
+  const int written =
+      snprintf(error_path, sizeof(error_path), "%s.error", channels_file_path);
+  if (written < 0 || (size_t)written >= sizeof(error_path)) {
+    return;
+  }
+  FILE *file = fopen(error_path, "w");
+  if (!file) {
+    return;
+  }
+  (void)fprintf(file, "%s\\n", message);
+  (void)fclose(file);
+}
+
 int main(int argc, char **argv) {
   const char *firmware_path = NULL;
   const char *eeprom_path = NULL;
