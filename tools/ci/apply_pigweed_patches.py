@@ -50,16 +50,18 @@ def patch_pigweed_avr_vsnprintf() -> None:
     standard_call = "std::vsnprintf("
     avr_call = "::vsnprintf("
     standard_count = content.count(standard_call)
-    avr_count = content.count(avr_call)
-    if standard_count == 1 and avr_count == 0:
-        source.write_text(content.replace(standard_call, avr_call, 1))
-        print("[apply_pigweed_patches] Applied AVR pw_string vsnprintf compatibility.")
-    elif standard_count == 0 and avr_count == 1:
+    if standard_count:
+        source.write_text(content.replace(standard_call, avr_call))
+        print(
+            "[apply_pigweed_patches] Replaced "
+            f"{standard_count} AVR pw_string std::vsnprintf call(s)."
+        )
+    elif avr_call in content:
         print("[apply_pigweed_patches] AVR pw_string vsnprintf compatibility already applied.")
     else:
         raise RuntimeError(
-            "Pinned pw_string/format.cc changed: expected exactly one std::vsnprintf "
-            "or one already-patched ::vsnprintf call; refusing an ambiguous edit."
+            "Pinned pw_string/format.cc changed: expected std::vsnprintf or an "
+            "already-patched ::vsnprintf call; refusing an ambiguous edit."
         )
 
 
