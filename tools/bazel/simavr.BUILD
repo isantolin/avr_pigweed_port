@@ -2,6 +2,18 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
+# Public headers keep the installed upstream include spelling:
+# #include <simavr/sim_avr.h>, <simavr/avr_uart.h>, etc.
+cc_library(
+    name = "simavr_public_headers",
+    hdrs = glob([
+        "simavr/sim/*.h",
+        "simavr/sim/avr/*.h",
+    ]),
+    strip_include_prefix = "simavr/sim",
+    include_prefix = "simavr",
+)
+
 # Common simulator implementation. The generated core registry contains only
 # the ATmega2560 core, but peripheral and CPU implementation sources remain
 # upstream SimAVR sources.
@@ -44,6 +56,7 @@ cc_library(
     deps = [
         ":simavr_common",
         ":simavr_core_mega2560",
+        ":simavr_public_headers",
     ],
     linkopts = [
         "-lm",
