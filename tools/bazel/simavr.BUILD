@@ -44,6 +44,7 @@ cc_library(
 cc_library(
     name = "simavr_core_mega2560",
     srcs = ["simavr/cores/sim_mega2560.c"],
+    alwayslink = True,
     copts = [
         "-std=gnu99",
         "-DAVR_CORE=1",
@@ -54,7 +55,6 @@ cc_library(
 cc_library(
     name = "simavr",
     deps = [
-        ":simavr_common",
         ":simavr_core_mega2560",
         ":simavr_public_headers",
     ],
