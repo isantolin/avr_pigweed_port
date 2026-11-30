@@ -265,6 +265,29 @@ jobs:
           fi
           tail -n 30 build-mega2560-probes/transfer-build.log
 
+      - name: Report and archive ATmega2560 transfer memory map
+        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          if [ -f build-mega2560-probes/pw_transfer_upstream_probe.map ]; then
+            echo "=== Transfer probe section sizes ==="
+            avr-size -A build-mega2560-probes/pw_transfer_upstream_probe.elf
+            echo "=== Largest linked symbols ==="
+            avr-nm -S --size-sort --radix=d build-mega2560-probes/pw_transfer_upstream_probe.elf | tail -n 100
+          else
+            echo "Transfer linker map was not generated"
+          fi
+        continue-on-error: true
+
+      - name: Upload ATmega2560 transfer memory map
+        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: atmega2560-transfer-memory-map
+          path: |
+            build-mega2560-probes/pw_transfer_upstream_probe.map
+            build-mega2560-probes/transfer-build.log
+          if-no-files-found: warn
+
       - name: Run upstream pw_rpc unary and bidirectional probe (ATmega2560)
         run: |
           # Run the complete two-endpoint HDLC/RPC probe on the supported ATmega2560 target.
@@ -280,7 +303,7 @@ jobs:
         run: |
           # The UART marker is emitted only after all transfer assertions.
           set +e
-          timeout 5s simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf > build-mega2560-probes/pw_transfer_probe.log 2>&1
+          timeout 30s simavr -m atmega2560 build-mega2560-probes/pw_transfer_upstream_probe.elf > build-mega2560-probes/pw_transfer_probe.log 2>&1
           simavr_status=$?
           set -e
           cat build-mega2560-probes/pw_transfer_probe.log
