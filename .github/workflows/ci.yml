@@ -146,34 +146,10 @@ jobs:
           python3 -m py_compile tools/pw_emu_avr/python/pw_emu_avr/*.py tools/pw_emu_avr/tests/*.py
           PYTHONPATH="$GITHUB_WORKSPACE/tools/pw_emu_avr/python:$GITHUB_WORKSPACE/third_party/pigweed/pw_emu/py:$GITHUB_WORKSPACE/third_party/pigweed/pw_env_setup/py" python3 -m unittest discover -s tools/pw_emu_avr/tests -v
 
-      - name: Build and run host C++ backend and atomic shim unit tests
+      - name: Build and run host C++ backend and atomic shim tests with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          mkdir -p build/host
-          g++ -std=c++20 -Wall -Wextra -Werror -fno-builtin \
-            -DPW_METRIC_AVR_HOST_TEST \
-            -Itests/host/stubs \
-            -Ipw_chrono_avr/public \
-            -Ipw_chrono_avr/public_overrides \
-            -Ithird_party/pigweed/pw_chrono/public \
-            -Ithird_party/pigweed/pw_assert/public \
-            -Ipw_assert_avr/public \
-            -Ithird_party/pigweed/pw_function/public \
-            -Ithird_party/pigweed/pw_preprocessor/public \
-            -Ithird_party/pigweed/pw_polyfill/public \
-            -Ithird_party/pigweed/pw_numeric/public \
-            -Ithird_party/pigweed/third_party/fuchsia/repo/sdk/lib/fit/include \
-            -Ipw_spi_avr/public \
-            -Ipw_digital_io_avr/public \
-            -Ipw_analog_avr/public \
-            -Ipw_transfer_avr/public \
-            tests/host/test_avr_port_backends.cpp \
-            pw_chrono_avr/src/system_timer.cpp \
-            pw_spi_avr/src/initiator.cpp \
-            pw_digital_io_avr/src/digital_io.cpp \
-            pw_metric_avr/src/atomic_avr.cpp \
-            -o build/host/test_avr_port_backends
-          ./build/host/test_avr_port_backends
+          bazel test //tests/host:avr_port_backends_test --test_output=errors
 
       - name: Configure CMake (${{ matrix.crc_impl }})
         run: |
