@@ -634,7 +634,11 @@ int main() {
       retry_output,
       OnRetryComplete,
       pw::transfer::cfg::kDefaultClientTimeout,
-      pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(0)));
+      // Give the first response a real deadline. A zero-duration
+      // initial-chunk timeout expires before the dropped response can be
+      // observed by the cooperative Poll loop, producing UNAVAILABLE rather
+      // than exercising the intended retry path.
+      pw::chrono::SystemClock::for_at_least(std::chrono::milliseconds(10)));
   if (!retry_result.ok()) {
     MarkFailure(success, failure_code, 19);
   } else if (!PumpTransfers(client_thread, server_thread, retry_complete, client_to_server_queue, server, server_to_client_queue, rpc_client)) {
