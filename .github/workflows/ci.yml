@@ -391,13 +391,11 @@ jobs:
             echo "Could not resolve pw_assert_avr_HandleFailure address"
             exit 1
           fi
-          timeout 12s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
+          timeout -s INT -k 3s 4s avr-gdb -batch build-mega2560-probes/pw_transfer_upstream_probe.elf \
             -ex "set remotetimeout 3" \
             -ex "target remote localhost:1234" \
             -ex "break *${assert_addr}" \
-            -ex "continue&" \
-            -ex "shell sleep 2" \
-            -ex "interrupt" \
+            -ex "continue" \
             -ex "bt" \
             -ex "info registers" \
             -ex "x/16i \$pc" \
