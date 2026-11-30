@@ -3,8 +3,8 @@ load("@rules_cc//cc:defs.bzl", "cc_binary")
 package(default_visibility = ["//visibility:public"])
 
 # Host-only simavr process. CI supplies libsimavr-dev and libutil from the
-# pinned Ubuntu runner image; AVR firmware compilation remains a separate
-# cross-toolchain action and is not part of this host binary.
+# pinned Ubuntu runner image. The final hermetic Bazel migration must pin and
+# build simavr as an external Bazel dependency.
 cc_binary(
     name = "simavr_pty_runner",
     srcs = ["simavr_pty_runner.c"],
@@ -15,8 +15,6 @@ cc_binary(
         "-Werror",
         "-Wconversion",
         "-Wno-sign-conversion",
-        "-isystem",
-        "/usr/include/simavr",
     ],
     linkopts = [
         "-lsimavr",
