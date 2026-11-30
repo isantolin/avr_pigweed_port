@@ -1,3 +1,4 @@
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -156,7 +157,7 @@ class HdlcFrameQueue final {
     }
     Frame& slot = frames_[tail_];
     slot.size = static_cast<uint8_t>(frame.size());
-    std::memcpy(slot.data, frame.data(), frame.size());
+    std::memcpy(slot.data.data(), frame.data(), frame.size());
     tail_ = static_cast<uint8_t>((tail_ + 1U) % kQueueCapacity);
     ++size_;
     return pw::OkStatus();
@@ -168,7 +169,7 @@ class HdlcFrameQueue final {
       ++g_server_process_packets;
       if (g_server_process_packets == 1) EmitProgress('x');
       const pw::Status status =
-          server.ProcessPacket(pw::ConstByteSpan(frame.data, frame.size));
+          server.ProcessPacket(pw::ConstByteSpan(frame.data.data(), frame.size));
       if (g_server_process_packets == 1) EmitProgress('y');
       g_server_process_status = static_cast<uint8_t>(status.code());
       if (!status.ok()) return status;
@@ -192,7 +193,7 @@ class HdlcFrameQueue final {
 
  private:
   struct Frame {
-    std::byte data[kHdlcDecoderBufferSize] {};
+    std::array<std::byte, kHdlcDecoderBufferSize> data{};
     uint8_t size = 0;
   };
 
@@ -202,7 +203,7 @@ class HdlcFrameQueue final {
   }
 
   static constexpr uint8_t kQueueCapacity = 2;
-  Frame frames_[kQueueCapacity] {};
+  std::array<Frame, kQueueCapacity> frames_{};
   uint8_t head_ = 0;
   uint8_t tail_ = 0;
   uint8_t size_ = 0;
@@ -254,7 +255,7 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
   size_t frames_to_drop_ = 0;
   size_t dropped_frames_ = 0;
   bool drop_all_frames_ = false;
-  std::byte decoder_storage_[kHdlcDecoderBufferSize] {};
+  std::array<std::byte, kHdlcDecoderBufferSize> decoder_storage_{};
   pw::hdlc::Decoder decoder_;
 };
 
@@ -436,15 +437,15 @@ int main() {
 
   // Pigweed permits a TransferService and Client to share one cooperative
   // Thread. A single Thread<1, 1> avoids duplicating transfer state on Mega.
-  static std::byte transfer_chunk[32] {};
-  static std::byte transfer_encode[96] {};
-  static std::byte source_buffer[80] {};
-  static std::byte output_buffer[96] {};
-  static_assert(sizeof(source_buffer) > PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE,
+  static std::array<std::byte, 32> transfer_chunk{};
+  static std::array<std::byte, 96> transfer_encode{};
+  static std::array<std::byte, 80> source_buffer{};
+  static std::array<std::byte, 96> output_buffer{};
+  static_assert(source_buffer.size() > PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE,
                 "transfer cancellation must span multiple chunks");
-  static_assert(sizeof(transfer_encode) > sizeof(transfer_chunk));
+  static_assert(transfer_encode.size() > transfer_chunk.size());
   static pw::transfer::Thread<1, 1> transfer_thread{
-      pw::ByteSpan(transfer_chunk), pw::ByteSpan(transfer_encode)};
+      pw::ByteSpan(transfer_chunk.data(), transfer_chunk.size()), pw::ByteSpan(transfer_encode.data(), transfer_encode.size())};
 
   // Fill the bounded event queue and verify overflow is explicit, observable,
   // and resets the queue so subsequent transfer events can proceed.
@@ -485,18 +486,18 @@ int main() {
   static HdlcLoopbackWriter server_to_client_writer(server_to_client_queue);
   static pw::hdlc::RpcChannelOutput server_output(
       server_to_client_writer, kHdlcAddress, "pw-transfer-server-hdlc");
-  static pw::rpc::Channel server_channels[1] = {
-      pw::rpc::Channel::Create<kRpcChannelId>(&server_output)};
+  static std::array<pw::rpc::Channel, 1> server_channels{{
+      pw::rpc::Channel::Create<kRpcChannelId>(&server_output)}};
   static pw::rpc::Server server(pw::span<pw::rpc::Channel>(
-      server_channels, (sizeof(server_channels) / sizeof(server_channels[0]))));
+      server_channels.data(), server_channels.size()));
 
   static HdlcLoopbackWriter client_to_server_writer(client_to_server_queue, server);
   static pw::hdlc::RpcChannelOutput client_output(
       client_to_server_writer, kHdlcAddress, "pw-transfer-client-hdlc");
-  static pw::rpc::Channel client_channels[1] = {
-      pw::rpc::Channel::Create<kRpcChannelId>(&client_output)};
+  static std::array<pw::rpc::Channel, 1> client_channels{{
+      pw::rpc::Channel::Create<kRpcChannelId>(&client_output)}};
   static pw::rpc::Client rpc_client(pw::span<pw::rpc::Channel>(
-      client_channels, (sizeof(client_channels) / sizeof(client_channels[0]))));
+      client_channels.data(), client_channels.size()));
   server_to_client_writer.set_client(rpc_client);
   EmitProgress('A');
 
@@ -510,15 +511,15 @@ int main() {
   static pw::transfer::Client transfer_client(
       rpc_client, kRpcChannelId, transfer_thread, 64);
 
-  for (size_t i = 0; i < (sizeof(source_buffer) / sizeof(source_buffer[0])); ++i) {
+  for (size_t i = 0; i < source_buffer.size(); ++i) {
     source_buffer[i] = static_cast<std::byte>(i + 1);
   }
-  pw::stream::MemoryReader read_source{pw::ConstByteSpan(source_buffer)};
+  pw::stream::MemoryReader read_source{pw::ConstByteSpan(source_buffer.data(), source_buffer.size())};
   pw::transfer::ReadOnlyHandler read_handler(kReadResourceId, read_source);
   if (!transfer_service.RegisterHandler(read_handler)) MarkFailure(success, failure_code, 5);
   EmitProgress('C');
 
-  pw::stream::MemoryWriter read_output{pw::ByteSpan(output_buffer)};
+  pw::stream::MemoryWriter read_output{pw::ByteSpan(output_buffer.data(), output_buffer.size())};
   read_complete = false;
   g_client_to_server_frames = 0;
   g_server_to_client_frames = 0;
