@@ -275,6 +275,7 @@ avr_cc_binary(
         "//pw_chrono_avr:pw_chrono_avr_system_timer",
         "//pw_crypto_avr:pw_crypto_avr",
         "//pw_log_avr:pw_log_avr",
+        "//pw_log_avr:pw_log_avr_impl",
         "//pw_metric_avr:pw_metric_avr",
         "@pigweed_pw_ring_buffer//:pw_ring_buffer",
         "@pigweed//pw_log",
