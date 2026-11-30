@@ -10,6 +10,7 @@ PW_ROOT = ROOT / "third_party" / "pigweed"
 PATCH_FILES = [
     ROOT / "patches" / "0001-avr-pw-transfer-and-protobuf.patch",
     ROOT / "patches" / "0002-avr-pw-metric-no-stl.patch",
+    ROOT / "patches" / "0003-avr-pw-base64-no-string-view.patch",
 ]
 EXPECTED_PIGWEED_SHA = "247492d08e49dc912bc60e855b57c542a84257df"
 
@@ -34,7 +35,6 @@ def main() -> int:
             print(f"ERROR: Patch file not found: {patch_file}", file=sys.stderr)
             return 1
 
-        # Check if this patch is already applied.
         rev_check = subprocess.run(
             ["git", "-C", str(PW_ROOT), "apply", "--reverse", "--check", str(patch_file)],
             capture_output=True,
@@ -43,7 +43,6 @@ def main() -> int:
             print(f"[apply_pigweed_patches] {patch_file.name} already applied.")
             continue
 
-        # Verify that the patch applies cleanly before changing the worktree.
         fwd_check = subprocess.run(
             ["git", "-C", str(PW_ROOT), "apply", "--check", str(patch_file)],
             capture_output=True,
@@ -51,7 +50,7 @@ def main() -> int:
         )
         if fwd_check.returncode != 0:
             print(
-                f"ERROR: {patch_file.name} cannot be applied cleanly:\\n{fwd_check.stderr}",
+                f"ERROR: {patch_file.name} cannot be applied cleanly:\n{fwd_check.stderr}",
                 file=sys.stderr,
             )
             return 1
