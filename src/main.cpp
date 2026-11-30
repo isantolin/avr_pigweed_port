@@ -50,7 +50,8 @@ pw::Result<std::size_t> BuildTelemetryPayload(
   std::size_t offset = 0;
 
   // Encode sequence number
-  const std::size_t seq_len = pw::varint::Encode(sequence, varint_buf.data());
+  const std::size_t seq_len = pw::varint::Encode(
+      sequence, pw::ByteSpan(varint_buf.data(), varint_buf.size()));
   if (offset + seq_len > payload.size()) {
     return pw::Status::ResourceExhausted();
   }
@@ -59,7 +60,8 @@ pw::Result<std::size_t> BuildTelemetryPayload(
   }
 
   // Encode ADC value
-  const std::size_t adc_len = pw::varint::Encode(adc_sample, varint_buf.data());
+  const std::size_t adc_len = pw::varint::Encode(
+      adc_sample, pw::ByteSpan(varint_buf.data(), varint_buf.size()));
   if (offset + adc_len > payload.size()) {
     return pw::Status::ResourceExhausted();
   }
