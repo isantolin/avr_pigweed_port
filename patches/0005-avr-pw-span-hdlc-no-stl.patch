@@ -197,7 +197,12 @@ diff --git a/pw_hdlc/public/pw_hdlc/decoder.h b/pw_hdlc/public/pw_hdlc/decoder.h
 diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
 --- a/pw_hdlc/decoder.cc
 +++ b/pw_hdlc/decoder.cc
-@@ -109,8 +109,8 @@
+@@ -104,17 +104,17 @@
+ void Decoder::AppendByte(byte new_byte) {
+   if (current_frame_size_ < max_size()) {
+     buffer_[current_frame_size_] = new_byte;
+   }
+ 
 -  if (current_frame_size_ >= last_read_bytes_.size()) {
 +  if (current_frame_size_ >= sizeof(last_read_bytes_)) {
      // A byte will be ejected. Add it to the running checksum.
@@ -208,7 +213,11 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
    last_read_bytes_index_ =
 -      (last_read_bytes_index_ + 1) % last_read_bytes_.size();
 +      (last_read_bytes_index_ + 1) % sizeof(last_read_bytes_);
-@@ -149,12 +149,12 @@
+ 
+   // Always increase size: if it is larger than the buffer, overflow occurred.
+   current_frame_size_ += 1;
+ }
+@@ -149,13 +149,13 @@
  bool Decoder::VerifyFrameCheckSequence() const {
    // De-ring the last four bytes read, which at this point contain the FCS.
 -  std::array<std::byte, sizeof(uint32_t)> fcs_buffer;
@@ -224,3 +233,5 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
  
    uint32_t actual_fcs =
        bytes::ReadInOrder<uint32_t>(endian::little, fcs_buffer);
+   return actual_fcs == fcs_.value();
+ }
