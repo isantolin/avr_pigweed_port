@@ -451,6 +451,22 @@ def export_library(dest_dir: Path):
     shutil.copytree(raw_rpc_path / "public", src_dir, dirs_exist_ok=True)
     shutil.copy2(raw_rpc_path / "method.cc", src_dir / "pw_rpc_raw_method.cpp")
 
+    # Arduino compiles every exported translation unit independently. Several
+    # upstream RPC sources include pw_sync/mutex.h directly, so defining the
+    # lockless single-threaded AVR mode only in PigweedAVR.h (or the generated
+    # metric service) is too late for those translation units. Prefix every
+    # exported source before its first include; the guard preserves explicit
+    # build-system overrides while defaulting the AVR library to no global RPC
+    # mutex, matching the Bazel ATmega2560 platform.
+    rpc_config = (
+        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\\n"
+        "#define PW_RPC_USE_GLOBAL_MUTEX 0\\n"
+        "#endif\\n"
+    )
+    for source_path in sorted(src_dir.glob("*.cpp")):
+        source = source_path.read_text(encoding="utf-8")
+        source_path.write_text(rpc_config + source, encoding="utf-8")
+
     # Upstream module headers are copied after the first backend pass above.
     # Re-apply the selected AVR backend headers last so Pigweed's generic
     # pw_assert_backend templates cannot overwrite the AVR ABI/macros.
