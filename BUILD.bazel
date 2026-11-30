@@ -4,3 +4,13 @@ exports_files([
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
+
+# The AVR platform is explicit and intentionally restricted to the supported MCU.
+platform(
+    name = "atmega2560",
+    constraint_values = [
+        "@avr//avr/platform:cpu_avr",
+        "@avr//avr/platform:os_none",
+        "@avr//avr/platform:atmega2560",
+    ],
+)
