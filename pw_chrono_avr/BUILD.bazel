@@ -7,6 +7,7 @@ filegroup(
     srcs = [
         "public/pw_chrono_avr/system_timer.h",
         "public_overrides/pw_chrono_backend/system_timer_native.h",
+        "public_overrides/pw_chrono_backend/system_timer_inline.h",
         "src/system_timer.cpp",
     ],
 )
