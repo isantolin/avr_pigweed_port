@@ -1,7 +1,7 @@
 diff --git a/pw_bytes/public/pw_bytes/span.h b/pw_bytes/public/pw_bytes/span.h
 --- a/pw_bytes/public/pw_bytes/span.h
 +++ b/pw_bytes/public/pw_bytes/span.h
-@@ -14,0 +15,32 @@
+@@ -14,0 +15,34 @@
 +#if defined(__AVR__)
 +
 +// AVR byte spans use the native 8-bit integer type; no C++ library headers.
@@ -36,7 +36,7 @@ diff --git a/pw_bytes/public/pw_bytes/span.h b/pw_bytes/public/pw_bytes/span.h
 +#else
 +#include <cstddef>
 +namespace pw { using byte = std::byte; }
-@@ -131,0 +163,1 @@
+@@ -131,0 +165,1 @@
 +#endif  // defined(__AVR__)
 diff --git a/pw_bytes/public/pw_bytes/bit.h b/pw_bytes/public/pw_bytes/bit.h
 --- a/pw_bytes/public/pw_bytes/bit.h
@@ -205,14 +205,14 @@ diff --git a/pw_hdlc/public/pw_hdlc/internal/protocol.h b/pw_hdlc/public/pw_hdlc
 diff --git a/pw_hdlc/public/pw_hdlc/encoder.h b/pw_hdlc/public/pw_hdlc/encoder.h
 --- a/pw_hdlc/public/pw_hdlc/encoder.h
 +++ b/pw_hdlc/public/pw_hdlc/encoder.h
-@@ -14,5 +14,5 @@
+@@ -14,4 +14,4 @@
  #pragma once
  
 -#include <cstddef>
 -#include <cstdint>
 +#include <stddef.h>
 +#include <stdint.h>
-@@ -81,5 +81,5 @@
+@@ -81,3 +81,3 @@
 -  static constexpr std::byte kUnusedControl = std::byte{0};
 +  static constexpr byte kUnusedControl = byte{0};
  
@@ -288,7 +288,7 @@ diff --git a/pw_hdlc/encoder.cc b/pw_hdlc/encoder.cc
 diff --git a/pw_stream/public/pw_stream/stream.h b/pw_stream/public/pw_stream/stream.h
 --- a/pw_stream/public/pw_stream/stream.h
 +++ b/pw_stream/public/pw_stream/stream.h
-@@ -14,8 +14,6 @@
+@@ -14,7 +14,5 @@
  #pragma once
  
 -#include <array>
