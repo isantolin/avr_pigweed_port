@@ -740,7 +740,7 @@ index db7642e0e0d162801c301e46033e7513863b87c5..865d1c4f8fe2f7ccaaa5f7358ce93f64
    max_size -= varint::EncodedSize(session_id_);
    max_size -= varint::EncodedSize(window_end_offset);
    max_size -= varint::EncodedSize(max_size);
-+
+
 diff --git a/pw_transfer/public/pw_transfer/internal/context.h b/pw_transfer/public/pw_transfer/internal/context.h
 index c06b402529ea58dc7e01c9c0342ec00e499946de..db445d7bae9a14e422c795ceca7c70c894e3778d 100644
 --- a/pw_transfer/public/pw_transfer/internal/context.h
