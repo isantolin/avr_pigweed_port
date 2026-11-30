@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply patches/0001-avr-pw-transfer-and-protobuf.patch to third_party/pigweed idempotently."""
+"""Apply the reviewed AVR compatibility patches to pinned third_party/pigweed."""
 
 from pathlib import Path
 import subprocess
@@ -7,7 +7,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PW_ROOT = ROOT / "third_party" / "pigweed"
-PATCH_FILE = ROOT / "patches" / "0001-avr-pw-transfer-and-protobuf.patch"
+PATCH_FILES = [
+    ROOT / "patches" / "0001-avr-pw-transfer-and-protobuf.patch",
+    ROOT / "patches" / "0002-avr-pw-metric-no-stl.patch",
+]
 EXPECTED_PIGWEED_SHA = "247492d08e49dc912bc60e855b57c542a84257df"
 
 
@@ -26,18 +29,40 @@ def main() -> int:
         )
         return 1
 
-    if not PATCH_FILE.is_file():
-        print(f"ERROR: Patch file not found: {PATCH_FILE}", file=sys.stderr)
-        return 1
+    for patch_file in PATCH_FILES:
+        if not patch_file.is_file():
+            print(f"ERROR: Patch file not found: {patch_file}", file=sys.stderr)
+            return 1
 
-    # Check if already applied (reverse check passes)
-    rev_check = subprocess.run(
-        ["git", "-C", str(PW_ROOT), "apply", "--reverse", "--check", str(PATCH_FILE)],
-        capture_output=True,
-    )
-    if rev_check.returncode == 0:
-        print("[apply_pigweed_patches] Pigweed AVR patch already applied.")
-        return 0
+        # Check if this patch is already applied.
+        rev_check = subprocess.run(
+            ["git", "-C", str(PW_ROOT), "apply", "--reverse", "--check", str(patch_file)],
+            capture_output=True,
+        )
+        if rev_check.returncode == 0:
+            print(f"[apply_pigweed_patches] {patch_file.name} already applied.")
+            continue
+
+        # Verify that the patch applies cleanly before changing the worktree.
+        fwd_check = subprocess.run(
+            ["git", "-C", str(PW_ROOT), "apply", "--check", str(patch_file)],
+            capture_output=True,
+            text=True,
+        )
+        if fwd_check.returncode != 0:
+            print(
+                f"ERROR: {patch_file.name} cannot be applied cleanly:\\n{fwd_check.stderr}",
+                file=sys.stderr,
+            )
+            return 1
+
+        subprocess.run(
+            ["git", "-C", str(PW_ROOT), "apply", str(patch_file)],
+            check=True,
+            capture_output=True,
+        )
+        print(f"[apply_pigweed_patches] Applied {patch_file.name}.")
+    return 0
 
     # Verify that the patch applies cleanly
     fwd_check = subprocess.run(

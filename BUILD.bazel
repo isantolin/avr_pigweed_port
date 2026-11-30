@@ -73,7 +73,6 @@ avr_cc_binary(
     deps = [
         "@pigweed//pw_bytes",
         "@pigweed//pw_hdlc:pw_hdlc",
-        "@pigweed//pw_result",
         "@pigweed//pw_span",
         "@pigweed//pw_status",
         "@pigweed//pw_stream",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify that patches/0001-avr-pw-transfer-and-protobuf.patch applies cleanly
+# Verify that the reviewed Pigweed AVR patches apply cleanly
 # and that apply_pigweed_patches.py is strictly idempotent.
 set -euo pipefail
 
@@ -25,4 +25,4 @@ if [[ "${first}" != "${second}" ]]; then
     exit 1
 fi
 
-echo "[OK] apply_pigweed_patches.py is idempotent and matches patches/0001-avr-pw-transfer-and-protobuf.patch"
+echo "[OK] apply_pigweed_patches.py applies all reviewed patches idempotently"
