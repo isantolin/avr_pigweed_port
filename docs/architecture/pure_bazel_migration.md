@@ -6,7 +6,7 @@ Make Bazel the only supported build and test orchestrator for this repository. T
 
 This is a build-system migration, not a change to the runtime architecture. Keep upstream Pigweed as the implementation of `pw_rpc`, `pw_transfer`, `pw::Vector`, `pw::chrono::SystemTimer`, and the existing selected modules.
 
-## Current baseline (2026-11-28)
+## Current baseline (2026-11-29)
 
 The repository already has Bzlmod and Bazel 9.3.3, but Bazel is only used for the host peripheral adapter test:
 
@@ -80,6 +80,40 @@ Stages may be split across multiple PRs, but stage 7 is the completion condition
 - Keep the Bzlmod lockfile committed and enforce `--lockfile_mode=error` in CI.
 - No CMake fallback is permitted in the final state.
 
-## Current status
+## Verified status — 2026-11-29
 
-Inventory/design baseline recorded. The migration is not complete: current Bazel coverage is limited to host peripheral integration. Work must proceed through the stages above, with CI green at each incremental PR and CMake removal only in the final stage.
+This status is based on the repository files inspected on this date. It records implementation evidence, not an inferred completion percentage.
+
+| Area | Evidence in repository | Status |
+|---|---|---|
+| Bzlmod and dependency lock | `MODULE.bazel`, committed `MODULE.bazel.lock`, CI check with `--lockfile_mode=error` | Implemented |
+| Bazel version | `.bazelversion` pins Bazel 9.3.3; CI uses Bazelisk/setup-bazel | Implemented |
+| Host peripheral adapters | `pw_analog_avr/BUILD.bazel`, `pw_digital_io_avr/BUILD.bazel`, `pw_spi_avr/BUILD.bazel` | Partial |
+| Host tests | `tests/host/BUILD.bazel` defines upstream peripheral integration and AVR log-level filter `cc_test` targets | Partial |
+| AVR cross-toolchain | CI still installs system `gcc-avr`; root build still uses `avr-toolchain.cmake` | Not migrated |
+| Firmware and test runner | Root `CMakeLists.txt` remains the build entry point | Not migrated |
+| RPC/transfer probes | Current CI still reaches these through the CMake build/test flow | Not migrated |
+| Protobuf/PWPB generation | Root CMake flow still configures Pigweed generation and Python paths | Not migrated |
+| simavr PTY runner | `tools/pw_emu_avr/CMakeLists.txt` remains; CI invokes CMake/Ninja to build it | Not migrated |
+| Python emulation tests | CI invokes Python directly rather than through Bazel Python targets | Not migrated |
+| Arduino export and consumer probe | Still part of the existing non-Bazel build flow | Not migrated |
+| Flash/SRAM/stack reports | Existing compiler/resource tooling is not yet modeled as Bazel actions | Not migrated |
+| CMake removal | Root and `tools/pw_emu_avr` CMake projects, toolchain file and CI commands remain | Not started |
+
+### CI boundary
+
+The current CI invokes Bazel for the host peripheral targets and lockfile reproducibility check. It separately installs `cmake`, `ninja-build`, AVR GCC, simavr and protocol tooling, then builds/runs the AVR firmware and emulator through the existing CMake/Python flow. A green Bazel host test therefore does **not** validate the firmware, RPC/transfer probes, emulation suite, Arduino export or resource gates.
+
+### Remaining work, in execution order
+
+1. Implement and register a reproducible AVR GCC toolchain in Bazel for ATmega2560 and the explicitly isolated ATmega1284P probes. The toolchain must own compiler, assembler, linker, sysroot/headers, MCU flags and linker options.
+2. Convert every selected Pigweed module and local AVR backend needed by production firmware and test binaries into Bazel targets. Preserve both CRC32 configurations, no-heap/cooperative constraints and the reviewed upstream patch.
+3. Build the complete ATmega2560 firmware and test runner with Bazel, then prove parity against the current CMake build (sources, defines, include paths, link flags and output/resource budgets).
+4. Migrate upstream RPC/transfer probes and Nanopb/PWPB/raw-RPC code generation to declared Bazel actions with explicit inputs/outputs.
+5. Migrate the simavr PTY runner and `pw_emu` Python package/tests to Bazel-owned targets; remove direct host compiler invocations from CI.
+6. Migrate Arduino export staging, standalone Arduino consumer compilation, Flash/SRAM reports and stack-usage artifacts to Bazel.
+7. Only after all targets and CI gates pass, remove root and emulator CMake projects, `avr-toolchain.cmake`, CMake/Ninja dependencies and obsolete developer instructions.
+
+### Completion gate
+
+Pure Bazel is complete only when a clean checkout can build, test, simulate, generate protocol code, export the Arduino library and produce resource reports using Bazel alone. No CMake fallback, direct `avr-g++` build path, or undocumented generated-file side effect may remain. Both CRC32 variants must pass. ATmega2560 remains the minimum supported application target; smaller AVR targets are allowed only for documented isolated probes.
