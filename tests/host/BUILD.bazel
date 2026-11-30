@@ -45,10 +45,15 @@ cc_test(
 # none of these sources are linked into production firmware.
 cc_library(
     name = "host_backend_test_stubs",
-    hdrs = glob([
-        "stubs/**/*.h",
-        "arduino_stubs/**/*.h",
-    ]),
+    hdrs = glob(
+        [
+            "stubs/**/*.h",
+            "arduino_stubs/**/*.h",
+        ],
+        # Do not expose the legacy chrono shim to the Bazel host regression
+        # target: it shadows the real upstream pw_chrono/system_clock.h.
+        exclude = ["stubs/pw_chrono/**"],
+    ),
     includes = [
         "stubs",
         "arduino_stubs",
