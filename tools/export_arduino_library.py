@@ -424,7 +424,23 @@ def export_library(dest_dir: Path):
                 and cc_file.stem not in excluded_source_stems
                 and Path(target_name).stem not in excluded_source_stems
             ):
-                shutil.copy2(cc_file, src_dir / target_name)
+                destination = src_dir / target_name
+                if target_name == "pw_metric_metric_service_pwpb.cpp":
+                    # This generated service includes raw RPC directly. Keep
+                    # its translation unit consistent with the lockless AVR
+                    # RPC configuration used by the exported umbrella header.
+                    source = cc_file.read_text(encoding="utf-8")
+                    config = (
+                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
+                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
+                        "#endif\n"
+                    )
+                    if "PW_RPC_USE_GLOBAL_MUTEX" not in source:
+                        destination.write_text(config + source, encoding="utf-8")
+                    else:
+                        shutil.copy2(cc_file, destination)
+                else:
+                    shutil.copy2(cc_file, destination)
 
     nanopb_rpc_path = PW_ROOT / "pw_rpc" / "nanopb"
     shutil.copytree(nanopb_rpc_path / "public", src_dir, dirs_exist_ok=True)
