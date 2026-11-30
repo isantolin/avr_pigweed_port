@@ -1,8 +1,8 @@
 // File: src/main.cpp
 #include <avr/io.h>
 #include <array>
-#include <stddef.h>
-#include <stdint.h>
+#include <cstddef>
+#include <cstdint>
 #include <util/delay.h>
 
 #include "avr_uart_stream.h"
@@ -16,8 +16,8 @@
 
 namespace {
 
-constexpr uint8_t kTelemetryHdlcAddress = 1;
-constexpr size_t kMaxTelemetryPayloadBytes = 16;
+constexpr std::uint8_t kTelemetryHdlcAddress = 1;
+constexpr std::size_t kMaxTelemetryPayloadBytes = 16;
 
 void InitAdc() {
   // AVcc reference (5V) and default ADC0 channel selected
@@ -26,13 +26,13 @@ void InitAdc() {
   ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 }
 
-// Reads channel ADC0 and returns a pw::Result<uint16_t> without using exceptions
-pw::Result<uint16_t> ReadAdcChannel0() {
+// Reads channel ADC0 and returns a pw::Result<std::uint16_t> without using exceptions
+pw::Result<std::uint16_t> ReadAdcChannel0() {
   ADCSRA |= (1 << ADSC);
   while (ADCSRA & (1 << ADSC)) {
     // Wait for conversion completion
   }
-  const uint16_t value = ADC;
+  const std::uint16_t value = ADC;
   if (value > 1023U) {
     return pw::Status::OutOfRange();
   }
@@ -40,29 +40,29 @@ pw::Result<uint16_t> ReadAdcChannel0() {
 }
 
 // Packs sequence number and ADC reading using pw::varint into a fixed buffer
-pw::Result<size_t> BuildTelemetryPayload(uint16_t sequence,
+pw::Result<std::size_t> BuildTelemetryPayload(std::uint16_t sequence,
                                          pw::ByteSpan payload) {
-  uint16_t adc_sample{};
+  std::uint16_t adc_sample{};
   PW_TRY_ASSIGN(adc_sample, ReadAdcChannel0());
 
   std::array<std::byte, pw::varint::kMaxVarint32SizeBytes> varint_buf{};
-  size_t offset = 0;
+  std::size_t offset = 0;
 
   // Encode sequence number
-  const size_t seq_len = pw::varint::Encode(sequence, varint_buf.data());
+  const std::size_t seq_len = pw::varint::Encode(sequence, varint_buf.data());
   if (offset + seq_len > payload.size()) {
     return pw::Status::ResourceExhausted();
   }
-  for (size_t i = 0; i < seq_len; ++i) {
+  for (std::size_t i = 0; i < seq_len; ++i) {
     payload[offset++] = varint_buf[i];
   }
 
   // Encode ADC value
-  const size_t adc_len = pw::varint::Encode(adc_sample, varint_buf.data());
+  const std::size_t adc_len = pw::varint::Encode(adc_sample, varint_buf.data());
   if (offset + adc_len > payload.size()) {
     return pw::Status::ResourceExhausted();
   }
-  for (size_t i = 0; i < adc_len; ++i) {
+  for (std::size_t i = 0; i < adc_len; ++i) {
     payload[offset++] = varint_buf[i];
   }
 
@@ -78,10 +78,10 @@ int main() {
 
   avr_port::AvrUartStream serial_stream(115200);
   std::array<std::byte, kMaxTelemetryPayloadBytes> packet_payload{};
-  uint16_t sequence_counter = 0;
+  std::uint16_t sequence_counter = 0;
 
   for (;;) {
-    const pw::Result<size_t> payload_len = BuildTelemetryPayload(
+    const pw::Result<std::size_t> payload_len = BuildTelemetryPayload(
         sequence_counter++,
         pw::ByteSpan(packet_payload.data(), packet_payload.size()));
     if (payload_len.ok()) {
