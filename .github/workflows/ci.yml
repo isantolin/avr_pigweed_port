@@ -133,7 +133,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-${{ hashFiles('CMakeLists.txt', 'avr-toolchain.cmake', 'tools/pw_emu_avr/CMakeLists.txt', 'tools/pw_emu_avr/simavr_pty_runner.c') }}
+          key: ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-${{ hashFiles('CMakeLists.txt', 'avr-toolchain.cmake', 'tools/pw_emu_avr/simavr_pty_runner.c') }}
           restore-keys: |
             ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-
 
