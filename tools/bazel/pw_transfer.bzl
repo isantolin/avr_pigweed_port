@@ -39,6 +39,7 @@ cc_library(
         "PW_TRANSFER_COOPERATIVE=1",
         "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
         "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=64",
+        "PW_TRANSFER_COOPERATIVE_TEST=1",
     ],
     deps = [
         "@pigweed//pw_assert:assert",
@@ -96,6 +97,8 @@ def _avr_pigweed_transfer_impl(rctx):
     workspace_root = rctx.path(Label("@@//:MODULE.bazel")).dirname
     pigweed_root = workspace_root.get_child("third_party/pigweed")
     port_root = workspace_root.get_child("third_party/avr_pigweed_port")
+    if not port_root.exists:
+        port_root = workspace_root
     upstream_transfer = pigweed_root.get_child("pw_transfer")
     if not upstream_transfer.exists:
         fail("third_party/pigweed is not checked out; initialize the Pigweed submodule.")
