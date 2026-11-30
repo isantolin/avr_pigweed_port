@@ -12,8 +12,3 @@ cc_library(
     ],
 )
 
-# The same AVR implementation backs both upstream assert and check facades.
-alias(
-    name = "pw_assert_avr_backend",
-    actual = ":pw_assert_avr",
-)
