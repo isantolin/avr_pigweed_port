@@ -43,8 +43,6 @@ pw_py_library(
     imports = ["python"],
     deps = [
         "@pigweed//pw_emu/py:pw_emu",
-        "@pigweed_python_packages//psutil",
-        "@pigweed_python_packages//pyserial",
     ],
 )
 
@@ -65,7 +63,6 @@ pw_py_test(
     deps = [
         ":pw_emu_avr_py",
         "@pigweed//pw_emu/py:pw_emu",
-        "@pigweed_python_packages//pyserial",
     ],
     size = "large",
     timeout = "long",
