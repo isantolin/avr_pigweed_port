@@ -35,6 +35,13 @@ cc_library(
         "-std=gnu99",
         "-DHAVE_LIBELF=1",
         "-pthread",
+        # SimAVR is pinned third-party C code. Keep the repository's global
+        # warnings-as-errors policy, but do not promote known upstream
+        # diagnostics (undefined optional feature macros, signed loop indices,
+        # and intentionally unused callback parameters) to build failures.
+        "-Wno-undef",
+        "-Wno-sign-compare",
+        "-Wno-unused-parameter",
     ],
     deps = ["@libelf_system//:libelf"],
 )
