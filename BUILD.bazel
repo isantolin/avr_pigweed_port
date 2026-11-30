@@ -40,7 +40,7 @@ avr_cc_binary(
     copts = [
         "-std=gnu++17",
         "-DF_CPU=16000000UL",
-                "-DARDUINO=10819",
+        "-DARDUINO=10819",
         "-Os",
         "-ffunction-sections",
         "-fdata-sections",
@@ -164,7 +164,6 @@ avr_cc_binary(
         "-DPW_TRANSFER_COOPERATIVE_TEST=1",
         "-DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
         "-DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
-        "-DPW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS=1",
         "-Os",
         "-ffunction-sections",
         "-fdata-sections",
