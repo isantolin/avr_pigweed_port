@@ -16,8 +16,10 @@ build --cxxopt=-std=c++20
 # rules_m4's pinned gnulib C sources predate the strict Pigweed host toolchain.
 # Scope only these third-party translation units; keep -Werror for our code.
 build --host_per_file_copt=external/rules_m4.*@-Wno-strict-prototypes,-Wno-cast-qual,-Wno-undef,-Wno-unused-parameter,-Wno-implicit-fallthrough
-build --host_per_file_copt=external/zlib.*@-Wno-undef
-build --per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual
+# Pinned zlib intentionally uses switch fall-through; suppress diagnostics only
+# for this third-party source in both host and target configurations.
+build --host_per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implicit-fallthrough
+build --per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implicit-fallthrough
 build --host_cxxopt=-std=c++20
 
 # Select the single supported AVR MCU when building firmware targets.
