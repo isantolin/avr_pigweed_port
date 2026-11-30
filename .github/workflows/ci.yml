@@ -162,8 +162,7 @@ jobs:
       - name: Generate RPC protocol bindings with Bazel
         run: |
           bazel build //tests:rpc_probe_raw_rpc
-          test -s bazel-bin/tests/rpc_probe_raw_rpc.h
-          test -s bazel-bin/tests/rpc_probe_raw_rpc.cc
+          test -s bazel-bin/tests/rpc_probe.raw_rpc.pb.h
 
       - name: Build production firmware with Bazel
         run: |
