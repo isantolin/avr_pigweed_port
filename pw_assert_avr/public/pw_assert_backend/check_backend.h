@@ -7,7 +7,7 @@
 // hardware serial link carries framed HDLC. Keep the failure checks and panic
 // hook, but do not materialize __FILE__ / expression strings in SRAM.
 // Bare-metal builds retain the full diagnostic details.
-#if defined(ARDUINO)
+#if defined(ARDUINO) && !defined(PW_ASSERT_AVR_ENABLE_UART_DIAGNOSTICS)
 #define PW_HANDLE_CRASH(message, ...) \
   pw_assert_avr_HandleFailure(nullptr, __LINE__, nullptr)
 
