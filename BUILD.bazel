@@ -1,4 +1,5 @@
 load("@avr//cc:defs.bzl", "avr_cc_binary")
+load("@rules_python//python:defs.bzl", "py_binary")
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
