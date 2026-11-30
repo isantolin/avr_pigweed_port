@@ -211,7 +211,7 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
      buffer_[current_frame_size_] = new_byte;
    }
  
- -  if (current_frame_size_ >= last_read_bytes_.size()) {
+-  if (current_frame_size_ >= last_read_bytes_.size()) {
 +  if (current_frame_size_ >= sizeof(last_read_bytes_)) {
      // A byte will be ejected. Add it to the running checksum.
      fcs_.Update(last_read_bytes_[last_read_bytes_index_]);
@@ -219,7 +219,7 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
  
    last_read_bytes_[last_read_bytes_index_] = new_byte;
    last_read_bytes_index_ =
- -      (last_read_bytes_index_ + 1) % last_read_bytes_.size();
+-      (last_read_bytes_index_ + 1) % last_read_bytes_.size();
 +      (last_read_bytes_index_ + 1) % sizeof(last_read_bytes_);
  
    // Always increase size: if it is larger than the buffer, overflow occurred.
@@ -232,10 +232,10 @@ diff --git a/pw_hdlc/decoder.cc b/pw_hdlc/decoder.cc
 +  byte fcs_buffer[sizeof(uint32_t)];
    size_t index = last_read_bytes_index_;
  
- -  for (size_t i = 0; i < fcs_buffer.size(); ++i) {
+-  for (size_t i = 0; i < fcs_buffer.size(); ++i) {
 +  for (size_t i = 0; i < sizeof(fcs_buffer); ++i) {
      fcs_buffer[i] = last_read_bytes_[index];
- -    index = (index + 1) % last_read_bytes_.size();
+-    index = (index + 1) % last_read_bytes_.size();
 +    index = (index + 1) % sizeof(last_read_bytes_);
    }
  
