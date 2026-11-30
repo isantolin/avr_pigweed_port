@@ -1061,7 +1061,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
  void TransferThread::Run() {
    // Next event starts freed.
    next_event_ownership_.release();
-@@ -93,6 +94,149 @@ void TransferThread::Run() {
+@@ -93,6 +94,148 @@ void TransferThread::Run() {
      }
    }
  }
@@ -1178,7 +1178,6 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +
 +bool TransferThread::HandleTimeouts() {
 +#if defined(PW_TRANSFER_COOPERATIVE_PROBE_DIAGNOSTICS)
-+  extern "C" void pw_transfer_probe_marker(char marker);
 +#define PW_TRANSFER_TIMEOUT_MARKER(marker) pw_transfer_probe_marker(marker)
 +#else
 +#define PW_TRANSFER_TIMEOUT_MARKER(marker) ((void)0)
