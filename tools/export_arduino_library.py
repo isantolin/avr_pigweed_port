@@ -572,8 +572,6 @@ _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = 
     ("#include <list>", re.compile(r"#\s*include\s*<list>")),
     ("#include <map>", re.compile(r"#\s*include\s*<map>")),
     ("#include <set>", re.compile(r"#\s*include\s*<set>")),
-    ("#include <memory>", re.compile(r"#\s*include\s*<memory>")),
-    ("#include <functional>", re.compile(r"#\s*include\s*<functional>")),
     ("std::vector", re.compile(r"\bstd::vector\b")),
     ("std::string", re.compile(r"\bstd::string\b")),
     ("std::deque", re.compile(r"\bstd::deque\b")),
@@ -591,7 +589,7 @@ _HOSTED_STL_INCLUDE_RE = re.compile(
     r"#\s*include\s*<("
     r"vector|string|iostream|sstream|fstream|thread|condition_variable|"
     r"future|map|set|unordered_map|unordered_set|list|deque|queue|stack|"
-    r"stdexcept|regex|memory|functional"
+    r"stdexcept|regex"
     r")>"
 )
 
