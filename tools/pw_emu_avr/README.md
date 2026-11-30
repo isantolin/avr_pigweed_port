@@ -21,7 +21,7 @@ adapter (`pw_emu_avr`) for the ATmega2560 target.
 
 The host runner and the ATmega2560 test firmware are built by Bazel. The
 AVR compiler is downloaded from the pinned, SHA-256-verified toolchain archive;
-the host runner still links against the Ubuntu image's system SimAVR library.
+SimAVR is built from pinned upstream source by Bazel; ELF parsing still uses the Ubuntu image's system `libelf` development package.
 
 On Debian/Ubuntu, install the host SimAVR development package and GDB:
 
