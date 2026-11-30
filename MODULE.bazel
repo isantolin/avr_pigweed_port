@@ -40,6 +40,8 @@ new_local_repository(
     name = "simavr_system",
     path = "/usr",
     build_file_content = """
+load("@rules_cc//cc:defs.bzl", "cc_import", "cc_library")
+
 cc_import(
     name = "simavr_shared",
     shared_library = "lib/x86_64-linux-gnu/libsimavr.so",
