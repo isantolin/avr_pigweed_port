@@ -301,3 +301,29 @@ avr_cc_binary(
     linkopts = ["-Wl,--gc-sections"],
     deps = ["@avr_libstdcpp//:avr_libstdcpp"],
 )
+
+
+# ELF memory reports are Bazel outputs and are generated from the exact ELF
+# artifacts built by the AVR toolchain. The parser is pure Python; it does not
+# depend on host avr-size or a second compiler/toolchain.
+py_binary(
+    name = "avr_elf_report",
+    srcs = ["tools/ci/avr_elf_report.py"],
+    main = "tools/ci/avr_elf_report.py",
+)
+
+genrule(
+    name = "firmware_memory_report",
+    srcs = [":firmware_mega2560"],
+    tools = [":avr_elf_report"],
+    outs = ["firmware_mega2560_memory.txt"],
+    cmd = "$(location :avr_elf_report) --sram=8192 --limit=6144 --output=$@ $(locations :firmware_mega2560)",
+)
+
+genrule(
+    name = "test_runner_memory_report",
+    srcs = [":test_runner_mega2560"],
+    tools = [":avr_elf_report"],
+    outs = ["test_runner_mega2560_memory.txt"],
+    cmd = "$(location :avr_elf_report) --sram=8192 --limit=8192 --output=$@ $(locations :test_runner_mega2560)",
+)
