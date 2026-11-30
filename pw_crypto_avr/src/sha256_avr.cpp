@@ -32,7 +32,7 @@ const std::array<std::uint32_t, 64> kSha256K SHA256_PROGMEM = {{
     0x391c0cb3UL, 0x4ed8aa4aUL, 0x5b9cca4fUL, 0x682e6ff3UL,
     0x748f82eeUL, 0x78a5636fUL, 0x84c87814UL, 0x8cc70208UL,
     0x90befffaUL, 0xa4506cebUL, 0xbef9a3f7UL, 0xc67178f2UL
-};
+}};
 
 inline std::uint32_t RotR(std::uint32_t x, std::uint8_t n) {
   return (x >> n) | (x << (32 - n));
