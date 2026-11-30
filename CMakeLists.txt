@@ -338,6 +338,13 @@ target_link_libraries(firmware.elf PRIVATE
   pw_hdlc.encoder
 )
 
+# Compile and link an explicit STL probe against the real avr-libstdcpp
+# headers and compiled support sources. It is isolated from production firmware.
+add_executable(avr_libstdcpp_probe.elf EXCLUDE_FROM_ALL
+  tests/avr_libstdcpp_probe.cpp
+)
+target_link_libraries(avr_libstdcpp_probe.elf PRIVATE avr_libstdcpp)
+
 # 6a. Isolated upstream pw_rpc + Pigweed HDLC integration proof.
 # Kept separate from firmware until ingress and streaming tests pass.
 add_executable(pw_rpc_upstream_probe.elf EXCLUDE_FROM_ALL
