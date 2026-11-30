@@ -182,7 +182,7 @@ class HdlcFrameQueue final {
     while (size_ != 0) {
       Frame& frame = frames_[head_];
       const pw::Status status =
-          client.ProcessPacket(pw::ConstByteSpan(frame.data, frame.size));
+          client.ProcessPacket(pw::ConstByteSpan(frame.data.data(), frame.size));
       if (!status.ok()) return status;
       Pop();
     }
@@ -567,7 +567,7 @@ int main() {
   } else if (write_sink.bytes_written() != source_buffer.size()) {
     MarkFailure(success, failure_code, 23);
   } else if (std::memcmp(write_sink.data(),
-                         source_buffer,
+                         source_buffer.data(),
                          source_buffer.size()) != 0) {
     MarkFailure(success, failure_code, 24);
   }
