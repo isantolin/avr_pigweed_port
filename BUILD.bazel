@@ -33,13 +33,13 @@ config_setting(
 avr_cc_binary(
     name = "firmware_mega2560",
     srcs = [
-        "src/avr_stdio_compat.h",
         "src/cxx_abi_stubs.cpp",
         "src/main.cpp",
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-D_GLIBCXX_USE_C99_STDIO=1",
         "-DF_CPU=16000000UL",
                 "-DARDUINO=10819",
         "-Os",
@@ -55,8 +55,6 @@ avr_cc_binary(
         "-Werror",
         "-Wno-conversion",
         "-Wno-pedantic",
-        "-include",
-        "avr_stdio_compat.h",
     ] + select({
         ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
         "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
@@ -91,13 +89,13 @@ avr_cc_binary(
 avr_cc_binary(
     name = "pw_rpc_upstream_probe_mega2560",
     srcs = [
-        "src/avr_stdio_compat.h",
         "src/cxx_abi_stubs.cpp",
         "//tests:pw_rpc_upstream_probe.cpp",
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-D_GLIBCXX_USE_C99_STDIO=1",
         "-DF_CPU=16000000UL",
                 "-DARDUINO=10819",
         "-DPW_RPC_DYNAMIC_ALLOCATION=0",
@@ -114,8 +112,6 @@ avr_cc_binary(
         "-Werror",
         "-Wno-conversion",
         "-Wno-pedantic",
-        "-include",
-        "avr_stdio_compat.h",
     ] + select({
         ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
         "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
@@ -158,13 +154,13 @@ avr_cc_binary(
 avr_cc_binary(
     name = "pw_transfer_upstream_probe_mega2560",
     srcs = [
-        "src/avr_stdio_compat.h",
         "src/cxx_abi_stubs.cpp",
         "//tests:pw_transfer_upstream_probe.cpp",
     ],
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-D_GLIBCXX_USE_C99_STDIO=1",
         "-DF_CPU=16000000UL",
                 "-DARDUINO=10819",
         "-DPW_TRANSFER_COOPERATIVE=1",
@@ -185,8 +181,6 @@ avr_cc_binary(
         "-Werror",
         "-Wno-conversion",
         "-Wno-pedantic",
-        "-include",
-        "avr_stdio_compat.h",
     ] + select({
         ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
         "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
@@ -227,6 +221,7 @@ avr_cc_binary(
     compatible_mcus = ["atmega2560"],
     copts = [
         "-std=gnu++17",
+        "-D_GLIBCXX_USE_C99_STDIO=1",
         "-Os",
         "-fno-exceptions",
         "-fno-rtti",
