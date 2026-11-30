@@ -4,7 +4,6 @@ load("@avr//cc:defs.bzl", "avr_cc_binary")
 exports_files([
     "pigweed.json",
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
-    "patches/0002-avr-pw-metric-no-stl.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
 

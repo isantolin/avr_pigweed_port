@@ -5,7 +5,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PW_ROOT="${ROOT}/third_party/pigweed"
-PATCH_FILE="${ROOT}/patches/0001-avr-pw-transfer-and-protobuf.patch"
 APPLY="${ROOT}/tools/ci/apply_pigweed_patches.py"
 
 # Reset pigweed to clean upstream state
