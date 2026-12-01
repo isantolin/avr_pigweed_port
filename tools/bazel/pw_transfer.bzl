@@ -1,9 +1,8 @@
 """Bazel repository rule exporting the AVR cooperative upstream pw_transfer.
 
-The rule assembles the pinned upstream Pigweed pw_transfer sources, applies the
-AVR port's cooperative execution patch, and exposes the resulting upstream
-implementation as a public cc_library. No transfer implementation is copied
-into the Bridge repository and no wrapper API is introduced.
+The rule exports the cooperative-patched upstream pw_transfer sources from the
+single pinned Pigweed checkout as a public cc_library. The compatibility patch
+is applied once to the submodule before Bazel resolves this repository rule.
 """
 
 _PW_TRANSFER_SOURCES = [
@@ -17,7 +16,6 @@ _PW_TRANSFER_SOURCES = [
     "transfer_thread.cc",
 ]
 
-_PATCH = "patches/0001-avr-pw-transfer-and-protobuf.patch"
 _REGISTRATION_HDR = (
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h"
 )
@@ -38,7 +36,7 @@ cc_library(
     defines = [
         "PW_TRANSFER_COOPERATIVE=1",
         "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
-        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=128",
+        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
     ],
     deps = [
         "@pigweed//pw_assert:assert",
@@ -64,6 +62,51 @@ cc_library(
         "@pigweed//pw_transfer:transfer_pwpb",
         "@pigweed//pw_transfer:transfer_raw_rpc",
         "@pigweed//pw_varint",
+        "@avr_libstdcpp//:avr_libstdcpp",
+    ],
+)
+
+# Test-only variant exposes deterministic queue injection APIs. Production
+# consumers must depend on :pw_transfer, which has no test/fault hooks.
+cc_library(
+    name = "pw_transfer_test",
+    srcs = {transfer_srcs},
+    hdrs = glob(
+        ["pw_transfer/public/pw_transfer/**/*.h"],
+        exclude = ["pw_transfer/public/pw_transfer/internal/config.h"],
+    ),
+    strip_include_prefix = "pw_transfer/public",
+    defines = [
+        "PW_TRANSFER_COOPERATIVE=1",
+        "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
+        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
+        "PW_TRANSFER_COOPERATIVE_TEST=1",
+    ],
+    deps = [
+        "@pigweed//pw_assert:assert",
+        "@pigweed//pw_assert:check",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_containers:intrusive_forward_list",
+        "@pigweed//pw_function",
+        "@pigweed//pw_log",
+        "@pigweed//pw_log:rate_limited",
+        "@pigweed//pw_preprocessor",
+        "@pigweed//pw_protobuf",
+        "@pigweed//pw_result",
+        "@pigweed//pw_rpc:client_server",
+        "@pigweed//pw_rpc:internal_packet_pwpb",
+        "@pigweed//pw_rpc/raw:client_api",
+        "@pigweed//pw_rpc/raw:server_api",
+        "@pigweed//pw_span",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_sync:no_lock",
+        "@pigweed//pw_transfer:config",
+        "@pigweed//pw_transfer:transfer_pwpb",
+        "@pigweed//pw_transfer:transfer_raw_rpc",
+        "@pigweed//pw_varint",
+        "@avr_libstdcpp//:avr_libstdcpp",
     ],
 )
 """
@@ -81,33 +124,25 @@ def _copy_tree(rctx, src, dest):
             else:
                 rctx.file(target, rctx.read(entry), executable = False)
 
-def _pw_transfer_hunks(patch_text):
-    blocks = patch_text.split("\ndiff --git ")
-    kept = []
-    for index, block in enumerate(blocks):
-        body = block if index == 0 else "diff --git " + block
-        if body.startswith("diff --git a/pw_transfer/"):
-            kept.append(body)
-    if not kept:
-        fail("No pw_transfer hunks found in " + _PATCH)
-    return "\n".join(kept) + "\n"
-
 def _avr_pigweed_transfer_impl(rctx):
     workspace_root = rctx.path(Label("@@//:MODULE.bazel")).dirname
     pigweed_root = workspace_root.get_child("third_party/pigweed")
     port_root = workspace_root.get_child("third_party/avr_pigweed_port")
+    if not port_root.exists:
+        port_root = workspace_root
     upstream_transfer = pigweed_root.get_child("pw_transfer")
     if not upstream_transfer.exists:
         fail("third_party/pigweed is not checked out; initialize the Pigweed submodule.")
 
+    # apply_pigweed_patches.py modifies this single pinned checkout before
+    # Bzlmod resolves the repository rule. Never apply the same patch twice.
+    context_source = rctx.read(upstream_transfer.get_child("context.cc"))
+    if "last_chunk_sent_ == Chunk::Type::kStartAck" not in context_source:
+        fail("Run tools/ci/apply_pigweed_patches.py before building AVR pw_transfer.")
+
     for name in _PW_TRANSFER_SOURCES:
         rctx.file("pw_transfer/" + name, rctx.read(upstream_transfer.get_child(name)))
     _copy_tree(rctx, upstream_transfer.get_child("public"), "pw_transfer/public")
-
-    patch_path = port_root.get_child(_PATCH)
-    rctx.file("pw_transfer.patch", _pw_transfer_hunks(rctx.read(patch_path)))
-    rctx.patch("pw_transfer.patch", strip = 1)
-    rctx.delete("pw_transfer.patch")
 
     registration = port_root.get_child(_REGISTRATION_HDR)
     rctx.file(

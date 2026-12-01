@@ -223,8 +223,8 @@ def generate_pw_rpc_packet_header(output_dir: Path) -> Path:
 
 
 def export_library(dest_dir: Path):
-    # CMake probes and Arduino packaging are separate CI steps; ensure the
-    # exact pinned upstream Pigweed source has the reviewed AVR patch applied.
+    # Arduino packaging is separate from the Bazel firmware/probe builds; ensure
+    # the exact pinned upstream Pigweed source has the reviewed AVR patch applied.
     patch_script = REPO_ROOT / "tools" / "ci" / "apply_pigweed_patches.py"
     subprocess.run(
         [sys.executable, str(patch_script)],
@@ -247,7 +247,6 @@ def export_library(dest_dir: Path):
     for f in [
         "PigweedAVR.h",
         "arduino_stream.h",
-        "avr_stdio_compat.h",
         "cxx_abi_stubs.cpp",
     ]:
         shutil.copy2(REPO_ROOT / "src" / f, src_dir / f)
@@ -398,7 +397,24 @@ def export_library(dest_dir: Path):
                 and cc_file.stem not in excluded_source_stems
                 and Path(target_name).stem not in excluded_source_stems
             ):
-                shutil.copy2(cc_file, src_dir / target_name)
+                destination = src_dir / target_name
+                if target_name == "pw_metric_metric_service_pwpb.cpp":
+                    # This generated translation unit includes raw RPC directly,
+                    # without passing through PigweedAVR.h. Apply the same
+                    # single-threaded RPC configuration before any Pigweed
+                    # header so pw_rpc does not select pw_sync's native mutex.
+                    source = cc_file.read_text(encoding="utf-8")
+                    config = (
+                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
+                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
+                        "#endif\n"
+                    )
+                    if "PW_RPC_USE_GLOBAL_MUTEX" not in source:
+                        destination.write_text(config + source, encoding="utf-8")
+                    else:
+                        shutil.copy2(cc_file, destination)
+                else:
+                    shutil.copy2(cc_file, destination)
         for cc_file in (mod_path / "cpp").glob("*.cc"):
             target_name = f"{mod}_{cc_file.stem}.cpp"
             if (
@@ -408,7 +424,23 @@ def export_library(dest_dir: Path):
                 and cc_file.stem not in excluded_source_stems
                 and Path(target_name).stem not in excluded_source_stems
             ):
-                shutil.copy2(cc_file, src_dir / target_name)
+                destination = src_dir / target_name
+                if target_name == "pw_metric_metric_service_pwpb.cpp":
+                    # This generated service includes raw RPC directly. Keep
+                    # its translation unit consistent with the lockless AVR
+                    # RPC configuration used by the exported umbrella header.
+                    source = cc_file.read_text(encoding="utf-8")
+                    config = (
+                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
+                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
+                        "#endif\n"
+                    )
+                    if "PW_RPC_USE_GLOBAL_MUTEX" not in source:
+                        destination.write_text(config + source, encoding="utf-8")
+                    else:
+                        shutil.copy2(cc_file, destination)
+                else:
+                    shutil.copy2(cc_file, destination)
 
     nanopb_rpc_path = PW_ROOT / "pw_rpc" / "nanopb"
     shutil.copytree(nanopb_rpc_path / "public", src_dir, dirs_exist_ok=True)
@@ -418,6 +450,73 @@ def export_library(dest_dir: Path):
     raw_rpc_path = PW_ROOT / "pw_rpc" / "raw"
     shutil.copytree(raw_rpc_path / "public", src_dir, dirs_exist_ok=True)
     shutil.copy2(raw_rpc_path / "method.cc", src_dir / "pw_rpc_raw_method.cpp")
+
+    # Export the upstream bare-metal mutex backend selected for the AVR
+    # (os:none) target. pw_sync:no_lock is only the NoLock utility header; it
+    # is not a mutex backend and does not provide mutex_native.h.
+    sync_backend_root = PW_ROOT / "pw_sync_baremetal"
+    sync_public = sync_backend_root / "public"
+    sync_overrides = sync_backend_root / "public_overrides" / "pw_sync_backend"
+    required_sync_headers = (
+        sync_public / "pw_sync_baremetal" / "mutex_native.h",
+        sync_public / "pw_sync_baremetal" / "mutex_inline.h",
+        sync_overrides / "mutex_native.h",
+        sync_overrides / "mutex_inline.h",
+    )
+    missing_sync_headers = [path for path in required_sync_headers if not path.is_file()]
+    if missing_sync_headers:
+        raise FileNotFoundError(
+            "Pinned upstream pw_sync_baremetal mutex backend is incomplete: "
+            + ", ".join(str(path) for path in missing_sync_headers)
+        )
+    shutil.copytree(sync_public, src_dir, dirs_exist_ok=True)
+    shutil.copytree(
+        sync_backend_root / "public_overrides",
+        src_dir,
+        dirs_exist_ok=True,
+    )
+
+    # Arduino compiles every exported translation unit independently. Several
+    # upstream RPC sources include pw_sync/mutex.h directly, so defining the
+    # lockless single-threaded AVR mode only in PigweedAVR.h (or the generated
+    # metric service) is too late for those translation units. Prefix every
+    # exported source before its first include; the guard preserves explicit
+    # build-system overrides while defaulting the AVR library to no global RPC
+    # mutex, matching the Bazel ATmega2560 platform.
+    rpc_config = (
+        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
+        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
+        "#endif\n"
+    )
+    for source_path in sorted(src_dir.rglob("*.cpp")):
+        source = source_path.read_text(encoding="utf-8")
+        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source.splitlines():
+            source_path.write_text(rpc_config + source, encoding="utf-8")
+
+    # These are the RPC translation units compiled by the Arduino export
+    # probes. Validate the exported artifacts themselves, not just the source
+    # selection above, so a missing or overwritten translation unit is clear.
+    required_rpc_sources = (
+        "pw_rpc_call.cpp",
+        "pw_rpc_client.cpp",
+        "pw_rpc_raw_method.cpp",
+        "pw_metric_metric_service_pwpb.cpp",
+    )
+    for source_name in required_rpc_sources:
+        source_path = src_dir / source_name
+        if not source_path.is_file():
+            raise FileNotFoundError(
+                f"Required upstream RPC translation unit was not exported: {source_path}"
+            )
+        source = source_path.read_text(encoding="utf-8")
+        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source.splitlines():
+            source_path.write_text(rpc_config + source, encoding="utf-8")
+        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source_path.read_text(
+            encoding="utf-8"
+        ).splitlines():
+            raise RuntimeError(
+                f"Failed to apply lockless AVR RPC configuration to {source_path}"
+            )
 
     # Upstream module headers are copied after the first backend pass above.
     # Re-apply the selected AVR backend headers last so Pigweed's generic
@@ -447,9 +546,9 @@ def export_library(dest_dir: Path):
 
     generate_pw_rpc_packet_header(src_dir)
 
-    # pw_transfer's protocol bindings are generated by the CMake build. Search
-    # both build trees because the AVR transfer probe is configured separately
-    # from the main ATmega2560 build.
+    # The export step generates the pw_transfer protocol bindings into its staging
+    # tree. The cooperative source implementation itself must already be the
+    # exact patched pinned upstream Pigweed revision.
     transfer_thread_header = (
         PW_ROOT / "pw_transfer" / "public" / "pw_transfer" / "transfer_thread.h"
     )
@@ -461,8 +560,8 @@ def export_library(dest_dir: Path):
         or "TransferThread::Poll(size_t budget)" not in transfer_thread_source.read_text(encoding="utf-8")
     ):
         raise RuntimeError(
-            "pw_transfer cooperative source patch is missing. Run CMake configure "
-            "with the AVR port before exporting the Arduino library."
+            "pw_transfer cooperative source patch is missing. Run "
+            "tools/ci/apply_pigweed_patches.py before exporting the Arduino library."
         )
 
     # The Bridge uses the upstream stream-backed handlers and does not
@@ -483,6 +582,16 @@ def export_library(dest_dir: Path):
         )
         if fuchsia_include.exists():
             shutil.copytree(fuchsia_include, src_dir, dirs_exist_ok=True)
+
+    # Copy the small compiled avr-libstdcpp support sources as Arduino
+    # translation units. Do not export runtime/new.cpp or runtime/atomic.cpp:
+    # the Bridge remains heap-free and pw_metric_avr owns atomic shims.
+    stdcpp_sources = REPO_ROOT / "third_party" / "avr-libstdcpp" / "src"
+    for source_file in sorted(stdcpp_sources.glob("*.cc")):
+        shutil.copy2(
+            source_file,
+            src_dir / f"avr_libstdcpp_{source_file.stem}.cpp",
+        )
 
     # Copy avr-libstdcpp versioned trees
     for gcc_ver in ["gcc10", "gcc12", "gcc13", "gcc15", "gcc16"]:
@@ -552,13 +661,27 @@ void loop() {
     )
 
 
-_PORT_FORBIDDEN_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("#include <array>", re.compile(r"#\s*include\s*<array>")),
+# Static/fixed-capacity containers are valid on AVR. In particular,
+# std::array and Pigweed's bounded pw::Vector must not be rejected here.
+# Dynamic standard containers remain forbidden in production-owned sources.
+_PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("#include <vector>", re.compile(r"#\s*include\s*<vector>")),
-    ("std::array", re.compile(r"\bstd::array\b")),
+    ("#include <string>", re.compile(r"#\s*include\s*<string>")),
+    ("#include <deque>", re.compile(r"#\s*include\s*<deque>")),
+    ("#include <list>", re.compile(r"#\s*include\s*<list>")),
+    ("#include <map>", re.compile(r"#\s*include\s*<map>")),
+    ("#include <set>", re.compile(r"#\s*include\s*<set>")),
     ("std::vector", re.compile(r"\bstd::vector\b")),
-    ("pw_containers/vector.h", re.compile(r'pw_containers/vector\.h')),
-    ("pw::Vector", re.compile(r"\bpw::Vector\b")),
+    ("std::string", re.compile(r"\bstd::string\b")),
+    ("std::deque", re.compile(r"\bstd::deque\b")),
+    ("std::list", re.compile(r"\bstd::list\b")),
+    ("std::map", re.compile(r"\bstd::map\b")),
+    ("std::set", re.compile(r"\bstd::set\b")),
+    ("std::unordered_map", re.compile(r"\bstd::unordered_map\b")),
+    ("std::unordered_set", re.compile(r"\bstd::unordered_set\b")),
+    ("std::unique_ptr", re.compile(r"\bstd::unique_ptr\b")),
+    ("std::shared_ptr", re.compile(r"\bstd::shared_ptr\b")),
+    ("std::function", re.compile(r"\bstd::function\b")),
 )
 
 _HOSTED_STL_INCLUDE_RE = re.compile(
@@ -576,8 +699,11 @@ def _strip_cpp_comments(text: str) -> str:
 
 
 def audit_export_no_hosted_stl(dest_dir: Path) -> None:
-    """Enforce Option A AVR policy: zero STL containers/pw::Vector in port code,
-    and zero hosted/dynamic STL includes in exported Arduino .cpp translation units."""
+    """Reject heap-backed standard containers and hosted runtime headers.
+
+    Freestanding/fixed-capacity facilities such as std::array and Pigweed's
+    bounded pw::Vector are supported and intentionally allowed.
+    """
     violations: list[str] = []
 
     port_owned_files = (
@@ -597,7 +723,7 @@ def audit_export_no_hosted_stl(dest_dir: Path) -> None:
             continue
         cleaned = _strip_cpp_comments(path.read_text(encoding="utf-8", errors="ignore"))
         for lineno, line in enumerate(cleaned.splitlines(), start=1):
-            for label, pattern in _PORT_FORBIDDEN_STL_PATTERNS:
+            for label, pattern in _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS:
                 if pattern.search(line):
                     violations.append(f"{path}:{lineno}: forbidden AVR port token '{label}'")
 

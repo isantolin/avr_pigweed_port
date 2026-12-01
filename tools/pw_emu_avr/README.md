@@ -1,7 +1,7 @@
 # AVR simulator backend for `pw_emu`
 
 This directory contains the host-side `libsimavr` runner and Pigweed `pw_emu`
-adapter (`pw_emu_avr`) for AVR targets.
+adapter (`pw_emu_avr`) for the ATmega2560 target.
 
 ## Boundary
 
@@ -19,19 +19,26 @@ adapter (`pw_emu_avr`) for AVR targets.
 
 ## Build
 
-On Debian/Ubuntu:
+The host runner, SimAVR, ELF parser, and ATmega2560 test firmware are built by Bazel. The AVR compiler, binutils, and AVR-LibC are resolved through the pinned BCR `toolchains_avr` module; elfutils supplies the host ELF parser as a Bazel dependency. The runner no longer requires host `libelf-dev` or a separately installed SimAVR development package.
+
+For optional interactive GDB sessions, install `gdb-avr` on the host.
+
+From the repository root:
 
 ```sh
-sudo apt-get install libsimavr-dev cmake build-essential gdb-avr
-cmake -S tools/pw_emu_avr -B build/pw_emu_avr
-cmake --build build/pw_emu_avr
+bazel build //tools/pw_emu_avr:simavr_pty_runner\nbazel build --platforms=//:atmega2560 //tools/pw_emu_avr:test_firmware_mega2560
+bazel test //tools/pw_emu_avr:simavr_integration_test --test_output=errors
 ```
+
+The resulting files are
+`bazel-bin/tools/pw_emu_avr/simavr_pty_runner` and
+`bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf` and `bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.hex`.
 
 ## Run standalone
 
 ```sh
-build/pw_emu_avr/simavr_pty_runner \
-  --firmware build/test_runner.elf \
+bazel-bin/tools/pw_emu_avr/simavr_pty_runner \
+  --firmware bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf \
   --mcu atmega2560 \
   --frequency 16000000 \
   --uart-channel uart0:0:pty \
@@ -52,9 +59,13 @@ shutdown and atomic `--diagnostics-file` emission.
 ## `pw_emu` integration
 
 The repository registers `simavr` in the root `pigweed.json` and provides the
-Python package at `tools/pw_emu_avr/python/pw_emu_avr`.
+Python adapter as `//tools/pw_emu_avr:pw_emu_avr_py`. The host runner, firmware,
+and complete integration suite are Bazel targets; CI executes the suite through
+`pw_py_test`. The test target supplies the runner and firmware paths through
+Bazel runfiles.
 
-Install the pinned Pigweed environment packages and the local adapter:
+For interactive use of the `pw_emu` CLI outside Bazel, install the pinned
+Pigweed environment packages and the local adapter:
 
 ```sh
 python3 -m pip install -e third_party/pigweed/pw_env_setup/py
@@ -63,19 +74,20 @@ python3 -m pip install -e third_party/pigweed/pw_emu/py
 python3 -m pip install --no-build-isolation --no-deps -e tools/pw_emu_avr
 ```
 
-Launch an ELF through the standard `pw_emu` frontend or CLI:
+Launch an ELF through the standard `pw_emu` frontend or CLI. The root config
+resolves the runner from `PW_EMU_AVR_RUNNER`:
 
 ```sh
-pw emu start --file build/test_runner.elf --pause atmega2560
+export PW_EMU_AVR_RUNNER="$PWD/bazel-bin/tools/pw_emu_avr/simavr_pty_runner"
+pw emu start --file bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf --pause atmega2560
 pw emu prop-get /cpu mcu
 pw emu resume
 pw emu term uart0
-pw emu gdb -e build/test_runner.elf
+pw emu gdb -e bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf
 pw emu stop
 ```
 
-Configured targets in `tools/pw_emu_avr/targets.json`: `atmega328p`,
-`atmega2560`, `atmega1284p`, and `atmega32u4`.
+The only configured simulator target in `tools/pw_emu_avr/targets.json` is `atmega2560`.
 
 > Note on multi-emulator `pigweed.json` configurations: upstream
 > `pw_emu.core.Config` merges top-level `emulators` shallowly. Projects using

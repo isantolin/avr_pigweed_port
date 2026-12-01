@@ -1,0 +1,18 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "pw_crypto_avr",
+    srcs = ["src/sha256_avr.cpp"],
+    hdrs = glob(["public/**/*.h"]),
+    includes = ["public"],
+    deps = [
+        "@pigweed_pw_crypto//:headers",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_log",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+        "@avr_libstdcpp//:avr_libstdcpp",
+    ],
+)

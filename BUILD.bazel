@@ -1,5 +1,330 @@
+load("@avr//cc:defs.bzl", "avr_cc_binary")
+load("@rules_python//python:defs.bzl", "py_binary")
+
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
+    "pigweed.json",
     "patches/0001-avr-pw-transfer-and-protobuf.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
 ])
+
+# The AVR platform is explicit and intentionally restricted to the supported MCU.
+platform(
+    name = "atmega2560",
+    constraint_values = [
+        "@avr//avr/platform:cpu_avr",
+        "@avr//avr/platform:os_none",
+        "@avr//avr/platform:atmega2560",
+        "@pigweed//pw_rpc:use_global_mutex_false",
+        "@pigweed//pw_rpc:yield_mode_busy_loop",
+    ],
+)
+
+# Select the CRC implementation through a Bazel build define so the same
+# production target is compiled independently in both CI matrix variants.
+config_setting(
+    name = "crc32_1bits",
+    define_values = {"AVR_CRC32_IMPL": "PW_CHECKSUM_CRC32_1BITS"},
+)
+
+# Production telemetry firmware. This is the first production C/C++ target
+# migrated from the root CMake graph to the registered toolchains_avr
+# toolchain. The explicit Mega platform selects ATmega2560 and the rule emits
+# the ELF/HEX outputs without invoking avr-g++ or CMake from a shell action.
+avr_cc_binary(
+    name = "firmware_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "src/main.cpp",
+        "src/avr_uart_stream.h",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++20",
+        "-DF_CPU=16000000UL",
+        "-DARDUINO=10819",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_checksum",
+        "@pigweed//pw_containers:vector",
+        "@pigweed//pw_hdlc:pw_hdlc",
+        "@pigweed//pw_result",
+        "@pigweed//pw_span",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_varint",
+        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert:check_backend_impl",
+        "@pigweed//pw_log:backend_impl",
+        "@pigweed//pw_build:default_link_extra_lib",
+        "@avr_libstdcpp//:avr_libstdcpp",
+    ],
+)
+
+# ATmega2560 upstream pw_rpc + HDLC integration probe. Generated service
+# bindings are a declared dependency, not a CMake side effect.
+avr_cc_binary(
+    name = "pw_rpc_upstream_probe_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "//tests:pw_rpc_upstream_probe.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++20",
+        "-DF_CPU=16000000UL",
+                "-DARDUINO=10819",
+        "-DPW_RPC_DYNAMIC_ALLOCATION=0",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "//tests:rpc_probe_raw_rpc",
+        "//pw_metric_avr:pw_metric_avr",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_function",
+        "@pigweed//pw_hdlc:rpc_channel_output",
+        "@pigweed//pw_hdlc:pw_hdlc",
+        "@pigweed//pw_metric:metric",
+        "@pigweed//pw_metric:metric_service_pwpb",
+        "@pigweed//pw_protobuf",
+        "@pigweed//pw_rpc",
+        "@pigweed//pw_rpc:client_server",
+        "@pigweed//pw_rpc/raw:client_api",
+        "@pigweed//pw_rpc/raw:server_api",
+        "@pigweed//pw_span",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_sync:no_lock",
+        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert:check_backend_impl",
+        "@pigweed//pw_log:backend_impl",
+        "@pigweed//pw_build:default_link_extra_lib",
+        "@avr_libstdcpp//:avr_libstdcpp",
+    ],
+)
+
+# Cooperative upstream pw_transfer integration probe. The repository rule
+# compiles the pinned Pigweed sources with the reviewed AVR cooperative patch.
+avr_cc_binary(
+    name = "pw_transfer_upstream_probe_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "//tests:pw_transfer_upstream_probe.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++20",
+        "-DF_CPU=16000000UL",
+                "-DARDUINO=10819",
+        "-DPW_TRANSFER_COOPERATIVE=1",
+        "-DPW_TRANSFER_COOPERATIVE_TEST=1",
+        "-DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
+        "-DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "@avr_pw_transfer//:pw_transfer_test",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "@pigweed//pw_hdlc:rpc_channel_output",
+        "@pigweed//pw_hdlc:pw_hdlc",
+        "@pigweed//pw_rpc:client_server",
+        "@pigweed//pw_rpc/raw:client_api",
+        "@pigweed//pw_rpc/raw:server_api",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_sync:no_lock",
+        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert:check_backend_impl",
+        "@pigweed//pw_log:backend_impl",
+        "@pigweed//pw_build:default_link_extra_lib",
+        "@avr_libstdcpp//:avr_libstdcpp",
+    ],
+)
+
+
+# Full on-device module suite. This is the Bazel replacement for the
+# CMake test_runner.elf target; it links the same production AVR backends and
+# upstream Pigweed libraries used by the firmware.
+avr_cc_binary(
+    name = "test_runner_mega2560",
+    srcs = [
+        "src/cxx_abi_stubs.cpp",
+        "//tests:test_runner.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++20",
+        "-DF_CPU=16000000UL",
+        "-DARDUINO=10819",
+        "-DPW_RPC_DYNAMIC_ALLOCATION=0",
+        "-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256",
+        "-Os",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-flto",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-fno-use-cxa-atexit",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-conversion",
+        "-Wno-pedantic",
+    ] + select({
+        ":crc32_1bits": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_1BITS"],
+        "//conditions:default": ["-DPW_CHECKSUM_CRC32_DEFAULT_IMPL=PW_CHECKSUM_CRC32_4BITS"],
+    }),
+    includes = [
+        "src",
+    ],
+    linkopts = [
+        "-Wl,--gc-sections",
+        "-flto",
+    ],
+    deps = [
+        "@avr_libstdcpp//:avr_libstdcpp",
+        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert:check_backend_impl",
+        "@pigweed//pw_base64",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_checksum",
+        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_containers:vector",
+        "@pigweed//pw_function",
+        "@pigweed//pw_hdlc:pw_hdlc",
+        "@pigweed//pw_metric:metric",
+        "@pigweed//pw_result",
+        "@pigweed//pw_span",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+        "@pigweed//pw_string",
+        "@pigweed//pw_tokenizer",
+        "@pigweed//pw_varint",
+        "//pw_assert_avr:pw_assert_avr",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "//pw_crypto_avr:pw_crypto_avr",
+        "//pw_metric_avr:pw_metric_avr",
+        "@pigweed_pw_ring_buffer//:pw_ring_buffer",
+        "@pigweed//pw_log:backend_impl",
+        "@pigweed//pw_build:default_link_extra_lib",
+    ],
+)
+
+# Compile and link a minimal set of real libstdc++ APIs with the pinned GCC 15.2
+# AVR toolchain. This target is intentionally isolated from Pigweed until it
+# proves the selected headers and ABI are usable on ATmega2560.
+avr_cc_binary(
+    name = "avr_stdlib_probe_mega2560",
+    srcs = ["//tests:avr_stdlib_probe.cpp"],
+    compatible_mcus = ["atmega2560"],
+    copts = [
+        "-std=gnu++20",
+        "-Os",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-fno-threadsafe-statics",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    linkopts = ["-Wl,--gc-sections"],
+    deps = ["@avr_libstdcpp//:avr_libstdcpp"],
+)
+
+
+# ELF memory reports are Bazel outputs and are generated from the exact ELF
+# artifacts built by the AVR toolchain. The parser is pure Python; it does not
+# depend on host avr-size or a second compiler/toolchain.
+py_binary(
+    name = "avr_elf_report",
+    srcs = ["tools/ci/avr_elf_report.py"],
+    main = "tools/ci/avr_elf_report.py",
+)
+
+genrule(
+    name = "firmware_memory_report",
+    srcs = [":firmware_mega2560"],
+    tools = [":avr_elf_report"],
+    outs = ["firmware_mega2560_memory.txt"],
+    cmd = "$(location :avr_elf_report) --sram=8192 --limit=6144 --output=$@ $(locations :firmware_mega2560)",
+)
+
+genrule(
+    name = "test_runner_memory_report",
+    srcs = [":test_runner_mega2560"],
+    tools = [":avr_elf_report"],
+    outs = ["test_runner_mega2560_memory.txt"],
+    cmd = "$(location :avr_elf_report) --sram=8192 --limit=8192 --output=$@ $(locations :test_runner_mega2560)",
+)

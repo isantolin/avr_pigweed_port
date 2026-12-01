@@ -1,27 +1,3 @@
-diff --git a/pw_bytes/public/pw_bytes/span.h b/pw_bytes/public/pw_bytes/span.h
-index 506849f9e4f13ebd04c875cd953fdd3f39d9fa2d..2a2d6c935ce7445bb03e512c4c4552916645ad91 100644
---- a/pw_bytes/public/pw_bytes/span.h
-+++ b/pw_bytes/public/pw_bytes/span.h
-@@ -16,6 +16,19 @@
- #include <cstddef>
- #include <memory>
- #include <type_traits>
-+#if !defined(__clang__) && defined(__GNUC__) && (__GNUC__ < 8)
-+#ifndef _PW_HAS_UNIQUE_OBJECT_REPRESENTATIONS_V_DEFINED
-+#define _PW_HAS_UNIQUE_OBJECT_REPRESENTATIONS_V_DEFINED
-+namespace std {
-+template <typename T>
-+// GCC < 8 does not provide this C++17 trait. Report false rather than
-+// approximating it with is_trivially_copyable: the two properties differ.
-+// False is conservative and only disables optimizations that require the trait.
-+constexpr bool has_unique_object_representations_v = false;
-+} // namespace std
-+#endif
-+#endif
-+
- 
- #include "pw_span/span.h"
- 
 diff --git a/pw_checksum/public/pw_checksum/internal/config.h b/pw_checksum/public/pw_checksum/internal/config.h
 index f35d28a4323477705a98036fd0a01c77644060fa..7a8e27bb89df82b3724404f190ea63d10ef70992 100644
 --- a/pw_checksum/public/pw_checksum/internal/config.h
@@ -52,28 +28,6 @@ index c0087d4e64fe70dfe63011ce98c588108aeb1e60..e9b979a1a1626ec35cd02b45a12f8847
  class GenericIntrusiveQueue;
  
  /// Base class for items that can be included in intrusive lists.
-diff --git a/pw_containers/public/pw_containers/vector.h b/pw_containers/public/pw_containers/vector.h
-index 2656395d8a5d72302452c7215ddaa95167b08159..3f2e831e537698500df8dd149cab5b5aa954d38c 100644
---- a/pw_containers/public/pw_containers/vector.h
-+++ b/pw_containers/public/pw_containers/vector.h
-@@ -171,7 +171,7 @@ struct VectorStorage<T, kMaxSize, true>
-   using Base = Vector<T, vector_impl::kGeneric>;
- 
-  protected:
--  VectorStorage() : Base(kMaxSize) {}
-+  VectorStorage() noexcept : Base(kMaxSize) {}
- 
-   constexpr VectorStorage(ConstexprTag /*constexpr_tag*/)
-       : Base(kMaxSize), array_{} {}
-@@ -223,7 +223,7 @@ struct VectorStorage<T, kMaxSize, false>
-   }
- 
-  protected:
--  VectorStorage() : Base(kMaxSize) {}
-+  VectorStorage() noexcept : Base(kMaxSize) {}
- 
-   constexpr VectorStorage(ConstexprTag /*constexpr_tag*/)
-       : Base(kMaxSize), array_{} {}
 diff --git a/pw_protobuf/public/pw_protobuf/buffer_encoder.h b/pw_protobuf/public/pw_protobuf/buffer_encoder.h
 index 9a9a0c7212c5d4889260f51276da27551860d926..b16b17a602e068cc2403f6cbed61d90ef6ad48fc 100644
 --- a/pw_protobuf/public/pw_protobuf/buffer_encoder.h
@@ -186,7 +140,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
        : status_(OkStatus()),
          write_when_empty_(true),
          parent_(nullptr),
-@@ -638,20 +640,32 @@ class StreamEncoder {
+@@ -638,20 +640,30 @@ class StreamEncoder {
    ///
    /// @pre Encoder has no active child encoder.
    Status WriteDouble(uint32_t field_number, double value) {
@@ -198,11 +152,9 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
 -    std::array<std::byte, sizeof(value)> data =
 -        bytes::CopyInOrder(endian::little, integral_value);
 -    return WriteFixed(field_number, data);
-+    std::byte data[sizeof(value)];
-+    for (size_t i = 0; i < sizeof(value); ++i) {
-+      data[i] = static_cast<std::byte>((integral_value >> (8U * i)) & 0xffU);
-+    }
-+    return WriteFixed(field_number, span<const std::byte>(data, sizeof(data)));
++    std::array<std::byte, sizeof(value)> data =
++        bytes::CopyInOrder(endian::little, integral_value);
++    return WriteFixed(field_number, data);
 +#else
 +    (void)field_number;
 +    (void)value;
@@ -225,7 +177,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
    }
  
    /// Writes a repeated `double` field using packed encoding.
-@@ -659,9 +671,15 @@ class StreamEncoder {
+@@ -659,9 +669,15 @@ class StreamEncoder {
    /// @pre Encoder has no active child encoder.
    Status WriteRepeatedDouble(uint32_t field_number,
                               const pw::Vector<double>& values) {
@@ -244,7 +196,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
    }
  
    /// Writes a proto `bytes` field as a key-value pair. This can also be used to
-@@ -787,7 +805,7 @@ class StreamEncoder {
+@@ -787,7 +803,7 @@ class StreamEncoder {
    struct NestedCountingEncoderTag {};
  
    // Constructor for MemoryEncoder.
@@ -253,7 +205,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
        : status_(OkStatus()),
          write_when_empty_(true),
          parent_(nullptr),
-@@ -798,9 +816,9 @@ class StreamEncoder {
+@@ -798,9 +814,9 @@ class StreamEncoder {
  
    // If this encoder was spawned from a failed encoder, it also starts in a
    // failed state.
@@ -266,7 +218,7 @@ index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46
        : status_(parent.status_),
          write_when_empty_(write_when_empty),
          parent_(&parent),
-@@ -1055,7 +1073,7 @@ class MemoryEncoder : public StreamEncoder {
+@@ -1055,7 +1071,7 @@ class MemoryEncoder : public StreamEncoder {
    /// Constructs a `MemoryEncoder` targeting the `dest` buffer.
    ///
    /// @param[in] dest The destination buffer for serialized protobuf data.
@@ -477,47 +429,6 @@ index 83ae23de452b392d49b97ed38339619278cabc1e..df10593972fc5f65eaef5f4b4f202870
          const bool callback_replaced = proto_on_next != nullptr;
          if (active_locked() && id() == original_id && !callback_replaced) {
            restore_on_next(std::move(proto_on_next_local));
-diff --git a/pw_rpc/public/pw_rpc/internal/config.h b/pw_rpc/public/pw_rpc/internal/config.h
-index 74f4ed0f86cfff85d5661f216319edf4d484ada1..ce44d2c9a7a737d16529976e5c2b24531548ee9e 100644
---- a/pw_rpc/public/pw_rpc/internal/config.h
-+++ b/pw_rpc/public/pw_rpc/internal/config.h
-@@ -88,7 +88,7 @@
- ///   - `@pigweed//pw_rpc:use_global_mutex_true` (the default)
- ///   - `@pigweed//pw_rpc:use_global_mutex_false`
- #ifndef PW_RPC_USE_GLOBAL_MUTEX
--#define PW_RPC_USE_GLOBAL_MUTEX 1
-+#define PW_RPC_USE_GLOBAL_MUTEX 0
- #endif  // PW_RPC_USE_GLOBAL_MUTEX
- 
- /// pw_rpc must yield the current thread when waiting for a callback to complete
-@@ -280,7 +280,11 @@ static_assert(
- /// packet size and for `pw::rpc::MaxSafePayloadSize()`. It is also used by test
- /// helpers that allocate RPC encoding buffers.
- #ifndef PW_RPC_ENCODING_BUFFER_SIZE_BYTES
-+#if defined(__AVR__) || defined(ARDUINO_ARCH_AVR)
-+#define PW_RPC_ENCODING_BUFFER_SIZE_BYTES 256
-+#else
- #define PW_RPC_ENCODING_BUFFER_SIZE_BYTES 512
-+#endif
- #endif  // PW_RPC_ENCODING_BUFFER_SIZE_BYTES
- 
- /// The log level to use for this module. Logs below this level are omitted.
-diff --git a/pw_rpc/py/pw_rpc/__init__.py b/pw_rpc/py/pw_rpc/__init__.py
-index 45948b19b214ab30cb1b1fbbf7f90445aa81fc7b..d168f20414838fc6ad689336c37d0df6b39c2860 100644
---- a/pw_rpc/py/pw_rpc/__init__.py
-+++ b/pw_rpc/py/pw_rpc/__init__.py
-@@ -17,5 +17,11 @@ from pkgutil import extend_path  # type: ignore
- 
- __path__ = extend_path(__path__, __name__)  # type: ignore
- 
-+from pkgutil import extend_path
-+
-+# Generated pw_rpc.protos Python modules live in a sibling build directory.
-+# Extend this package so pw_rpc.internal.packet_pb2 is importable by protoc.
-+__path__ = extend_path(__path__, __name__)
-+
- from pw_rpc.client import Client
- from pw_rpc.descriptors import Channel, ChannelManipulator
 diff --git a/pw_stream/memory_stream.cc b/pw_stream/memory_stream.cc
 index 1a0de5181d21ba49108c09c56f1da96841bf7f45..73cb870fb989ec4c9b090f31bf8ba4eae28b7b86 100644
 --- a/pw_stream/memory_stream.cc
@@ -532,23 +443,6 @@ index 1a0de5181d21ba49108c09c56f1da96841bf7f45..73cb870fb989ec4c9b090f31bf8ba4ea
  
  #include <cstddef>
  #include <cstring>
-diff --git a/pw_stream/public/pw_stream/null_stream.h b/pw_stream/public/pw_stream/null_stream.h
-index 40cdf4dc1ed1e279eeaf4f21d81a145392c2425f..a39f1f01bfc799ae50bbaba8e4ff59651209f372 100644
---- a/pw_stream/public/pw_stream/null_stream.h
-+++ b/pw_stream/public/pw_stream/null_stream.h
-@@ -33,7 +33,12 @@ class NullStream final : public SeekableReaderWriter {
-   // Gives access to a global NullStream instance. It is not necessary to have
-   // multiple NullStream instances since they have no state and do nothing.
-   static NullStream& Instance() {
-+#if (defined(__cpp_constinit) && __cpp_constinit >= 201907L) || \
-+    defined(__clang__) || (defined(__GNUC__) && __GNUC__ >= 10)
-     PW_CONSTINIT static NullStream stream;
-+#else
-+    static NullStream stream;
-+#endif
-     return stream;
-   }
- 
 diff --git a/pw_tokenizer/public/pw_tokenizer/encode_args.h b/pw_tokenizer/public/pw_tokenizer/encode_args.h
 index a6dfddd4a72a3bb514a8a7b730b4bc1863b1c7f2..1ddf420c9132382dbe237eb599fafc868e2f3780 100644
 --- a/pw_tokenizer/public/pw_tokenizer/encode_args.h
@@ -791,10 +685,11 @@ diff --git a/pw_transfer/public/pw_transfer/transfer_thread.h b/pw_transfer/publ
 index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d96a1437ec 100644
 --- a/pw_transfer/public/pw_transfer/transfer_thread.h
 +++ b/pw_transfer/public/pw_transfer/transfer_thread.h
-@@ -21,10 +21,28 @@
+@@ -21,10 +21,29 @@
  #include "pw_function/function.h"
  #include "pw_rpc/raw/client_reader_writer.h"
  #include "pw_rpc/raw/server_reader_writer.h"
++#include <array>
 +#include <cstddef>
 +#include <cstring>
 +
@@ -820,7 +715,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
  #include "pw_transfer/handler.h"
  #include "pw_transfer/internal/client_context.h"
  #include "pw_transfer/internal/config.h"
-@@ -38,7 +57,11 @@ class Client;
+@@ -38,7 +58,11 @@ class Client;
  
  namespace internal {
  
@@ -833,7 +728,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
   public:
    TransferThread(span<ClientContext> client_transfers,
                   span<ServerContext> server_transfers,
-@@ -243,14 +266,79 @@ class TransferThread : public thread::ThreadCore {
+@@ -243,14 +267,79 @@ class TransferThread : public thread::ThreadCore {
  
    size_t max_chunk_size() const { return chunk_buffer_.size(); }
  
@@ -913,7 +808,7 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
    }
  
    // For testing only: simulates a timeout event for a client transfer.
-@@ -332,18 +420,83 @@ class TransferThread : public thread::ThreadCore {
+@@ -332,18 +421,83 @@ class TransferThread : public thread::ThreadCore {
  
    const ByteSpan& encode_buffer() const { return encode_buffer_; }
  
@@ -962,12 +857,12 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
 +      return;
 +    }
 +    if (chunk_size != 0) {
-+      std::memcpy(slot.chunk_storage, chunk_data, chunk_size);
++      std::memcpy(slot.chunk_storage.data(), chunk_data, chunk_size);
 +      if (slot.event.type == EventType::kClientChunk ||
 +          slot.event.type == EventType::kServerChunk) {
-+        slot.event.chunk.data = slot.chunk_storage;
++        slot.event.chunk.data = slot.chunk_storage.data();
 +      } else {
-+        slot.event.new_transfer.raw_chunk_data = slot.chunk_storage;
++        slot.event.new_transfer.raw_chunk_data = slot.chunk_storage.data();
 +      }
 +    }
 +    event_queue_tail_ =
@@ -998,18 +893,18 @@ index 550ac84e290f19ede4ad18a6ab42e7a636d8163c..584f873380f5130c8a6df0c2d45936d9
    }
  
    // Returns the earliest timeout among all active transfers, if any.
-@@ -391,8 +544,29 @@ class TransferThread : public thread::ThreadCore {
+@@ -391,8 +545,29 @@ class TransferThread : public thread::ThreadCore {
  
    void GetResourceState(uint32_t resource_id);
  
 +#if defined(PW_TRANSFER_COOPERATIVE)
 +  struct CooperativeEventSlot {
 +    Event event{};
-+    std::byte chunk_storage[PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE]{};
++    std::array<std::byte, PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE> chunk_storage{};
 +  };
 +  static_assert(PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY >= 2,
 +                "The cooperative event queue must have at least two slots");
-+  CooperativeEventSlot event_queue_[PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY]{};
++  std::array<CooperativeEventSlot, PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY> event_queue_{};
 +  size_t event_queue_head_ = 0;
 +  size_t event_queue_tail_ = 0;
 +  size_t event_queue_size_ = 0;
@@ -1134,10 +1029,10 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +    // pointers to the detached local slot before the ring slot is reused.
 +    if (current.event.type == EventType::kClientChunk ||
 +        current.event.type == EventType::kServerChunk) {
-+      current.event.chunk.data = current.chunk_storage;
++      current.event.chunk.data = current.chunk_storage.data();
 +    } else if (current.event.type == EventType::kNewClientTransfer ||
 +               current.event.type == EventType::kNewServerTransfer) {
-+      current.event.new_transfer.raw_chunk_data = current.chunk_storage;
++      current.event.new_transfer.raw_chunk_data = current.chunk_storage.data();
 +    }
 +    HandleEvent(current.event);
 +    ++processed;
@@ -1213,10 +1108,10 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
 +    const CooperativeRole requested_role =
 +        is_client_transfer ? CooperativeRole::kClient
 +                           : CooperativeRole::kServer;
-+    if (cooperative_role_ != CooperativeRole::kIdle &&
-+        (cooperative_role_ != requested_role ||
-+         cooperative_session_id_ != session_id ||
-+         cooperative_start_pending_)) {
++    // A cooperative thread may own client and server contexts at the
++    // same time. Only reject a second start while another start event is
++    // still staged in the single producer slot.
++    if (cooperative_start_pending_) {
 +      if (is_client_transfer) {
 +        if (staged_on_completion_) {
 +          staged_on_completion_(Status::Unavailable());
@@ -1552,59 +1447,3 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..bda6fa1172c944d541d6ae05c531ace6
  }
  
  rpc::Writer& TransferThread::stream_for(TransferStream stream) {
-diff --git a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-index 37f0de1cc47de16249aed698fa01e3ea736732dd..900b2a3e3393c550965735ccdc4bc24ad922f56d 100644
---- a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-+++ b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/bit.h
-@@ -10,6 +10,19 @@
- #include <cstring>
- #include <limits>
- #include <type_traits>
-+#if !defined(__clang__) && defined(__GNUC__) && (__GNUC__ < 8)
-+#ifndef _PW_HAS_UNIQUE_OBJECT_REPRESENTATIONS_V_DEFINED
-+#define _PW_HAS_UNIQUE_OBJECT_REPRESENTATIONS_V_DEFINED
-+namespace std {
-+template <typename T>
-+// GCC < 8 does not provide this C++17 trait. Report false rather than
-+// approximating it with is_trivially_copyable: the two properties differ.
-+// False is conservative and only disables optimizations that require the trait.
-+constexpr bool has_unique_object_representations_v = false;
-+} // namespace std
-+#endif
-+#endif
-+
- 
- #include "internal/bit.h"
- #include "memory.h"
-@@ -173,7 +186,7 @@ using std::endian;
- 
- #else  // Provide polyfill for endian enum.
- 
--enum class endian {
-+enum class endian : std::uint32_t {
-   little = 0x11771E,
-   big = 0xB16,
-   native = internal::native_endianess<little, big>(),
-diff --git a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h
-index 62f046a747c3473844752a67d0f15f53d4220bf2..079d488eca689b51057f593f889e05d11061f5f4 100644
---- a/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h
-+++ b/third_party/fuchsia/repo/sdk/lib/stdcompat/include/lib/stdcompat/internal/bit.h
-@@ -5,6 +5,7 @@
- #ifndef LIB_STDCOMPAT_INTERNAL_BIT_H_
- #define LIB_STDCOMPAT_INTERNAL_BIT_H_
- 
-+#include <cstdint>
- #include <limits>
- #include <type_traits>
- 
-@@ -212,8 +213,8 @@ constexpr std::enable_if_t<is_bit_type<T>::value, T> bit_floor(T value) {
-   return value == 0 ? 0 : static_cast<T>(T(1) << (static_cast<T>(bit_width(value)) - T(1)));
- }
- 
--template <unsigned little, unsigned big>
--constexpr unsigned native_endianess() {
-+template <std::uint32_t little, std::uint32_t big>
-+constexpr std::uint32_t native_endianess() {
-   auto curr = __BYTE_ORDER__;
-   if (curr == __ORDER_LITTLE_ENDIAN__) {
-     return little;

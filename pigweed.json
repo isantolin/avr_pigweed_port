@@ -8,7 +8,7 @@
         }
       },
       "simavr": {
-        "executable": "bazel-bin/tools/pw_emu_avr/simavr_pty_runner",
+        "executable": "$pw_env{PW_EMU_AVR_RUNNER}",
         "channels": {
           "type": "pty",
           "gdb": {

@@ -9,7 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # 1. CRC-32 algorithm selection for pw_checksum / pw_hdlc on AVR:
 #    - PW_CHECKSUM_CRC32_4BITS : 16-entry table (64 B). Saves 960 B of SRAM and 960 B of Flash.
 #    - PW_CHECKSUM_CRC32_1BITS : No table (0 B). Saves 1024 B of SRAM and ~976 B of Flash.
-#    - PW_CHECKSUM_CRC32_8BITS : 256-entry table (1024 B). Not recommended on ATmega328P.
+#    - PW_CHECKSUM_CRC32_8BITS : 256-entry table (1024 B). Not recommended on ATmega2560 because of its 1 KiB lookup table.
 set(AVR_CRC32_IMPL "PW_CHECKSUM_CRC32_4BITS" CACHE STRING
     "CRC32 variant for pw_checksum (PW_CHECKSUM_CRC32_4BITS or PW_CHECKSUM_CRC32_1BITS)")
 
@@ -18,10 +18,24 @@ set(AVR_CRC32_IMPL "PW_CHECKSUM_CRC32_4BITS" CACHE STRING
 add_compile_definitions(PW_CHECKSUM_CRC32_DEFAULT_IMPL=${AVR_CRC32_IMPL})
 add_compile_definitions(__cpp_lib_endian=201907L)
 add_compile_definitions(PW_RPC_DYNAMIC_ALLOCATION=0)
+add_compile_definitions(PW_RPC_ENCODING_BUFFER_SIZE_BYTES=256)
 
 # 2. Locate Pigweed root and import its CMake utilities
 set(PW_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pigweed")
 set(ENV{PW_ROOT} "${PW_ROOT}")
+
+# avr-libstdcpp is a real header + compiled-source dependency. Keep its small
+# support sources in a separate archive; heap and atomic runtimes stay excluded.
+set(AVR_LIBSTDCPP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/avr-libstdcpp")
+file(GLOB AVR_LIBSTDCPP_SOURCES CONFIGURE_DEPENDS
+  "${AVR_LIBSTDCPP_ROOT}/src/*.cc"
+)
+if(NOT AVR_LIBSTDCPP_SOURCES)
+  message(FATAL_ERROR "avr-libstdcpp sources are missing; initialize its submodule")
+endif()
+add_library(avr_libstdcpp STATIC ${AVR_LIBSTDCPP_SOURCES})
+target_include_directories(avr_libstdcpp PUBLIC "${AVR_LIBSTDCPP_ROOT}/include")
+target_link_libraries(avr_libstdcpp PUBLIC m)
 
 # Apply only the reviewed compatibility delta for the pinned Pigweed revision.
 find_program(AVR_PYTHON3_EXECUTABLE NAMES python3 REQUIRED)
@@ -229,12 +243,16 @@ avr_remove_target_deps(pw_metric.metric_service_pwpb
 )
 target_link_libraries(pw_transfer PUBLIC pw_sync.no_lock)
 target_compile_definitions(pw_transfer.core PUBLIC
+  ARDUINO=10819
   PW_TRANSFER_COOPERATIVE=1
   PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2
+  PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32
 )
 target_compile_definitions(pw_transfer PUBLIC
+  ARDUINO=10819
   PW_TRANSFER_COOPERATIVE=1
   PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2
+  PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32
 )
 
 # Keep Pigweed RPC lockless on the single AVR owner loop.
@@ -311,6 +329,7 @@ add_executable(firmware.elf
 target_include_directories(firmware.elf PRIVATE src)
 
 target_link_libraries(firmware.elf PRIVATE
+  avr_libstdcpp
   pw_status
   pw_result
   pw_span
@@ -322,6 +341,12 @@ target_link_libraries(firmware.elf PRIVATE
   pw_hdlc.encoder
 )
 
+# Compile/link a real avr-libstdcpp probe independently of firmware.
+add_executable(avr_libstdcpp_probe.elf EXCLUDE_FROM_ALL
+  tests/avr_libstdcpp_probe.cpp
+)
+target_link_libraries(avr_libstdcpp_probe.elf PRIVATE avr_libstdcpp)
+
 # 6a. Isolated upstream pw_rpc + Pigweed HDLC integration proof.
 # Kept separate from firmware until ingress and streaming tests pass.
 add_executable(pw_rpc_upstream_probe.elf EXCLUDE_FROM_ALL
@@ -330,6 +355,7 @@ add_executable(pw_rpc_upstream_probe.elf EXCLUDE_FROM_ALL
 )
 target_include_directories(pw_rpc_upstream_probe.elf PRIVATE src)
 target_link_libraries(pw_rpc_upstream_probe.elf PRIVATE
+  avr_libstdcpp
   pw_rpc.server
   pw_rpc.client
   pw_rpc.raw.server_api
@@ -346,9 +372,8 @@ add_custom_command(TARGET pw_rpc_upstream_probe.elf POST_BUILD
 )
 
 # 6b. Upstream pw_transfer cooperative AVR link probe.
-# The combined client+server Transfer image does not fit the ATmega328P.
-# Keep it out of the default 328P build; CI builds this target in a separate
-# ATmega1284P configuration to verify the complete upstream implementation.
+# The combined client+server Transfer image is an integration probe for the
+# supported ATmega2560. Keep it out of the production firmware and test runner.
 # The probe-only queue injector is enabled consistently for all translation
 # units that include TransferThread, avoiding divergent class definitions.
 if(TARGET pw_transfer.core)
@@ -366,6 +391,7 @@ target_include_directories(pw_transfer_upstream_probe.elf PRIVATE
   pw_transfer_avr/public
 )
 target_link_libraries(pw_transfer_upstream_probe.elf PRIVATE
+  avr_libstdcpp
   pw_transfer
   pw_rpc.server
   pw_rpc.client
@@ -373,6 +399,10 @@ target_link_libraries(pw_transfer_upstream_probe.elf PRIVATE
   pw_rpc.raw.client_api
   pw_hdlc.rpc_channel_output
   pw_sync.no_lock
+)
+target_link_options(pw_transfer_upstream_probe.elf PRIVATE
+  "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/pw_transfer_upstream_probe.map"
+  "-Wl,--print-memory-usage"
 )
 add_custom_command(TARGET pw_transfer_upstream_probe.elf POST_BUILD
   COMMAND avr-size --format=avr --mcu=${AVR_MCU} $<TARGET_FILE:pw_transfer_upstream_probe.elf>
@@ -396,6 +426,7 @@ add_executable(test_runner.elf
 target_include_directories(test_runner.elf PRIVATE src)
 
 target_link_libraries(test_runner.elf PRIVATE
+  avr_libstdcpp
   pw_status
   pw_result
   pw_span

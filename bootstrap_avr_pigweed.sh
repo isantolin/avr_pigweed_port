@@ -12,24 +12,12 @@ fi
 
 git submodule update --init --recursive --depth 1
 
-if [ -d "${REPO_ROOT}/patches" ]; then
-  for patch_file in "${REPO_ROOT}/patches"/*.patch; do
-    if [ -f "${patch_file}" ]; then
-      echo "Applying patch: $(basename "${patch_file}") to third_party/pigweed..."
-      if git -C "${REPO_ROOT}/third_party/pigweed" apply --check "${patch_file}" >/dev/null 2>&1; then
-        git -C "${REPO_ROOT}/third_party/pigweed" apply "${patch_file}"
-        echo "Successfully applied $(basename "${patch_file}")"
-      else
-        echo "Patch $(basename "${patch_file}") already applied or clean."
-      fi
-    fi
-  done
-fi
+python3 "${REPO_ROOT}/tools/ci/apply_pigweed_patches.py"
 
 echo "Pigweed and AVR standard-library submodules are initialized in ${REPO_ROOT}."
-echo "Configure with:"
-echo "  cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake -DAVR_MCU=atmega2560 -DAVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS"
-echo "  cmake --build build --target all run_tests"
-echo "For the isolated cooperative pw_transfer bindings/probe (ATmega1284P):"
-echo "  cmake -B build-transfer -G Ninja -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake -DAVR_MCU=atmega1284p -DAVR_F_CPU=16000000UL -DAVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS"
-echo "  cmake --build build-transfer --target pw_transfer_upstream_probe.elf"
+echo "Build the ATmega2560 firmware and module tests with Bazel:"
+echo "  bazel build --lockfile_mode=error --config=avr //:firmware_mega2560 //:test_runner_mega2560"
+echo "Run the module suite under SimAVR:"
+echo "  simavr -m atmega2560 bazel-bin/test_runner_mega2560.elf"
+echo "Build the RPC and cooperative transfer probes with Bazel:"
+echo "  bazel build --lockfile_mode=error --config=avr //:pw_rpc_upstream_probe_mega2560 //:pw_transfer_upstream_probe_mega2560"

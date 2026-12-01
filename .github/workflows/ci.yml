@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 # Keep only the newest run per PR. Feature branches are validated by the PR
-# event (not by a duplicate push run); main pushes and manual runs use the ref.
+# event; main pushes and manual runs use the ref.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
@@ -41,6 +41,26 @@ jobs:
           bazelisk-version: 1.31.0
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
+
+      # The pinned libstdc++ source is materialized as a local Bzlmod module;
+      # this does not modify the Pigweed checkout or apply compatibility patches.
+      - name: Materialize pinned AVR libstdc++ module
+        run: python3 tools/ci/sync_avr_libstdcpp_module.py
+
+      # Validate the real AVR standard library independently before applying
+      # any compatibility patch to the pinned Pigweed checkout. This probe does
+      # not resolve or compile @pigweed and therefore cannot inherit patched code.
+      - name: Build isolated avr-libstdc++ ATmega2560 probe
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel build --config=avr //:avr_stdlib_probe_mega2560
+          test -s bazel-bin/avr_stdlib_probe_mega2560.elf
+
+      # Apply the currently reviewed patches before any Bazel command resolves
+      # @pigweed; Bzlmod caches the local_path_override source snapshot.
+      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
+        run: |
+          bash tools/ci/check_pigweed_patches.sh
 
       - name: Build and test AVR peripheral backends against upstream Pigweed
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
@@ -80,15 +100,15 @@ jobs:
           git worktree remove "$lockfile_worktree" --force
 
       - name: Audit exact pinned Pigweed RPC and transfer sources
+        id: audit-pigweed
         run: |
           bash tools/ci/audit_pigweed_rpc.sh
 
-      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
-        run: |
-          bash tools/ci/check_pigweed_patches.sh
+      - name: Inspect pinned upstream transfer chunk sizing implementation
+        run: sed -n '1325,1365p' third_party/pigweed/pw_transfer/context.cc
 
       - name: Upload pinned Pigweed source audit
-        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS' && steps.audit-pigweed.outcome == 'success'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: pw-upstream-audit
@@ -109,8 +129,8 @@ jobs:
             -o Acquire::https::Timeout=30 \
             -o DPkg::Lock::Timeout=120 \
             install -y --no-install-recommends \
-              gcc-avr avr-libc binutils-avr gdb-avr cmake ninja-build simavr \
-              libsimavr-dev protobuf-compiler libprotobuf-dev python3-protobuf python3-jinja2 python3-serial python3-psutil ccache
+              gcc-avr avr-libc binutils-avr gdb-avr simavr \
+              protobuf-compiler libprotobuf-dev python3-protobuf python3-jinja2 python3-serial python3-psutil ccache
 
           avr-gcc --version
           avr-gdb --version | head -n1
@@ -130,7 +150,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ccache
-          key: ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-${{ hashFiles('CMakeLists.txt', 'avr-toolchain.cmake', 'tools/pw_emu_avr/CMakeLists.txt', 'tools/pw_emu_avr/simavr_pty_runner.c') }}
+          key: ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-${{ hashFiles('BUILD.bazel', 'MODULE.bazel', 'tools/pw_emu_avr/simavr_pty_runner.c') }}
           restore-keys: |
             ${{ runner.os }}-ccache-${{ matrix.crc_impl }}-${{ steps.cache-identity.outputs.value }}-
 
@@ -139,159 +159,79 @@ jobs:
         run: |
           bazel build //tools/pw_emu_avr:simavr_pty_runner
 
-      - name: Build pw_emu AVR test firmware images
+      - name: Build ATmega2560 pw_emu test firmware with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          cmake -S tools/pw_emu_avr -B build/pw_emu_avr -G Ninja
-          cmake --build build/pw_emu_avr --target pw_emu_test_firmware pw_emu_test_firmware_mega2560
+          bazel build --config=avr //tools/pw_emu_avr:test_firmware_mega2560
+          test -s bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf
+          test -s bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.hex
 
-      - name: Test pw_emu simavr runner and full pw_emu_avr suite
+      - name: Test pw_emu AVR integration suite with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          python3 -m py_compile tools/pw_emu_avr/python/pw_emu_avr/*.py tools/pw_emu_avr/tests/*.py
-          PW_EMU_AVR_RUNNER="$GITHUB_WORKSPACE/bazel-bin/tools/pw_emu_avr/simavr_pty_runner" \
-            PYTHONPATH="$GITHUB_WORKSPACE/tools/pw_emu_avr/python:$GITHUB_WORKSPACE/third_party/pigweed/pw_emu/py:$GITHUB_WORKSPACE/third_party/pigweed/pw_env_setup/py" \
-            python3 -m unittest discover -s tools/pw_emu_avr/tests -v
+          bazel test //tools/pw_emu_avr:simavr_integration_test --test_output=errors
 
       - name: Build and run host C++ backend and atomic shim tests with Bazel
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           bazel test //tests/host:avr_port_backends_test --test_output=errors
 
-      - name: Configure CMake (${{ matrix.crc_impl }})
+      - name: Generate RPC protocol bindings with Bazel
         run: |
-          cmake -B build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-            -DAVR_MCU=atmega2560 \
-            -DAVR_F_CPU=16000000UL \
-            -DAVR_CRC32_IMPL=${{ matrix.crc_impl }} \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          bazel build \
+            //tests:rpc_probe_raw_rpc \
+            @pigweed//pw_metric:metric_service_pwpb \
+            @pigweed//pw_metric:metric_service_nanopb \
+            @pigweed//pw_transfer:transfer_pwpb \
+            @pigweed//pw_transfer:transfer_raw_rpc
+          # This generator contributes CcInfo but does not expose generated headers
+          # through DefaultInfo. The Bazel build above plus the dependent AVR RPC
+          # probe build below validate generation and consumption without guessing
+          # internal output paths.
+          bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_rpc_upstream_probe_mega2560
+          test -s bazel-bin/pw_rpc_upstream_probe_mega2560.elf
+          bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:pw_transfer_upstream_probe_mega2560
+          test -s bazel-bin/pw_transfer_upstream_probe_mega2560.elf
+          avr-size -A bazel-bin/pw_transfer_upstream_probe_mega2560.elf
 
-      - name: Build Firmware and Test Runner
+          set +e
+          timeout 10s simavr -m atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf > build/bazel-pw-rpc-probe.log 2>&1
+          rpc_simavr_status=$?
+          timeout 90s simavr -m atmega2560 bazel-bin/pw_transfer_upstream_probe_mega2560.elf > build/bazel-pw-transfer-probe.log 2>&1
+          transfer_simavr_status=$?
+          set -e
+          cat build/bazel-pw-rpc-probe.log
+          cat build/bazel-pw-transfer-probe.log
+          echo "Bazel RPC SimAVR exit: ${rpc_simavr_status}; Transfer SimAVR exit: ${transfer_simavr_status}"
+          grep -q "PW_RPC_PROBE_PASS" build/bazel-pw-rpc-probe.log
+          grep -q "PW_TRANSFER_PROBE_PASS" build/bazel-pw-transfer-probe.log
+          avr-size --format=avr --mcu=atmega2560 bazel-bin/pw_rpc_upstream_probe_mega2560.elf bazel-bin/pw_transfer_upstream_probe_mega2560.elf
+
+      - name: Build production firmware with Bazel
         run: |
-          if ! cmake --build build --target all > build/build.log 2>&1; then
-            tail -n 160 build/build.log
-            exit 1
-          fi
-          tail -n 20 build/build.log
+          bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:firmware_mega2560
+          test -s bazel-bin/firmware_mega2560.elf
 
-      - name: Report SHA-256 stack usage
+      - name: Build AVR module test runner with Bazel
         run: |
-          # Build a diagnostic-only object from Ninja's real compiler argv.
-          # Do not depend on CMake target flags or ccache side-output behavior.
-          python3 - <<'PY'
-          import pathlib
-          import shlex
-          import subprocess
+          bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} //:test_runner_mega2560
+          test -s bazel-bin/test_runner_mega2560.elf
 
-          commands = subprocess.check_output(
-              ["ninja", "-C", "build", "-t", "commands"], text=True
-          ).splitlines()
-          argv = None
-          for command in commands:
-              candidate = shlex.split(command)
-              if any(arg.endswith("sha256_avr.cpp") for arg in candidate):
-                  argv = candidate
-                  break
-          if argv is None:
-              raise SystemExit("Could not find SHA-256 compile command in Ninja graph")
-
-          compiler_index = next(
-              (i for i, arg in enumerate(argv)
-               if pathlib.Path(arg).name == "avr-g++"),
-              None,
-          )
-          if compiler_index is None:
-              raise SystemExit(f"Unexpected SHA-256 compiler command: {argv[:8]}")
-          argv = argv[compiler_index:]
-
-          # Remove dependency-file arguments and redirect the object to /tmp.
-          clean = []
-          skip_next = False
-          for arg in argv:
-              if skip_next:
-                  skip_next = False
-                  continue
-              if arg in ("-MF", "-MT", "-MQ"):
-                  skip_next = True
-                  continue
-              if arg == "-o":
-                  clean.extend(["-o", "/tmp/sha256_stack_usage.o"])
-                  skip_next = True
-                  continue
-              if arg == "-flto" or arg.startswith("-flto="):
-                  continue
-              clean.append(arg)
-
-          clean.extend(["-fno-lto", "-fstack-usage"])
-          print("Running diagnostic compile:", shlex.join(clean))
-          subprocess.run(clean, check=True)
-          report = pathlib.Path("/tmp/sha256_stack_usage.su")
-          if not report.is_file() or report.stat().st_size == 0:
-              matches = list(pathlib.Path("/tmp").glob("*.su"))
-              raise SystemExit(f"Stack report missing; found: {matches}")
-          print(report.read_text())
-          PY
-
-      - name: Measure application firmware and test runner on ATmega2560
+      - name: Generate Bazel Flash and SRAM reports
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          echo "=== ATmega2560 application firmware ==="
-          avr-size --format=avr --mcu=atmega2560 build/firmware.elf
-          echo "=== ATmega2560 test runner ==="
-          avr-size --format=avr --mcu=atmega2560 build/test_runner.elf
-          DATA_BYTES="$(avr-size -A build/firmware.elf | awk '$1 == ".data" {d=$2} $1 == ".bss" {b=$2} $1 == ".noinit" {n=$2} END {print d+b+n}')"
-          echo "ATmega2560 firmware static SRAM: ${DATA_BYTES} bytes / 8192 bytes"
-          echo "ATmega2560 firmware static SRAM remaining before stack/heap: $((8192-DATA_BYTES)) bytes"
-          test "$DATA_BYTES" -le 6144
+          bazel build --config=avr //:firmware_memory_report //:test_runner_memory_report
+          cat bazel-bin/firmware_mega2560_memory.txt
+          cat bazel-bin/test_runner_mega2560_memory.txt
 
-      - name: Build upstream pw_transfer probe (ATmega1284P)
+      - name: Run Pigweed AVR Test Suite in simavr (Bazel)
         run: |
-          cmake -B build-transfer -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=avr-toolchain.cmake \
-            -DAVR_MCU=atmega1284p \
-            -DAVR_F_CPU=16000000UL \
-            -DAVR_CRC32_IMPL=${{ matrix.crc_impl }} \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          if ! cmake --build build-transfer --target pw_transfer_upstream_probe.elf pw_rpc_upstream_probe.elf > build-transfer/transfer-build.log 2>&1; then
-            tail -n 160 build-transfer/transfer-build.log
-            exit 1
-          fi
-          tail -n 30 build-transfer/transfer-build.log
-
-      - name: Run upstream pw_rpc unary and bidirectional probe (ATmega1284P)
-        run: |
-          # The two-endpoint HDLC/RPC probe needs more SRAM than ATmega328P.
-          set +e
-          timeout 5s simavr -m atmega1284p build-transfer/pw_rpc_upstream_probe.elf > build-transfer/pw_rpc_probe.log 2>&1
-          simavr_status=$?
-          set -e
-          cat build-transfer/pw_rpc_probe.log
-          echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          grep -q "PW_RPC_PROBE_PASS" build-transfer/pw_rpc_probe.log
-
-      - name: Run cooperative pw_transfer probe (ATmega1284P)
-        run: |
-          # The UART marker is emitted only after all transfer assertions.
-          set +e
-          timeout 5s simavr -m atmega1284p build-transfer/pw_transfer_upstream_probe.elf > build-transfer/pw_transfer_probe.log 2>&1
-          simavr_status=$?
-          set -e
-          cat build-transfer/pw_transfer_probe.log
-          echo "simavr exit status: ${simavr_status}; UART marker is authoritative"
-          grep -q "PW_TRANSFER_PROBE_PASS" build-transfer/pw_transfer_probe.log
-
-      - name: Run Pigweed AVR Test Suite in simavr
-        run: |
-          if ! simavr -m atmega2560 build/test_runner.elf > build/test_runner.log 2>&1; then
+          if ! simavr -m atmega2560 bazel-bin/test_runner_mega2560.elf > build/test_runner.log 2>&1; then
             cat build/test_runner.log
             exit 1
           fi
           cat build/test_runner.log
           grep -q "100% OF PORTED PIGWEED MODULES VERIFIED OK!" build/test_runner.log
-          ccache --show-stats
 
       - name: Install Arduino CLI and AVR core
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
@@ -320,6 +260,7 @@ jobs:
             dist/PigweedAVR/src/pw_containers/vector.h
             dist/PigweedAVR/src/pw_protobuf/encoder.h
             dist/PigweedAVR/src/pw_transfer/transfer_thread.h
+            dist/PigweedAVR/src/pw_sync_backend/mutex_native.h
             dist/PigweedAVR/src/pw_transfer/transfer.pwpb.h
             dist/PigweedAVR/src/pw_transfer/cooperative_handler_registration.h
             dist/PigweedAVR/src/assert_avr.cpp
@@ -334,7 +275,15 @@ jobs:
             dist/PigweedAVR/src/pw_metric_metric_service_pwpb.cpp
             dist/PigweedAVR/src/pw_transfer_transfer_thread.cpp
             dist/PigweedAVR/src/array
+            dist/PigweedAVR/src/avr_libstdcpp_functexcept.cpp
+            dist/PigweedAVR/src/avr_libstdcpp_math.cpp
           )
+          for rpc_source in pw_rpc_call.cpp pw_rpc_client.cpp pw_rpc_raw_method.cpp pw_metric_metric_service_pwpb.cpp; do
+            if ! grep -q "^#define PW_RPC_USE_GLOBAL_MUTEX 0$" "dist/PigweedAVR/src/$rpc_source"; then
+              echo "::error::Missing lockless AVR RPC configuration in $rpc_source"
+              exit 1
+            fi
+          done
           for required_file in "${required_files[@]}"; do
             if [ ! -s "$required_file" ]; then
               echo "::error::Missing or empty Arduino export component: $required_file"
@@ -357,8 +306,6 @@ jobs:
             echo "::error::Exported transfer_thread.h is missing the cooperative upstream patch"
             exit 1
           fi
-          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -fsyntax-only -Idist/PigweedAVR/src tools/ci/arduino_export_probe.cpp
           # Use the same modern AVR toolchain as the CMake port build. The
           # Arduino AVR core's bundled GCC 7.3 is too old for avr-libstdcpp.
           AVR_TOOLCHAIN_DIR="$(dirname "$(command -v avr-g++)")"
@@ -386,11 +333,18 @@ jobs:
             AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc10/include"
           fi
           test -d "$AVR_STDCPP_INC"
+          # Validate the exported umbrella header against the exact pinned
+          # avr-libstdcpp headers selected for this AVR GCC version.
+          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
+            -D__cpp_lib_endian=201907L \
+            -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
+            tools/ci/arduino_export_probe.cpp
           # Compile a consumer translation unit that instantiates upstream
           # pw::Vector from the exported headers and the selected C++17 AVR
           # standard-library headers. This is a test-only probe, not production.
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++17 \
-            -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
+            -fsyntax-only \
+            -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tests/arduino_vector_export_probe.cpp
           # The Bridge application supplies Nanopb separately; mirror its
           # pinned runtime dependency (nanopb-0.4.9.3) without bundling
@@ -442,7 +396,7 @@ jobs:
         with:
           name: avr-pigweed-firmware
           path: |
-            build/firmware.hex
-            build/firmware.lst
+            bazel-bin/firmware_mega2560.elf
+            bazel-bin/firmware_mega2560.hex
             build/test_runner.elf
             

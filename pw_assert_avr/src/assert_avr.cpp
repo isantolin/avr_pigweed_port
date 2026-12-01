@@ -4,7 +4,8 @@
 #include <avr/interrupt.h>
 #include <avr/io.h>
 #include <avr/pgmspace.h>
-#include <stdint.h>
+#include <array>
+#include <cstdint>
 
 namespace {
 
@@ -14,10 +15,10 @@ pw_assert_avr_PanicHook g_panic_hook = nullptr;
 void TxChar(char c) {
 #if defined(UDR0)
   while (!(UCSR0A & (1 << UDRE0))) {}
-  UDR0 = static_cast<uint8_t>(c);
+  UDR0 = static_cast<std::uint8_t>(c);
 #elif defined(UDR1)
   while (!(UCSR1A & (1 << UDRE1))) {}
-  UDR1 = static_cast<uint8_t>(c);
+  UDR1 = static_cast<std::uint8_t>(c);
 #else
   (void)c;
 #endif
@@ -48,8 +49,8 @@ void TxInt(int value) {
     TxChar('-');
   }
 
-  char buf[sizeof(unsigned int) * 3U + 1U];
-  size_t i = 0U;
+  std::array<char, sizeof(unsigned int) * 3U + 1U> buf{};
+  std::size_t i = 0U;
   do {
     buf[i++] = static_cast<char>('0' + (magnitude % 10U));
     magnitude /= 10U;
@@ -66,16 +67,9 @@ const char kExpressionSeparator[] PROGMEM = " : ";
 const char kMsgEnd[] PROGMEM = " !!!\r\n";
 #endif  // raw UART diagnostics opt-in for Arduino
 
-
-}  // namespace
-
-extern "C" {
-
-void pw_assert_avr_SetPanicHook(pw_assert_avr_PanicHook hook) {
-  g_panic_hook = hook;
-}
-
-void pw_assert_avr_HandleFailure(const char* file, int line, const char* expression) {
+[[noreturn]] void HandleFailureImpl(const char* file,
+                                    int line,
+                                    const char* expression) {
   cli();
 
   if (g_panic_hook != nullptr) {
@@ -101,6 +95,24 @@ void pw_assert_avr_HandleFailure(const char* file, int line, const char* express
   while (true) {
     __builtin_trap();
   }
+}
+
+}  // namespace
+
+extern "C" {
+
+void pw_assert_avr_SetPanicHook(pw_assert_avr_PanicHook hook) {
+  g_panic_hook = hook;
+}
+
+void pw_assert_avr_HandleFailure(const char* file,
+                                 int line,
+                                 const char* expression) {
+  HandleFailureImpl(file, line, expression);
+}
+
+[[noreturn]] void pw_assert_HandleFailure(void) {
+  HandleFailureImpl(nullptr, 0, nullptr);
 }
 
 }  // extern "C"

@@ -2173,28 +2173,57 @@ static bool ends_with_ci(const char *s, const char *suffix) {
 static int load_firmware_image(avr_t *avr, const char *path,
                                uint32_t frequency) {
   if (ends_with_ci(path, ".hex") || ends_with_ci(path, ".ihex")) {
-    ihex_chunk_p chunks = NULL;
-    const int count = read_ihex_chunks(path, &chunks);
-    if (count <= 0 || !chunks) {
-      fprintf(stderr, "Unable to read Intel HEX firmware: %s\n", path);
+    char temp_dir[] = "/tmp/simavr-ihex-XXXXXX";
+    char temp_path[sizeof(temp_dir) + 32];
+    char *resolved_path = NULL;
+    const char *firmware_path = path;
+
+    // The pinned upstream API recognizes the .hex suffix and exposes parsed
+    // chunks through sim_setup_firmware()/avr_load_firmware(). Preserve .ihex
+    // inputs by presenting a temporary .hex symlink to the same file.
+    if (ends_with_ci(path, ".ihex")) {
+      resolved_path = realpath(path, NULL);
+      if (!resolved_path) {
+        perror(path);
+        return -1;
+      }
+      if (!mkdtemp(temp_dir)) {
+        perror("mkdtemp");
+        free(resolved_path);
+        return -1;
+      }
+      (void)snprintf(temp_path, sizeof(temp_path), "%s/firmware.hex",
+                     temp_dir);
+      if (symlink(resolved_path, temp_path) != 0) {
+        perror("symlink");
+        (void)rmdir(temp_dir);
+        free(resolved_path);
+        return -1;
+      }
+      firmware_path = temp_path;
+    }
+
+    elf_firmware_t hex_firmware;
+    memset(&hex_firmware, 0, sizeof(hex_firmware));
+    sim_setup_firmware(firmware_path, 0, &hex_firmware,
+                       "simavr_pty_runner");
+
+    if (resolved_path) {
+      (void)unlink(temp_path);
+      (void)rmdir(temp_dir);
+      free(resolved_path);
+    }
+    if (!hex_firmware.chunks) {
+      free(hex_firmware.file_name);
+      fprintf(stderr, "Unable to read Intel HEX firmware: %s\\n", path);
       return -1;
     }
-    for (int i = 0; i < count; ++i) {
-      if (chunks[i].baseaddr >= AVR_SEGMENT_OFFSET_EEPROM) {
-        const uint32_t ee_off =
-            chunks[i].baseaddr - AVR_SEGMENT_OFFSET_EEPROM;
-        avr_eeprom_desc_t desc = {
-            .ee = chunks[i].data,
-            .offset = (uint16_t)ee_off,
-            .size = chunks[i].size,
-        };
-        (void)avr_ioctl(avr, AVR_IOCTL_EEPROM_SET, &desc);
-      } else {
-        avr_loadcode(avr, chunks[i].data, chunks[i].size, chunks[i].baseaddr);
-      }
-    }
-    free_ihex_chunks(chunks);
-    avr->frequency = frequency;
+
+    hex_firmware.frequency = frequency;
+    char *firmware_name = hex_firmware.file_name;
+    hex_firmware.file_name = NULL;
+    avr_load_firmware(avr, &hex_firmware);
+    free(firmware_name);
     return 0;
   }
 
