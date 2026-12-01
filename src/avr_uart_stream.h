@@ -1,16 +1,76 @@
 // File: src/avr_uart_stream.h
 #pragma once
 
-#include <avr/io.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#if defined(__AVR__)
+#include <avr/io.h>
 
 #include "pw_bytes/span.h"
 #include "pw_status/status.h"
 #include "pw_status/status_with_size.h"
 #include "pw_stream/stream.h"
+#endif
 
 namespace avr_port {
+
+struct AvrUartBaudConfig {
+  uint16_t ubrr;
+  bool use_u2x;
+};
+
+/// Computes AVR USART UBRRn and U2Xn settings matching Arduino HardwareSerial.
+/// At 16 MHz and 115200 bps, 16x mode truncates to UBRR=7 (+8.5% baud error),
+/// whereas U2X=1 selects UBRR=16 (+2.1% error, within 8N1 tolerance).
+constexpr AvrUartBaudConfig ComputeAvrUartBaud(uint32_t f_cpu_hz,
+                                               uint32_t baud_rate) {
+  if (baud_rate == 0U || (f_cpu_hz / 4UL) < baud_rate) {
+    return AvrUartBaudConfig{0U, true};
+  }
+  uint32_t ubrr = ((f_cpu_hz / 4UL / baud_rate) - 1UL) / 2UL;
+  bool use_u2x = true;
+  if (((f_cpu_hz == 16000000UL) && (baud_rate == 57600UL)) || (ubrr > 4095UL)) {
+    use_u2x = false;
+    ubrr = ((f_cpu_hz / 8UL) >= baud_rate)
+               ? (((f_cpu_hz / 8UL / baud_rate) - 1UL) / 2UL)
+               : 0UL;
+    if (ubrr > 4095UL) {
+      ubrr = 4095UL;
+    }
+  }
+  return AvrUartBaudConfig{static_cast<uint16_t>(ubrr), use_u2x};
+}
+
+#if defined(__AVR__)
+
+#if defined(UDR0)
+inline void ConfigureAvrUsart0(uint32_t baud_rate, bool enable_rx = true) {
+  const AvrUartBaudConfig cfg = ComputeAvrUartBaud(F_CPU, baud_rate);
+  // Preserve read-only UDRE0 so SimAVR keeps its reset-ready TX state while
+  // explicitly programming U2X0 and clearing MPCM0 / error bits on silicon.
+  UCSR0A = static_cast<uint8_t>((UCSR0A & (1U << UDRE0)) |
+                                (cfg.use_u2x ? (1U << U2X0) : 0U));
+  UBRR0H = static_cast<uint8_t>(cfg.ubrr >> 8);
+  UBRR0L = static_cast<uint8_t>(cfg.ubrr & 0xFFU);
+  UCSR0C = static_cast<uint8_t>((1U << UCSZ01) | (1U << UCSZ00));
+  UCSR0B = static_cast<uint8_t>((enable_rx ? (1U << RXEN0) : 0U) |
+                                (1U << TXEN0));
+}
+#endif
+
+#if defined(UDR1) || defined(__AVR_ATmega2560__)
+inline void ConfigureAvrUsart1(uint32_t baud_rate, bool enable_rx = true) {
+  const AvrUartBaudConfig cfg = ComputeAvrUartBaud(F_CPU, baud_rate);
+  UCSR1A = static_cast<uint8_t>((UCSR1A & (1U << UDRE1)) |
+                                (cfg.use_u2x ? (1U << U2X1) : 0U));
+  UBRR1H = static_cast<uint8_t>(cfg.ubrr >> 8);
+  UBRR1L = static_cast<uint8_t>(cfg.ubrr & 0xFFU);
+  UCSR1C = static_cast<uint8_t>((1U << UCSZ11) | (1U << UCSZ10));
+  UCSR1B = static_cast<uint8_t>((enable_rx ? (1U << RXEN1) : 0U) |
+                                (1U << TXEN1));
+}
+#endif
 
 enum class UartPort : uint8_t {
   kUsart0 = 0,
@@ -25,24 +85,15 @@ class AvrUartStream final : public pw::stream::NonSeekableReaderWriter {
  public:
   explicit AvrUartStream(uint32_t baud_rate, UartPort port = UartPort::kUsart0)
       : port_(port) {
-    const uint16_t ubrr =
-        static_cast<uint16_t>((F_CPU / (16UL * baud_rate)) - 1UL);
-
 #if defined(UDR1) || defined(__AVR_ATmega2560__)
     if (port_ == UartPort::kUsart1) {
-      UBRR1H = static_cast<uint8_t>(ubrr >> 8);
-      UBRR1L = static_cast<uint8_t>(ubrr & 0xFF);
-      UCSR1B = (1 << RXEN1) | (1 << TXEN1);
-      UCSR1C = (1 << UCSZ11) | (1 << UCSZ10);
+      ConfigureAvrUsart1(baud_rate, /*enable_rx=*/true);
       return;
     }
 #endif
 
 #if defined(UDR0)
-    UBRR0H = static_cast<uint8_t>(ubrr >> 8);
-    UBRR0L = static_cast<uint8_t>(ubrr & 0xFF);
-    UCSR0B = (1 << RXEN0) | (1 << TXEN0);
-    UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
+    ConfigureAvrUsart0(baud_rate, /*enable_rx=*/true);
 #endif
   }
 
@@ -90,5 +141,7 @@ class AvrUartStream final : public pw::stream::NonSeekableReaderWriter {
 
   UartPort port_;
 };
+
+#endif  // defined(__AVR__)
 
 }  // namespace avr_port

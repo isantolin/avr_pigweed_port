@@ -5,21 +5,21 @@
 #include <stdint.h>
 
 static void uart0_init(void) {
-  const uint16_t ubrr = (uint16_t)((F_CPU / (16UL * 115200UL)) - 1UL);
+  const uint16_t ubrr = (uint16_t)((((F_CPU / 4UL) / 115200UL) - 1UL) / 2UL);
+  UCSR0A = (uint8_t)((UCSR0A & (1U << UDRE0)) | (1U << U2X0) | (1U << TXC0));
   UBRR0H = (uint8_t)(ubrr >> 8);
   UBRR0L = (uint8_t)(ubrr & 0xffU);
-  UCSR0B = (uint8_t)((1U << RXEN0) | (1U << TXEN0));
-  UCSR0A = (uint8_t)(1U << TXC0);
   UCSR0C = (uint8_t)((1U << UCSZ01) | (1U << UCSZ00));
+  UCSR0B = (uint8_t)((1U << RXEN0) | (1U << TXEN0));
 }
 
 static void uart1_init(void) {
-  const uint16_t ubrr = (uint16_t)((F_CPU / (16UL * 115200UL)) - 1UL);
+  const uint16_t ubrr = (uint16_t)((((F_CPU / 4UL) / 115200UL) - 1UL) / 2UL);
+  UCSR1A = (uint8_t)((UCSR1A & (1U << UDRE1)) | (1U << U2X1) | (1U << TXC1));
   UBRR1H = (uint8_t)(ubrr >> 8);
   UBRR1L = (uint8_t)(ubrr & 0xffU);
-  UCSR1B = (uint8_t)((1U << RXEN1) | (1U << TXEN1));
-  UCSR1A = (uint8_t)(1U << TXC1);
   UCSR1C = (uint8_t)((1U << UCSZ11) | (1U << UCSZ10));
+  UCSR1B = (uint8_t)((1U << RXEN1) | (1U << TXEN1));
 }
 
 static void uart0_write_byte(uint8_t value) {
