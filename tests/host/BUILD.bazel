@@ -69,6 +69,7 @@ cc_test(
     srcs = [
         "test_avr_port_backends.cpp",
         "//:pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
+        "//:src/avr_uart_stream.h",
         "//pw_chrono_avr:system_timer_host_source",
         "//pw_spi_avr:pw_spi_avr_sources",
         "//pw_digital_io_avr:pw_digital_io_avr_sources",
@@ -80,6 +81,7 @@ cc_test(
         "-Werror",
         "-fno-builtin",
         "-DPW_METRIC_AVR_HOST_TEST",
+        "-Isrc",
         "-Ipw_chrono_avr/public",
         "-Ipw_chrono_avr/public_overrides",
         "-Ithird_party/pigweed/pw_chrono/public",

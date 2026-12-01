@@ -6,6 +6,7 @@
 
 #include "Arduino.h"
 #include "SPI.h"
+#include "avr_uart_stream.h"
 #include "pw_analog_avr/analog_input.h"
 #include "pw_function/function.h"
 #include "pw_chrono/system_clock.h"
@@ -395,6 +396,37 @@ int main() {
     assert(service_b.registered.empty());
     assert(thread_b.wait_count == 4U);
     assert(!reg.DetachFrom(handler, service_b));
+  }
+
+  // 7. avr_uart_stream: U2X / UBRR baud-rate divisor selection
+  {
+    // 16 MHz @ 115200 bps must use U2X=1 and UBRR=16 (117647 bps, +2.12% error)
+    // instead of 16x UBRR=7 (125000 bps, +8.51% error).
+    constexpr auto b115200 = avr_port::ComputeAvrUartBaud(16000000UL, 115200UL);
+    static_assert(b115200.use_u2x && b115200.ubrr == 16U);
+    assert(b115200.use_u2x && b115200.ubrr == 16U);
+
+    // Arduino compatibility rule: 57600 bps @ 16 MHz uses U2X=0, UBRR=16.
+    constexpr auto b57600 = avr_port::ComputeAvrUartBaud(16000000UL, 57600UL);
+    static_assert(!b57600.use_u2x && b57600.ubrr == 16U);
+    assert(!b57600.use_u2x && b57600.ubrr == 16U);
+
+    constexpr auto b9600 = avr_port::ComputeAvrUartBaud(16000000UL, 9600UL);
+    static_assert(b9600.use_u2x && b9600.ubrr == 207U);
+
+    // Very low baud rates exceeding 12-bit UBRR (4095) in U2X fall back to 16x.
+    constexpr auto b300 = avr_port::ComputeAvrUartBaud(16000000UL, 300UL);
+    static_assert(!b300.use_u2x && b300.ubrr == 3332U);
+
+    // Max 2 Mbps @ 16 MHz in U2X mode -> UBRR=0.
+    constexpr auto b2m = avr_port::ComputeAvrUartBaud(16000000UL, 2000000UL);
+    static_assert(b2m.use_u2x && b2m.ubrr == 0U);
+
+    // Zero / out-of-range baud rates never divide by zero or overflow uint32_t.
+    constexpr auto b0 = avr_port::ComputeAvrUartBaud(16000000UL, 0UL);
+    static_assert(b0.use_u2x && b0.ubrr == 0U);
+    constexpr auto bmax = avr_port::ComputeAvrUartBaud(16000000UL, UINT32_MAX);
+    static_assert(bmax.use_u2x && bmax.ubrr == 0U);
   }
 
   std::cout << "[PASSED] All avr_pigweed_port host backend tests passed!\n";

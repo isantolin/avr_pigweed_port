@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <cstring>
 
+#include "avr_uart_stream.h"
 #include "pw_status/status.h"
 #include "pw_status/try.h"
 #include "pw_result/result.h"
@@ -43,11 +44,7 @@ namespace {
 namespace uart {
 
 void Init() {
-  const uint16_t ubrr = static_cast<uint16_t>((F_CPU / (16UL * 115200UL)) - 1UL);
-  UBRR0H = static_cast<uint8_t>(ubrr >> 8);
-  UBRR0L = static_cast<uint8_t>(ubrr & 0xFF);
-  UCSR0B = (1 << TXEN0);
-  UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
+  avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
 }
 
 void Putc(char c) {
@@ -816,6 +813,44 @@ bool TestPwMetric() {
   return true;
 }
 
+bool TestAvrUartBaudConfig() {
+  constexpr auto k115200 = avr_port::ComputeAvrUartBaud(16000000UL, 115200UL);
+  static_assert(k115200.use_u2x && k115200.ubrr == 16U);
+
+  constexpr auto k57600 = avr_port::ComputeAvrUartBaud(16000000UL, 57600UL);
+  static_assert(!k57600.use_u2x && k57600.ubrr == 16U);
+
+  constexpr auto k300 = avr_port::ComputeAvrUartBaud(16000000UL, 300UL);
+  static_assert(!k300.use_u2x && k300.ubrr == 3332U);
+
+#if defined(UDR1) || defined(__AVR_ATmega2560__)
+  // Simulate dirty bootloader state (U2X1 + MPCM1 set) before 57600 init.
+  UCSR1A = static_cast<uint8_t>((UCSR1A & (1U << UDRE1)) | (1U << U2X1) |
+                                (1U << MPCM1));
+  {
+    avr_port::AvrUartStream uart57600(57600UL, avr_port::UartPort::kUsart1);
+    (void)uart57600;
+    if ((UCSR1A & (1U << U2X1)) != 0U) return false;
+    if ((UCSR1A & (1U << MPCM1)) != 0U) return false;
+    const uint16_t ubrr1 =
+        static_cast<uint16_t>((static_cast<uint16_t>(UBRR1H) << 8) | UBRR1L);
+    if (ubrr1 != 16U) return false;
+  }
+
+  {
+    avr_port::AvrUartStream uart115200(115200UL, avr_port::UartPort::kUsart1);
+    (void)uart115200;
+    if ((UCSR1A & (1U << U2X1)) == 0U) return false;
+    if ((UCSR1A & (1U << MPCM1)) != 0U) return false;
+    const uint16_t ubrr1 =
+        static_cast<uint16_t>((static_cast<uint16_t>(UBRR1H) << 8) | UBRR1L);
+    if (ubrr1 != 16U) return false;
+  }
+#endif
+
+  return true;
+}
+
 }  // namespace
 
 int main() {
@@ -847,6 +882,7 @@ int main() {
   RUN_TEST(TestPwLog);
   RUN_TEST(TestPwSystemTimer);
   RUN_TEST(TestPwMetric);
+  RUN_TEST(TestAvrUartBaudConfig);
 
   uart::Finish(g_total_tests, g_passed_tests);
   return 0;

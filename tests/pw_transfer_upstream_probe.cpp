@@ -8,6 +8,7 @@
 #include <util/delay.h>
 #include <avr/sleep.h>
 
+#include "avr_uart_stream.h"
 #include "pw_bytes/span.h"
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono_avr/system_clock_avr.h"
@@ -107,14 +108,7 @@ void MarkFailure(bool& success, uint8_t& failure_code, uint8_t code) {
 }
 
 void InitializeUart() {
-  const uint16_t ubrr =
-      static_cast<uint16_t>((F_CPU / (16UL * 115200UL)) - 1UL);
-  UBRR0H = static_cast<uint8_t>(ubrr >> 8);
-  UBRR0L = static_cast<uint8_t>(ubrr & 0xFF);
-  UCSR0B = (1 << TXEN0);
-  // Leave UCSR0A to the peripheral. Clearing TXC0 is unnecessary before
-  // the first byte and can leave SimAVR's UDRE0 model stalled at startup.
-  UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);
+  avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
 }
 
 void EmitProgress(char marker) {
