@@ -164,6 +164,23 @@ def package_inputs(entries, output):
         value = relative(entry)
         suffix = source_file.suffix.lower()
 
+        # Explicit export_data entries belong to this module even when Bazel
+        # reports them under an external Bzlmod workspace (for example
+        # avr_pigweed_port+). Handle the declared export contract before
+        # workspace-specific transitive source collection.
+        if entry.get("export", False):
+            if value == "library.properties":
+                stage_file(staged, "PigweedAVR/library.properties", source_file, 40, entry["short_path"])
+            elif value == "arduino/Nanopb/library.properties":
+                stage_file(staged, "Nanopb/library.properties", source_file, 40, entry["short_path"])
+            elif value.startswith("examples/Atmega2560Rpc/"):
+                relative_example = value[len("examples/Atmega2560Rpc/"):]
+                stage_file(staged, "PigweedAVR/examples/Atmega2560Rpc/" + relative_example, source_file, 40, entry["short_path"])
+            elif value.startswith("src/"):
+                name = value.split("/", 1)[1]
+                stage_file(staged, "PigweedAVR/src/" + name, source_file, 40, entry["short_path"])
+            continue
+
         if workspace == "pigweed+":
             if suffix in {".h", ".hh", ".hpp", ".inc"}:
                 include = header_path(entry, value)
@@ -209,18 +226,6 @@ def package_inputs(entries, output):
                 elif "/src/" in "/" + value and suffix in {".c", ".cc", ".cpp"}:
                     stage_file(staged, "PigweedAVR/src/" + source_file.name, source_file, 30, entry["short_path"])
                 continue
-            if entry.get("export", False):
-                if value == "library.properties":
-                    stage_file(staged, "PigweedAVR/library.properties", source_file, 40, entry["short_path"])
-                elif value == "arduino/Nanopb/library.properties":
-                    stage_file(staged, "Nanopb/library.properties", source_file, 40, entry["short_path"])
-                elif value.startswith("examples/Atmega2560Rpc/"):
-                    relative_example = value[len("examples/Atmega2560Rpc/"):]
-                    stage_file(staged, "PigweedAVR/examples/Atmega2560Rpc/" + relative_example, source_file, 40, entry["short_path"])
-                elif value.startswith("src/"):
-                    name = value.split("/", 1)[1]
-                    stage_file(staged, "PigweedAVR/src/" + name, source_file, 40, entry["short_path"])
-
     if "PigweedAVR/library.properties" not in staged:
         raise FileNotFoundError("Manifest omitted library.properties")
 
