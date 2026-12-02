@@ -144,6 +144,54 @@ jobs:
           cat bazel-bin/firmware_mega2560_memory.txt
           cat bazel-bin/test_runner_mega2560_memory.txt
 
+      - name: Audit linked AVR C++ ABI and atomic symbols
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          set -euo pipefail
+          # toolchains_avr provides the compiler/linker used to build the ELF,
+          # but does not export avr-nm as a Bazel executable target.
+          sudo apt-get update
+          sudo apt-get install --yes binutils-avr
+          avr_nm="$(command -v avr-nm)"
+          test -x "$avr_nm"
+          mkdir -p build/avr-abi-audit
+          for elf in \
+            bazel-bin/avr_stdlib_probe_mega2560.elf \
+            bazel-bin/firmware_mega2560.elf \
+            bazel-bin/test_runner_mega2560.elf \
+            bazel-bin/pw_rpc_upstream_probe_mega2560.elf \
+            bazel-bin/pw_transfer_upstream_probe_mega2560.elf \
+            bazel-bin/pw_transfer_production_api_probe_mega2560.elf; do
+            test -s "$elf"
+            name="$(basename "$elf" .elf)"
+            "$avr_nm" -C -u "$elf" > "build/avr-abi-audit/$name.undefined.txt"
+            "$avr_nm" -C --defined-only "$elf" > "build/avr-abi-audit/$name.defined.txt"
+            {
+              echo "=== Undefined C++ ABI/runtime symbols ==="
+              grep -E '(__cxa_|operator delete|operator new|__atomic_)' \
+                "build/avr-abi-audit/$name.undefined.txt" || true
+              echo "=== Defined C++ ABI/runtime symbols ==="
+              grep -E '(__cxa_|operator delete|operator new|__atomic_)' \
+                "build/avr-abi-audit/$name.defined.txt" || true
+            } > "build/avr-abi-audit/$name.runtime-symbols.txt"
+            echo "Audited $elf"
+          done
+
+      - name: Upload AVR ELF and ABI symbol audit
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: avr-abi-audit
+          path: |
+            bazel-bin/avr_stdlib_probe_mega2560.elf
+            bazel-bin/firmware_mega2560.elf
+            bazel-bin/test_runner_mega2560.elf
+            bazel-bin/pw_rpc_upstream_probe_mega2560.elf
+            bazel-bin/pw_transfer_upstream_probe_mega2560.elf
+            bazel-bin/pw_transfer_production_api_probe_mega2560.elf
+            build/avr-abi-audit/
+          if-no-files-found: error
+
       - name: Verify Arduino manifest includes cooperative Transfer implementation
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
