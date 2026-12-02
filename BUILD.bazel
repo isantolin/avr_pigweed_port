@@ -6,7 +6,6 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
 load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest", "arduino_library_export")
-load("//tools/bazel:avr_stack_usage.bzl", "avr_stack_usage_report")
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -490,16 +489,6 @@ arduino_library_export(
     manifest = ":arduino_export_manifest",
 )
 
-
-avr_stack_usage_report(
-    name = "avr_stack_usage_report",
-    export = ":arduino_library_export",
-    sketches = [
-        "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
-        "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
-        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
-    ],
-)
 
 # Explicit multi-architecture target platforms. Registered compiler toolchains
 # select the cross compilers; board firmware rules follow as each SDK is hermetic.
