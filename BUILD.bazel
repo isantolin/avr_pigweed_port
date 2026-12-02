@@ -28,9 +28,53 @@ mcu_cc_toolchain_config(
     tool_prefix = "external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
-    c_flags = ["-mlongcalls", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
-    compile_flags = ["-mlongcalls", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
-    link_flags = ["-mlongcalls", "-Wl,--gc-sections"],
+    c_flags = [
+        "-mlongcalls",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/defines",
+        "-iprefix",
+        "external/esp32s3_sdk_libraries/esp32s3/include/",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/includes",
+        "-Iexternal/esp32s3_sdk_libraries/esp32s3/qio_opi/include",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/c_flags",
+    ],
+    compile_flags = [
+        "-mlongcalls",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/defines",
+        "-iprefix",
+        "external/esp32s3_sdk_libraries/esp32s3/include/",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/includes",
+        "-Iexternal/esp32s3_sdk_libraries/esp32s3/qio_opi/include",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/cpp_flags",
+    ],
+    link_flags = [
+        "-mlongcalls",
+        "-Lexternal/esp32s3_sdk_libraries/esp32s3/lib",
+        "-Lexternal/esp32s3_sdk_libraries/esp32s3/ld",
+        "-Lexternal/esp32s3_sdk_libraries/esp32s3/qio_opi",
+        "-Wl,--wrap=esp_panic_handler",
+        "-Wl,--wrap=esp_bt_mem_release",
+        "-Wl,--wrap=esp_bt_controller_mem_release",
+        "-Wl,--wrap=_Z21esp_matter_mem_callocjj",
+        "-Wl,--wrap=_Z22esp_matter_mem_reallocPvj",
+        "-Wl,--wrap=_Z19esp_matter_mem_freePv",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/ld_flags",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/ld_scripts",
+        "-Wl,--start-group",
+        "@external/esp32s3_sdk_libraries/esp32s3/flags/ld_libs",
+        "-Wl,--end-group",
+    ],
+)
+
+filegroup(
+    name = "esp32s3_toolchain_files",
+    srcs = [
+        "@xtensa_esp_elf_gcc//:all_files",
+        "@esp32s3_sdk_libraries//:all_files",
+    ],
 )
 
 # Root-level exports consumed by downstream Bzlmod modules.
