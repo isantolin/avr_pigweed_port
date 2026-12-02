@@ -42,11 +42,6 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
-      # Materialize the pinned GCC 15 avr-libstdc++ Bzlmod module before any
-      # Bazel command snapshots @avr_libstdcpp.
-      - name: Materialize pinned AVR libstdc++ module
-        run: python3 tools/ci/sync_avr_libstdcpp_module.py
-
       # Validate the real C++20 AVR standard library independently before
       # applying any compatibility patch to the pinned Pigweed checkout.
       - name: Build isolated avr-libstdc++ ATmega2560 probe

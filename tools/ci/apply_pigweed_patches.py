@@ -5,7 +5,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-from sync_avr_libstdcpp_module import sync_avr_libstdcpp_module
 
 ROOT = Path(__file__).resolve().parents[2]
 PW_ROOT = ROOT / "third_party" / "pigweed"
@@ -80,7 +79,6 @@ def main() -> int:
         )
         return 1
 
-    sync_avr_libstdcpp_module()
     patch_pigweed_module_dependencies()
 
     for patch_file in PATCH_FILES:

@@ -91,7 +91,6 @@ git submodule update --init --recursive
 Build and run all firmware, host tests, memory reports, and hermetic SimAVR probes with Bazel:
 
 ```sh
-python3 tools/ci/sync_avr_libstdcpp_module.py
 bash tools/ci/check_pigweed_patches.sh
 bazel test //tests/host:all //:pw_rpc_upstream_probe_simavr_test //:pw_transfer_upstream_probe_simavr_test //:test_runner_simavr_test --test_output=errors
 bazel build --config=avr //:firmware_mega2560 //:firmware_memory_report //:test_runner_memory_report
