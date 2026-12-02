@@ -222,7 +222,8 @@ pw_py_test(
         "//tools/pw_emu_avr:simavr_pty_runner",
     ],
     env = {
-        "SIMAVR_PTY_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
+        "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
+        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_production_api_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_TRANSFER_PRODUCTION_API_PASS",
         "AVR_PROBE_TIMEOUT_SEC": "20",
