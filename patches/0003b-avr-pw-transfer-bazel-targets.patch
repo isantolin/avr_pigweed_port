@@ -1,11 +1,8 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -337,5 +337,74 @@
- copy_to_bin(
-     name = "js_protos",
-     srcs = ["transfer.proto"],
- )
+@@ -35,3 +35,72 @@
+ licenses(["notice"])
  
 +# Bare-metal AVR implementation of the same upstream Transfer sources. This
 +# target is in the canonical Pigweed repository so no repository rule copies
@@ -76,6 +73,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    deps = _AVR_COOPERATIVE_DEPS,
 +)
 +# End AVR-specific Transfer targets.
+ hosts_lin_mac = {
 diff --git a/pw_transfer/public/pw_transfer/cooperative_handler_registration.h b/pw_transfer/public/pw_transfer/cooperative_handler_registration.h
 new file mode 100644
 --- /dev/null
@@ -157,3 +155,16 @@ new file mode 100644
 +};
 +
 +}  // namespace pw::transfer
+
+diff --git a/AVR_PIGWEED_REVISION b/AVR_PIGWEED_REVISION
+new file mode 100644
+--- /dev/null
++++ b/AVR_PIGWEED_REVISION
+@@ -0,0 +1 @@
++247492d08e49dc912bc60e855b57c542a84257df
+diff --git a/AVR_PIGWEED_PATCH_OWNER b/AVR_PIGWEED_PATCH_OWNER
+new file mode 100644
+--- /dev/null
++++ b/AVR_PIGWEED_PATCH_OWNER
+@@ -0,0 +1 @@
++isantolin/avr_pigweed_port
