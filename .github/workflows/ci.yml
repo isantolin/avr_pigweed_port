@@ -137,6 +137,7 @@ jobs:
       - name: Run hermetic SimAVR probe and module suites with Bazel
         run: |
           bazel test \
+            --config=avr_target \
             --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} \
             //:pw_rpc_upstream_probe_simavr_test \
             //:pw_transfer_upstream_probe_simavr_test \
