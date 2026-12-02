@@ -1,3 +1,4 @@
+load("@avr//avr:defs.bzl", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@pigweed//pw_build:python.bzl", "pw_py_test")
 load("@rules_cc//cc:defs.bzl", "cc_library")
@@ -230,15 +231,20 @@ pw_py_test(
 
 # Full on-device module suite linking the production AVR backends and upstream
 # Pigweed libraries directly (including @pigweed//pw_ring_buffer and pw_crypto).
-avr_cc_binary(
-    name = "test_runner_mega2560",
-    testonly = True,
+cc_binary(
+    name = "test_runner_mega2560_bin",
     srcs = [
         "src/avr_uart_stream.h",
         "src/cxx_abi_stubs.cpp",
         "//tests:test_runner.cpp",
     ],
-    compatible_mcus = ["atmega2560"],
+    target_compatible_with = [
+        "@avr//avr/platform:cpu_avr",
+    ] + select({
+        "@avr//avr/platform:atmega2560": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    testonly = True,
     copts = _AVR_STRICT_WARNING_COPTS + _AVR_CRC_COPTS,
     includes = ["src"],
     linkopts = _AVR_LINKOPTS,
@@ -274,6 +280,13 @@ avr_cc_binary(
         "@pigweed//pw_unit_test:simple_printing_event_handler",
         "@pigweed//pw_varint",
     ],
+)
+
+avr_firmware(
+    name = "test_runner_mega2560",
+    src = ":test_runner_mega2560_bin",
+    is_rust = False,
+    testonly = True,
 )
 
 # Compile and link a freestanding subset of real C++20 avr-libstdcpp APIs with
