@@ -304,7 +304,7 @@ def validate(output):
         raise FileNotFoundError("Nanopb runtime is missing from declared Bazel inputs")
     if not (output / "Nanopb" / "library.properties").is_file():
         raise FileNotFoundError("Nanopb Arduino metadata is missing from declared Bazel inputs")
-    if not (root / "examples" / "Atmega2560Rpc" / "Atmega2560Rpc.ino").is_file():
+    if not (output / "PigweedAVR" / "examples" / "Atmega2560Rpc" / "Atmega2560Rpc.ino").is_file():
         raise FileNotFoundError("ATmega2560 RPC example is missing from declared Bazel inputs")
 
 
