@@ -2,8 +2,8 @@ load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 
 package(default_visibility = ["//visibility:public"])
 
-# Keep Arduino hardware mocks separate from the legacy Pigweed API stubs used
-# by the direct g++ smoke test. This Bazel test resolves real upstream Pigweed.
+# Minimal Arduino hardware mocks (millis, pinMode, digitalRead/Write, SPI)
+# shared across all host-side backend tests against real upstream Pigweed.
 cc_library(
     name = "arduino_peripheral_stubs",
     hdrs = [
@@ -40,67 +40,60 @@ cc_test(
     deps = ["//pw_log_avr:pw_log_avr"],
 )
 
-# Host-side regression coverage for the AVR timer, SPI, GPIO, transfer
-# registration and atomic compatibility backends. These are host-only tests;
-# none of these sources are linked into production firmware.
-cc_library(
-    name = "host_backend_test_stubs",
-    hdrs = glob(
-        [
-            "stubs/**/*.h",
-            "arduino_stubs/**/*.h",
-        ],
-        # Do not expose the legacy chrono shim to the Bazel host regression
-        # target: it shadows the real upstream pw_chrono/system_clock.h.
-        exclude = ["stubs/pw_chrono/**"],
-    ),
-    includes = [
-        "stubs",
-        "arduino_stubs",
-    ],
-    deps = [
-        "@pigweed//pw_chrono:system_clock",
-        "@pigweed//pw_chrono:system_timer.facade",
-    ],
-)
-
+# Host regression coverage for the production AVR clock, cooperative timer,
+# SPI, GPIO, ADC, UART divisor, and libatomic shims against real upstream
+# Pigweed headers (no local Pigweed API stubs).
 cc_test(
     name = "avr_port_backends_test",
     srcs = [
         "test_avr_port_backends.cpp",
-        "//:pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
         "//:src/avr_uart_stream.h",
-        "//pw_chrono_avr:system_timer_host_source",
-        "//pw_spi_avr:pw_spi_avr_sources",
+        "//pw_chrono_avr:chrono_host_sources",
         "//pw_digital_io_avr:pw_digital_io_avr_sources",
         "//pw_metric_avr:atomic_host_source",
+        "//pw_spi_avr:pw_spi_avr_sources",
     ],
     copts = [
         "-Wall",
         "-Wextra",
         "-Werror",
         "-fno-builtin",
+        "-DARDUINO=10819",
         "-DPW_METRIC_AVR_HOST_TEST",
         "-Isrc",
-        "-Ipw_chrono_avr/public",
-        "-Ipw_chrono_avr/public_overrides",
-        "-Ithird_party/pigweed/pw_chrono/public",
-        "-Ithird_party/pigweed/pw_assert/public",
-        "-Ipw_assert_avr/public",
-        "-Ithird_party/pigweed/pw_function/public",
-        "-Ithird_party/pigweed/pw_preprocessor/public",
-        "-Ithird_party/pigweed/pw_polyfill/public",
-        "-Ithird_party/pigweed/pw_numeric/public",
-        "-Ithird_party/pigweed/third_party/fuchsia/repo/sdk/lib/fit/include",
-        "-Ipw_spi_avr/public",
-        "-Ipw_digital_io_avr/public",
-        "-Ipw_analog_avr/public",
-        "-Ipw_transfer_avr/public",
     ],
     deps = [
-        ":host_backend_test_stubs",
+        ":arduino_peripheral_stubs",
         "//pw_analog_avr:pw_analog_avr",
+        "//pw_chrono_avr:chrono_host_headers",
         "//pw_digital_io_avr:pw_digital_io_avr",
         "//pw_spi_avr:pw_spi_avr",
+        "@pigweed//pw_analog:analog_input",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_digital_io",
+        "@pigweed//pw_function",
+        "@pigweed//pw_result",
+        "@pigweed//pw_spi:chip_selector",
+        "@pigweed//pw_spi:initiator",
+        "@pigweed//pw_status",
+    ],
+)
+
+# Host regression coverage for CooperativeHandlerRegistration and @avr_pw_transfer
+# compiled natively on host (validates multi-platform select() without AVR STL).
+cc_test(
+    name = "cooperative_transfer_host_test",
+    srcs = ["test_cooperative_transfer_host.cpp"],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-DPW_RPC_USE_GLOBAL_MUTEX=0",
+        "-DPW_RPC_DYNAMIC_ALLOCATION=0",
+    ],
+    deps = [
+        "@avr_pw_transfer//:pw_transfer_test",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_stream",
     ],
 )

@@ -19,12 +19,14 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 ## AVR standard library integration
 
-The port consumes the pinned `avr-libstdcpp` headers through a normal
-`-Ithird_party/avr-libstdcpp/include` include path and compiles the support
-sources in `third_party/avr-libstdcpp/src/*.cc` as the `avr_libstdcpp` static
-target. The AVR compile/link probe exercises `std::array`, algorithms,
-initializer lists, type traits, numeric limits, move utilities, `<cstdint>`,
-and AVR libc's global `::vsnprintf` formatting function used by the pinned Pigweed AVR compatibility patch.
+The port consumes the pinned `avr-libstdcpp` GCC 15 C++20 headers through the
+`@avr_libstdcpp//:avr_libstdcpp` Bzlmod target (`gcc15/include`) and compiles
+its freestanding support sources (`functexcept.cc`, `hash_bytes.cc`, `math.cc`).
+The AVR compile/link probe (`//:avr_stdlib_probe_mega2560`) exercises `<bit>`
+(`std::endian`), `std::array`, `std::optional`, `std::string_view`,
+`std::exchange`, algorithms, initializer lists, type traits, numeric limits,
+move utilities, `<cstdint>`, and AVR libc's global `::vsnprintf` formatting
+function used by the pinned Pigweed AVR compatibility patch.
 
 Fixed-capacity production buffers use `std::array` in the firmware,
 SHA-256 context/schedule, cooperative `pw_transfer` queue, and assert
@@ -86,15 +88,16 @@ Initialize all submodules:
 git submodule update --init --recursive
 ```
 
-Build the production firmware and module test runner with Bazel:
+Build and run all firmware, host tests, memory reports, and hermetic SimAVR probes with Bazel:
 
 ```sh
-bazel build --lockfile_mode=error --config=avr --define=AVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS //:firmware_mega2560 //:test_runner_mega2560
-bazel build --lockfile_mode=error --config=avr --define=AVR_CRC32_IMPL=PW_CHECKSUM_CRC32_1BITS //:firmware_mega2560 //:test_runner_mega2560
-simavr -m atmega2560 bazel-bin/test_runner_mega2560.elf
+python3 tools/ci/sync_avr_libstdcpp_module.py
+bash tools/ci/check_pigweed_patches.sh
+bazel test //tests/host:all //:pw_rpc_upstream_probe_simavr_test //:pw_transfer_upstream_probe_simavr_test //:test_runner_simavr_test --test_output=errors
+bazel build --config=avr //:firmware_mega2560 //:firmware_memory_report //:test_runner_memory_report
 ```
 
-CI builds both CRC32 configurations. Do not treat the new Bazel runner as validated until its CI build and SimAVR PASS marker succeed.
+CI validates both `PW_CHECKSUM_CRC32_4BITS` and `PW_CHECKSUM_CRC32_1BITS` configurations.
 
 ## Upstream RPC validation
 
@@ -147,7 +150,7 @@ pw::transfer::Client transfer_client(
 (void)transfer_thread.Poll(2);
 ```
 
-A single `Thread<1, 1>` can be reused for client and server transfers **sequentially**, not simultaneously. A role arbiter enforces this. The event queue and chunk storage are statically bounded; overflow and staging conflicts are returned as errors rather than silently dropping data.
+A single `Thread<1, 1>` owns one client context and one server context and rejects overlapping staged start events while a transfer start is still pending in the single producer slot. The event queue and chunk storage are statically bounded; overflow and staging conflicts are returned as errors rather than silently dropping data.
 
 Detailed design, constraints, and validation status: [Cooperative upstream pw_transfer on AVR](docs/pw_transfer_avr_cooperative.md).
 
@@ -172,7 +175,7 @@ python3 tools/export_arduino_library.py
 
 CI builds the transfer PWPB and raw-RPC generation targets with Bazel. The current exporter still invokes `protoc` directly while assembling its staging tree; replacing that temporary path with declared Bazel outputs remains part of the pure-Bazel migration. Host-only and non-Mega exports may omit those generated bindings. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
-The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 8) with `-std=gnu++17 -D__cpp_lib_endian=201907L` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding headers take precedence over the Arduino AVR core's incompatible C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
+The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 11) with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
 
 ## `pw_emu` + simavr
 

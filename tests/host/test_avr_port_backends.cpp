@@ -8,34 +8,13 @@
 #include "SPI.h"
 #include "avr_uart_stream.h"
 #include "pw_analog_avr/analog_input.h"
-#include "pw_function/function.h"
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_chrono_avr/system_timer.h"
 #include "pw_digital_io_avr/digital_io.h"
+#include "pw_function/function.h"
 #include "pw_spi_avr/initiator.h"
-#include "pw_transfer/cooperative_handler_registration.h"
-
-extern "C" uint32_t pw_chrono_avr_GetMillis(void) {
-  return host_stub::g_millis;
-}
-
-extern "C" uint64_t pw_chrono_avr_GetMillis64(void) {
-  static uint32_t last_millis = 0U;
-  static uint64_t high_word = 0U;
-  static bool initialized = false;
-  const uint32_t now = host_stub::g_millis;
-  if (!initialized) {
-    last_millis = now;
-    initialized = true;
-  } else if (now < last_millis) {
-    high_word += (uint64_t{1} << 32U);
-  }
-  last_millis = now;
-  return high_word | now;
-}
-
 
 namespace {
 bool g_system_timer_fired = false;
@@ -81,6 +60,9 @@ DECLARE_ATOMIC_SHIM(1, uint8_t)
 DECLARE_ATOMIC_SHIM(2, uint16_t)
 DECLARE_ATOMIC_SHIM(4, uint32_t)
 #undef DECLARE_ATOMIC_SHIM
+
+bool __atomic_test_and_set(volatile void*, int);
+void __atomic_clear(volatile void*, int);
 }  // extern "C"
 
 template <typename T>
@@ -130,12 +112,12 @@ void VerifyAtomicShimWidth(
 }
 
 int main() {
-  // 1. Upstream pw::chrono::SystemTimer: deadline, 32-bit clock rollover,
-  // cancellation, and cooperative dispatch.
+  // 1. Upstream pw::chrono::SystemTimer + production system_clock_avr.cpp:
+  // deadline, 32-bit millis() rollover, StepMillis, cancellation, and dispatch.
   {
-    host_stub::g_millis = 0U;
+    pw_avr_bazel_test::now_ms = 0U;
     (void)pw_chrono_avr_GetMillis64();
-    host_stub::g_millis = 0xFFFFFFF0U;
+    pw_avr_bazel_test::now_ms = 0xFFFFFFF0U;
     g_system_timer_fired = false;
     g_system_timer_deadline_ms = 0U;
 
@@ -146,11 +128,11 @@ int main() {
     assert(pw::chrono::avr::PollSystemTimers() == 0U);
     assert(!g_system_timer_fired);
 
-    host_stub::g_millis = 0xFFFFFFFEU;
+    pw_avr_bazel_test::now_ms = 0xFFFFFFFEU;
     assert(pw::chrono::avr::PollSystemTimers() == 0U);
     assert(!g_system_timer_fired);
 
-    host_stub::g_millis = 0x00000010U;  // wrapped past 0xFFFFFFFF
+    pw_avr_bazel_test::now_ms = 0x00000010U;  // wrapped past 0xFFFFFFFF
     assert(pw::chrono::avr::PollSystemTimers() == 1U);
     assert(g_system_timer_fired);
     assert(g_system_timer_deadline_ms ==
@@ -159,7 +141,7 @@ int main() {
     g_system_timer_fired = false;
     timer.InvokeAfter(pw::chrono::SystemClock::duration(2));
     timer.Cancel();
-    host_stub::g_millis += 20U;
+    pw_chrono_avr_StepMillis(20U);
     assert(pw::chrono::avr::PollSystemTimers() == 0U);
     assert(!g_system_timer_fired);
   }
@@ -190,7 +172,7 @@ int main() {
       pw::chrono::SystemTimer timer(&OnSystemTimerExpiry);
       timer.InvokeAfter(pw::chrono::SystemClock::duration(5 + index));
     }
-    host_stub::g_millis += 100U;
+    pw_chrono_avr_StepMillis(100U);
     assert(pw::chrono::avr::PollSystemTimers() == 0U);
     assert(!g_system_timer_fired);
   }
@@ -224,7 +206,7 @@ int main() {
     assert(spi.IsInitialized());
     SPI.tx_log.clear();
     SPI.rx_feed = {0xAA, 0xBB, 0xCC};
-    SPI.rx_idx = 0;
+    SPI.rx_index = 0;
 
     assert(spi.WriteRead(tx, rx).ok());
     assert(SPI.last_settings.clock_hz == 2000000U);
@@ -240,10 +222,10 @@ int main() {
 
     pw::spi::ArduinoChipSelector pin_cs(10, true);
     assert(pin_cs.SetActive(true).ok());
-    assert(host_stub::g_pin_mode[10] == OUTPUT);
-    assert(host_stub::g_pin_val[10] == LOW);
+    assert(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
+    assert(pw_avr_bazel_test::pin_value[10] == LOW);
     assert(pin_cs.SetActive(false).ok());
-    assert(host_stub::g_pin_val[10] == HIGH);
+    assert(pw_avr_bazel_test::pin_value[10] == HIGH);
 
     spi.End();
     assert(!spi.IsInitialized());
@@ -254,21 +236,21 @@ int main() {
     pw::digital_io::ArduinoDigitalIn din(4, true);
     assert(din.GetState().status() == pw::Status::FailedPrecondition());
     assert(din.Enable().ok());
-    assert(host_stub::g_pin_mode[4] == INPUT_PULLUP);
-    host_stub::g_pin_val[4] = HIGH;
+    assert(pw_avr_bazel_test::pin_mode[4] == INPUT_PULLUP);
+    pw_avr_bazel_test::pin_value[4] = HIGH;
     auto s = din.GetState();
     assert(s.ok() && s.value() == pw::digital_io::State::kActive);
     assert(din.Disable().ok());
-    assert(host_stub::g_pin_mode[4] == INPUT);
+    assert(pw_avr_bazel_test::pin_mode[4] == INPUT);
 
     pw::digital_io::ArduinoDigitalOut dout(5, pw::digital_io::State::kActive);
     assert(dout.SetState(pw::digital_io::State::kInactive) ==
            pw::Status::FailedPrecondition());
     assert(dout.Enable().ok());
-    assert(host_stub::g_pin_mode[5] == OUTPUT);
-    assert(host_stub::g_pin_val[5] == HIGH);
+    assert(pw_avr_bazel_test::pin_mode[5] == OUTPUT);
+    assert(pw_avr_bazel_test::pin_value[5] == HIGH);
     assert(dout.SetState(pw::digital_io::State::kInactive).ok());
-    assert(host_stub::g_pin_val[5] == LOW);
+    assert(pw_avr_bazel_test::pin_value[5] == LOW);
     assert(dout.Disable().ok());
 
     pw::digital_io::ArduinoDigitalInOut dio(6, false,
@@ -282,37 +264,37 @@ int main() {
 
   // Observation-only reads must preserve the existing pin direction and latch.
   {
-    host_stub::g_pin_mode[9] = OUTPUT;
-    host_stub::g_pin_val[9] = HIGH;
+    pw_avr_bazel_test::pin_mode[9] = OUTPUT;
+    pw_avr_bazel_test::pin_value[9] = HIGH;
     pw::digital_io::ArduinoDigitalIn input(9, false, false);
     assert(input.Enable().ok());
     const auto state = input.GetState();
     assert(state.ok() && state.value() == pw::digital_io::State::kActive);
-    assert(host_stub::g_pin_mode[9] == OUTPUT);
-    assert(host_stub::g_pin_val[9] == HIGH);
+    assert(pw_avr_bazel_test::pin_mode[9] == OUTPUT);
+    assert(pw_avr_bazel_test::pin_value[9] == HIGH);
     assert(input.Disable().ok());
-    assert(host_stub::g_pin_mode[9] == OUTPUT);
-    assert(host_stub::g_pin_val[9] == HIGH);
+    assert(pw_avr_bazel_test::pin_mode[9] == OUTPUT);
+    assert(pw_avr_bazel_test::pin_value[9] == HIGH);
 
-    host_stub::g_pin_mode[10] = OUTPUT;
-    host_stub::g_pin_val[10] = LOW;
+    pw_avr_bazel_test::pin_mode[10] = OUTPUT;
+    pw_avr_bazel_test::pin_value[10] = LOW;
     pw::digital_io::ArduinoDigitalInOut input_output(
         10, false, pw::digital_io::State::kInactive, false);
     assert(input_output.Enable().ok());
     const auto input_output_state = input_output.GetState();
     assert(input_output_state.ok() &&
            input_output_state.value() == pw::digital_io::State::kInactive);
-    assert(host_stub::g_pin_mode[10] == OUTPUT);
-    assert(host_stub::g_pin_val[10] == LOW);
+    assert(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
+    assert(pw_avr_bazel_test::pin_value[10] == LOW);
     assert(input_output.Disable().ok());
-    assert(host_stub::g_pin_mode[10] == OUTPUT);
-    assert(host_stub::g_pin_val[10] == LOW);
+    assert(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
+    assert(pw_avr_bazel_test::pin_value[10] == LOW);
   }
 
   // 4. pw_analog_avr: ArduinoAnalogInput
   {
     pw::analog::ArduinoAnalogInput ain(0, 1023);
-    host_stub::g_analog_val[0] = 512;
+    pw_avr_bazel_test::analog_value[0] = 512;
     auto limits = ain.GetLimits();
     assert(limits.min == 0 && limits.max == 1023);
     auto sample = static_cast<pw::analog::AnalogInput&>(ain).TryReadUntil(
@@ -320,7 +302,7 @@ int main() {
     assert(sample.ok() && sample.value() == 512);
   }
 
-  // 5. pw_metric_avr: 1/2/4-byte __atomic_* shims (host test mode)
+  // 5. pw_metric_avr: 1/2/4-byte __atomic_* and std::atomic_flag ABI shims
   {
     VerifyAtomicShimWidth<uint8_t>(
         __atomic_load_1, __atomic_store_1, __atomic_exchange_1,
@@ -340,73 +322,22 @@ int main() {
         __atomic_fetch_or_4, __atomic_fetch_xor_4, __atomic_add_fetch_4,
         __atomic_sub_fetch_4, __atomic_and_fetch_4, __atomic_or_fetch_4,
         __atomic_xor_fetch_4, __atomic_compare_exchange_4);
+
+    volatile uint8_t flag_cell = 0U;
+    assert(!__atomic_test_and_set(&flag_cell, 0));
+    assert(flag_cell == 1U);
+    assert(__atomic_test_and_set(&flag_cell, 0));
+    assert(flag_cell == 1U);
+    __atomic_clear(&flag_cell, 0);
+    assert(flag_cell == 0U);
   }
 
-  // 6. pw_transfer_avr: CooperativeHandlerRegistration lifecycle & drains
+  // 6. avr_uart_stream: U2X / UBRR baud-rate divisor selection
   {
-    pw::transfer::Handler handler(0x42U);
-    pw::transfer::TransferService service_a;
-    pw::transfer::TransferService service_b;
-    pw::transfer::TransferThread thread_a;
-    pw::transfer::TransferThread thread_b;
-    pw::transfer::CooperativeHandlerRegistration reg;
-
-    assert(!reg.IsAttached());
-    assert(!reg.IsAttachedTo(service_a));
-    assert(!reg.DetachFrom(handler, service_a));
-    reg.Detach(handler);  // no-op when detached
-
-    // Failed registration must leave helper detached after draining.
-    service_a.fail_next_register = true;
-    assert(!reg.Attach(handler, service_a, thread_a));
-    assert(!reg.IsAttached());
-    assert(service_a.register_attempts == 1U);
-    assert(thread_a.wait_count == 1U);
-
-    // Successful attach drains before and after RegisterHandler.
-    assert(reg.Attach(handler, service_a, thread_a));
-    assert(reg.IsAttached());
-    assert(reg.IsAttachedTo(service_a));
-    assert(!reg.IsAttachedTo(service_b));
-    assert(service_a.registered.size() == 1U);
-    assert(thread_a.wait_count == 3U);
-
-    // Re-attaching to the same service is an idempotent no-op.
-    assert(reg.Attach(handler, service_a, thread_a));
-    assert(service_a.register_attempts == 2U);
-    assert(thread_a.wait_count == 3U);
-
-    // DetachFrom with a different service does nothing.
-    assert(!reg.DetachFrom(handler, service_b));
-    assert(reg.IsAttachedTo(service_a));
-
-    // Re-attaching to service_b detaches from service_a (draining thread_a
-    // before & after UnregisterHandler) and attaches to service_b.
-    assert(reg.Attach(handler, service_b, thread_b));
-    assert(reg.IsAttachedTo(service_b));
-    assert(service_a.registered.empty());
-    assert(service_a.unregister_attempts == 1U);
-    assert(thread_a.wait_count == 5U);
-    assert(service_b.registered.size() == 1U);
-    assert(thread_b.wait_count == 2U);
-
-    // DetachFrom matching service detaches cleanly and is idempotent.
-    assert(reg.DetachFrom(handler, service_b));
-    assert(!reg.IsAttached());
-    assert(service_b.registered.empty());
-    assert(thread_b.wait_count == 4U);
-    assert(!reg.DetachFrom(handler, service_b));
-  }
-
-  // 7. avr_uart_stream: U2X / UBRR baud-rate divisor selection
-  {
-    // 16 MHz @ 115200 bps must use U2X=1 and UBRR=16 (117647 bps, +2.12% error)
-    // instead of 16x UBRR=7 (125000 bps, +8.51% error).
     constexpr auto b115200 = avr_port::ComputeAvrUartBaud(16000000UL, 115200UL);
     static_assert(b115200.use_u2x && b115200.ubrr == 16U);
     assert(b115200.use_u2x && b115200.ubrr == 16U);
 
-    // Arduino compatibility rule: 57600 bps @ 16 MHz uses U2X=0, UBRR=16.
     constexpr auto b57600 = avr_port::ComputeAvrUartBaud(16000000UL, 57600UL);
     static_assert(!b57600.use_u2x && b57600.ubrr == 16U);
     assert(!b57600.use_u2x && b57600.ubrr == 16U);
@@ -414,15 +345,12 @@ int main() {
     constexpr auto b9600 = avr_port::ComputeAvrUartBaud(16000000UL, 9600UL);
     static_assert(b9600.use_u2x && b9600.ubrr == 207U);
 
-    // Very low baud rates exceeding 12-bit UBRR (4095) in U2X fall back to 16x.
     constexpr auto b300 = avr_port::ComputeAvrUartBaud(16000000UL, 300UL);
     static_assert(!b300.use_u2x && b300.ubrr == 3332U);
 
-    // Max 2 Mbps @ 16 MHz in U2X mode -> UBRR=0.
     constexpr auto b2m = avr_port::ComputeAvrUartBaud(16000000UL, 2000000UL);
     static_assert(b2m.use_u2x && b2m.ubrr == 0U);
 
-    // Zero / out-of-range baud rates never divide by zero or overflow uint32_t.
     constexpr auto b0 = avr_port::ComputeAvrUartBaud(16000000UL, 0UL);
     static_assert(b0.use_u2x && b0.ubrr == 0U);
     constexpr auto bmax = avr_port::ComputeAvrUartBaud(16000000UL, UINT32_MAX);

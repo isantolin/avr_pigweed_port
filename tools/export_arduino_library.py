@@ -12,7 +12,6 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PW_ROOT = REPO_ROOT / "third_party" / "pigweed"
-STDCPP_ROOT = REPO_ROOT / "third_party" / "avr-libstdcpp" / "include"
 
 
 def generate_pw_rpc_packet_header(output_dir: Path) -> Path:
@@ -397,24 +396,7 @@ def export_library(dest_dir: Path):
                 and cc_file.stem not in excluded_source_stems
                 and Path(target_name).stem not in excluded_source_stems
             ):
-                destination = src_dir / target_name
-                if target_name == "pw_metric_metric_service_pwpb.cpp":
-                    # This generated translation unit includes raw RPC directly,
-                    # without passing through PigweedAVR.h. Apply the same
-                    # single-threaded RPC configuration before any Pigweed
-                    # header so pw_rpc does not select pw_sync's native mutex.
-                    source = cc_file.read_text(encoding="utf-8")
-                    config = (
-                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
-                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
-                        "#endif\n"
-                    )
-                    if "PW_RPC_USE_GLOBAL_MUTEX" not in source:
-                        destination.write_text(config + source, encoding="utf-8")
-                    else:
-                        shutil.copy2(cc_file, destination)
-                else:
-                    shutil.copy2(cc_file, destination)
+                shutil.copy2(cc_file, src_dir / target_name)
         for cc_file in (mod_path / "cpp").glob("*.cc"):
             target_name = f"{mod}_{cc_file.stem}.cpp"
             if (
@@ -424,23 +406,7 @@ def export_library(dest_dir: Path):
                 and cc_file.stem not in excluded_source_stems
                 and Path(target_name).stem not in excluded_source_stems
             ):
-                destination = src_dir / target_name
-                if target_name == "pw_metric_metric_service_pwpb.cpp":
-                    # This generated service includes raw RPC directly. Keep
-                    # its translation unit consistent with the lockless AVR
-                    # RPC configuration used by the exported umbrella header.
-                    source = cc_file.read_text(encoding="utf-8")
-                    config = (
-                        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
-                        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
-                        "#endif\n"
-                    )
-                    if "PW_RPC_USE_GLOBAL_MUTEX" not in source:
-                        destination.write_text(config + source, encoding="utf-8")
-                    else:
-                        shutil.copy2(cc_file, destination)
-                else:
-                    shutil.copy2(cc_file, destination)
+                shutil.copy2(cc_file, src_dir / target_name)
 
     nanopb_rpc_path = PW_ROOT / "pw_rpc" / "nanopb"
     shutil.copytree(nanopb_rpc_path / "public", src_dir, dirs_exist_ok=True)
@@ -508,9 +474,6 @@ def export_library(dest_dir: Path):
             raise FileNotFoundError(
                 f"Required upstream RPC translation unit was not exported: {source_path}"
             )
-        source = source_path.read_text(encoding="utf-8")
-        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source.splitlines():
-            source_path.write_text(rpc_config + source, encoding="utf-8")
         if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source_path.read_text(
             encoding="utf-8"
         ).splitlines():
@@ -593,20 +556,13 @@ def export_library(dest_dir: Path):
             src_dir / f"avr_libstdcpp_{source_file.stem}.cpp",
         )
 
-    # Copy avr-libstdcpp versioned trees
+    # Copy avr-libstdcpp versioned trees; do not dump unversioned STL headers
+    # into PigweedAVR/src where they would shadow host/32-bit toolchains or
+    # conflict with the selected gcc<ver>/include directory.
     for gcc_ver in ["gcc10", "gcc12", "gcc13", "gcc15", "gcc16"]:
         gcc_path = REPO_ROOT / "third_party" / "avr-libstdcpp" / gcc_ver
         if gcc_path.exists():
             shutil.copytree(gcc_path, dest_dir / gcc_ver, dirs_exist_ok=True)
-
-    # Copy avr-libstdcpp headers directly for AVR
-    if STDCPP_ROOT.exists():
-        for root, dirs, files in os.walk(STDCPP_ROOT):
-            rel_dir = Path(root).relative_to(STDCPP_ROOT)
-            target_dir = src_dir / rel_dir
-            target_dir.mkdir(parents=True, exist_ok=True)
-            for f in files:
-                shutil.copy2(Path(root) / f, target_dir / f)
 
     # 5. Create an upstream pw_rpc + HDLC server skeleton.
     # Applications register their generated Pigweed services on this server.
