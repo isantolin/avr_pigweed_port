@@ -14,6 +14,6 @@ diff --git a/pw_string/format.cc b/pw_string/format.cc
 diff --git a/pw_unit_test/simple_printing_event_handler.cc b/pw_unit_test/simple_printing_event_handler.cc
 --- a/pw_unit_test/simple_printing_event_handler.cc
 +++ b/pw_unit_test/simple_printing_event_handler.cc
-@@ -25,1 +25,1 @@
+@@ -26,1 +26,1 @@
 -  std::vsnprintf(buffer_, sizeof(buffer_), format, args);
 +  ::vsnprintf(buffer_, sizeof(buffer_), format, args);
