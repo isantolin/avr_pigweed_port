@@ -3,7 +3,19 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 package(default_visibility = ["//visibility:public"])
 
 _HEADERS = glob(["public_overrides/**/*.h"])
-_INCLUDES = ["public_overrides"]
+_INCLUDES = ["public", "public_overrides"]
+
+cc_library(
+    name = "pw_chrono_cooperative_system_timer",
+    srcs = ["src/system_timer.cpp"],
+    hdrs = _HEADERS + glob(["public/**/*.h"]),
+    includes = _INCLUDES,
+    deps = [
+        "@pigweed//pw_chrono:system_clock.facade",
+        "@pigweed//pw_chrono:system_timer.facade",
+        "@pigweed//pw_function",
+    ],
+)
 
 cc_library(
     name = "pw_chrono_samd21_system_clock",
