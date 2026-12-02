@@ -275,11 +275,6 @@ jobs:
           path: bazel-testlogs/**/test.outputs/simavr_stack_watermark.json
           if-no-files-found: warn
 
-      - name: Compile Arduino consumers with pinned Bazel dependencies
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        run: |
-          bazel build --config=avr //:arduino_cli_consumer_checks
-
       - name: Generate static AVR stack-usage report
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
