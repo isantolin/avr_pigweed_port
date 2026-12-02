@@ -73,6 +73,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    deps = _AVR_COOPERATIVE_DEPS,
 +)
 +# End AVR-specific Transfer targets.
+ hosts_lin_mac = {
 diff --git a/pw_transfer/public/pw_transfer/cooperative_handler_registration.h b/pw_transfer/public/pw_transfer/cooperative_handler_registration.h
 new file mode 100644
 --- /dev/null
