@@ -12,6 +12,7 @@ _ALLOWED_SOURCE_SUFFIXES = [
     ".hh",
     ".hpp",
     ".inc",
+    ".tcc",
 ]
 
 def _is_export_source(file):
