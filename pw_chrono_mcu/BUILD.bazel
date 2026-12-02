@@ -1,0 +1,31 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+_HEADERS = glob(["public_overrides/**/*.h"])
+_INCLUDES = ["public_overrides"]
+
+cc_library(
+    name = "pw_chrono_samd21_system_clock",
+    srcs = ["src/system_clock_samd21.cpp"],
+    hdrs = _HEADERS,
+    includes = _INCLUDES,
+    deps = [
+        "@arduino_samd_core//:samd21_arduino_core",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+    target_compatible_with = ["//platforms:samd21"],
+)
+
+cc_library(
+    name = "pw_chrono_esp32s3_system_clock",
+    srcs = ["src/system_clock_esp32.cpp"],
+    hdrs = _HEADERS,
+    includes = _INCLUDES,
+    deps = [
+        "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@esp32s3_sdk_libraries//:sdk_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+    target_compatible_with = ["//platforms:esp32s3"],
+)
