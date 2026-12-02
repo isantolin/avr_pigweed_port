@@ -949,7 +949,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
  void TransferThread::Run() {
    // Next event starts freed.
    next_event_ownership_.release();
-@@ -93,6 +94,103 @@ void TransferThread::Run() {
+@@ -93,6 +94,107 @@ void TransferThread::Run() {
      }
    }
  }
@@ -1357,7 +1357,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
    if (event.type == EventType::kNewClientTransfer) {
      // TODO(frolv): This is terrible.
      ClientContext* cctx = static_cast<ClientContext*>(ctx);
-@@ -785,30 +998,35 @@ void TransferThread::HandleSetStreamEvent(
+@@ -785,30 +998,42 @@ void TransferThread::HandleSetStreamEvent(
  // GetResourceStatusEvent in process.
  void TransferThread::EnqueueResourceEvent(uint32_t resource_id,
                                            ResourceStatusCallback&& callback) {
