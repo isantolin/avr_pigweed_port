@@ -67,7 +67,7 @@ diff --git a/pw_chrono/BUILD.bazel b/pw_chrono/BUILD.bazel
 diff --git a/pw_unit_test/BUILD.bazel b/pw_unit_test/BUILD.bazel
 --- a/pw_unit_test/BUILD.bazel
 +++ b/pw_unit_test/BUILD.bazel
-@@ -99,8 +99,11 @@
+@@ -99,5 +99,8 @@
  cc_library(
      name = "event_handler",
      hdrs = ["public/pw_unit_test/event_handler.h"],
