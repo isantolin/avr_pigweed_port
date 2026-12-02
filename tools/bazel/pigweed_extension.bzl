@@ -28,10 +28,12 @@ def _pigweed_repository_impl(ctx):
             timeout = 120,
         )
         if result.return_code:
-            fail("Failed applying port-owned Pigweed patch %s: %s%s" % (
+            context = ctx.execute(["git", "show", "HEAD:pw_transfer/BUILD.bazel"])
+            fail("Failed applying port-owned Pigweed patch %s: %s%s\nPinned upstream pw_transfer/BUILD.bazel:\n%s" % (
                 patch,
                 result.stdout,
                 result.stderr,
+                "\n".join(context.stdout.splitlines()[0:45]),
             ))
 
     ctx.file("AVR_PIGWEED_REVISION", _PIGWEED_COMMIT + "\n")
