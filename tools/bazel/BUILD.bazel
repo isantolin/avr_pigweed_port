@@ -11,4 +11,5 @@ exports_files([
     "simavr_mega2560_core.patch",
     "arm_none_eabi_toolchain.BUILD",
     "xtensa_esp_elf_toolchain.BUILD",
+    "cross_compile_probe.cc",
 ])
