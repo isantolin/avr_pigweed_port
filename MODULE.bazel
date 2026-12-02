@@ -92,9 +92,8 @@ git_repository(
 
 
 # Hermetic cross-compiler payloads for the 32-bit MCU platforms.
-# These repositories expose the pinned vendor tool binaries to Bazel;
-# cc_toolchain_config targets and real firmware rules are a separate
-# acceptance gate and are deliberately not implied by these archives.
+# These repositories expose pinned vendor tool binaries to the registered
+# Bazel C/C++ toolchains. Real board firmware rules remain a separate gate.
 http_archive(
     name = "arm_none_eabi_gcc",
     urls = [
