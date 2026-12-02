@@ -136,6 +136,29 @@ jobs:
           cat bazel-bin/firmware_mega2560_memory.txt
           cat bazel-bin/test_runner_mega2560_memory.txt
 
+      - name: Verify Arduino manifest includes cooperative Transfer implementation
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("bazel-bin/arduino_export_manifest.json").read_text())
+          paths = {entry["path"] for entry in manifest}
+          required = {
+              "external/pigweed+/pw_transfer/context.cc",
+              "external/pigweed+/pw_transfer/transfer_thread.cc",
+              "external/pigweed+/pw_transfer/public/pw_transfer/cooperative_handler_registration.h",
+          }
+          missing = sorted(required - paths)
+          if missing:
+              raise SystemExit(
+                  "Arduino export manifest is missing cooperative upstream Transfer sources: "
+                  + ", ".join(missing)
+              )
+          print("Arduino export manifest includes the pinned upstream cooperative Transfer implementation.")
+          PY
+
       - name: Upload Bazel-declared Arduino export manifest
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         uses: actions/upload-artifact@v7.0.2

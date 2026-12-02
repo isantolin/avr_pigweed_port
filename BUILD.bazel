@@ -391,6 +391,7 @@ arduino_export_manifest(
         "@pigweed//pw_rpc:internal_packet_pwpb",
         "@pigweed//pw_transfer:transfer_pwpb",
         "@pigweed//pw_transfer:transfer_raw_rpc",
+        "@pigweed//pw_transfer:pw_transfer_avr",
         "@pigweed//pw_metric:metric_service_pwpb",
         "@pigweed//pw_metric:metric_service_nanopb",
         "//pw_spi_avr:pw_spi_avr",
