@@ -5,7 +5,6 @@
 #include <cstring>
 #include <avr/interrupt.h>
 #include <avr/io.h>
-#include <util/delay.h>
 #include <avr/sleep.h>
 
 #include "avr_uart_stream.h"
@@ -109,8 +108,6 @@ void MarkFailure(bool& success, uint8_t& failure_code, uint8_t code) {
 
 void InitializeUart() {
   avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
-  // Allow TXEN0/U2X0 configuration to settle before polling UDRE0.
-  _delay_us(10);
 }
 
 void EmitProgress(char marker) {
