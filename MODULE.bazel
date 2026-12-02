@@ -151,3 +151,9 @@ http_archive(
     sha256 = "a7b8bc581b75af1f671d9327f682357da9d8c728374fd296c41fd2e55236d0be",
     build_file = "//tools/bazel:esp32s3_sdk_libraries.BUILD",
 )
+
+# Platform-selected C/C++ cross toolchains for the supported 32-bit MCUs.
+register_toolchains(
+    "//tools/bazel:samd21_cc_toolchain_registration",
+    "//tools/bazel:esp32s3_cc_toolchain_registration",
+)
