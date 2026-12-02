@@ -122,3 +122,20 @@ http_archive(
     strip_prefix = "xtensa-esp-elf",
     build_file = "//tools/bazel:xtensa_esp_elf_toolchain.BUILD",
 )
+
+# Pin the exact Arduino board-core source revisions used by Bridge targets.
+# These are source inputs only; the ESP32 core's separately managed ESP-IDF
+# SDK/toolchain payload is not silently treated as present in this repository.
+git_repository(
+    name = "arduino_samd_core",
+    remote = "https://github.com/arduino/ArduinoCore-samd.git",
+    commit = "6cecaad43b1ecab694b9f53048e7fa0f7a8ce84e",
+    build_file = "//tools/bazel:arduino_samd_core.BUILD",
+)
+
+git_repository(
+    name = "arduino_esp32_core",
+    remote = "https://github.com/espressif/arduino-esp32.git",
+    commit = "bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c",
+    build_file = "//tools/bazel:arduino_esp32_core.BUILD",
+)
