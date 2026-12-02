@@ -14,4 +14,5 @@ exports_files([
     "cross_compile_probe.cc",
     "arduino_samd_core.BUILD",
     "arduino_esp32_core.BUILD",
+    "esp32s3_sdk_libraries.BUILD",
 ])
