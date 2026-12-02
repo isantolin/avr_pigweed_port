@@ -47,7 +47,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    "//conditions:default": [],
 +})
 +
-+cc_library(
++native.cc_library(
 +    name = "pw_transfer_avr",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
 +    hdrs = glob(
@@ -65,7 +65,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +
 +# This target exposes bounded-queue injection only for host and emulated
 +# integration tests; firmware consumers use :pw_transfer_avr.
-+cc_library(
++native.cc_library(
 +    name = "pw_transfer_avr_test",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
 +    hdrs = glob(
