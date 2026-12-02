@@ -11,11 +11,6 @@ filegroup(
     srcs = glob(["**/*.h", "**/*.hpp"]),
 )
 
-filegroup(
-    name = "static_libraries",
-    srcs = glob(["**/*.a"]),
-)
-
 cc_library(
     name = "sdk_headers",
     hdrs = glob([
