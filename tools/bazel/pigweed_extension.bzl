@@ -54,5 +54,6 @@ _pigweed_repository = repository_rule(
 
 def _pigweed_extension_impl(module_ctx):
     _pigweed_repository(name = "pigweed")
+    return module_ctx.extension_metadata(reproducible = True)
 
 pigweed = module_extension(implementation = _pigweed_extension_impl)
