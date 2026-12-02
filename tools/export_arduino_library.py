@@ -107,9 +107,10 @@ def header_path(entry, value):
     if entry["path"].startswith("bazel-out/"):
         package = entry.get("package", "")
         return value[len(package) + 1:] if package and value.startswith(package + "/") else value
+    # Public include trees are declared alongside Bazel virtual include aliases.
+    # Skip aliases to avoid duplicate/competing copies of the same header.
     if "_virtual_includes/" in value:
-        suffix = value.split("_virtual_includes/", 1)[1].split("/", 1)
-        return suffix[1] if len(suffix) == 2 else None
+        return None
     for marker in ("/public_overrides/", "/public/", "/cpp/public/"):
         if marker in "/" + value:
             return value.split(marker, 1)[1]
@@ -147,7 +148,7 @@ def stage_rpc_source(entry, value, source_file, staged):
     if any(term in stem for term in ("test", "example", "fuzzer", "perf", "fake", "mock")):
         return
     if module == "pw_rpc":
-        if len(parts) == 2 and filename in RPC_ROOT:
+        if len(parts) == 2:
             output = "pw_rpc_" + Path(filename).stem + ".cpp"
         elif len(parts) == 3 and parts[1] == "nanopb" and filename in {
             "common.cc", "method.cc", "server_reader_writer.cc"
