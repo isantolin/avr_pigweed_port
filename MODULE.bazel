@@ -13,6 +13,19 @@ bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "protobuf", version = "36.2", repo_name = "com_google_protobuf")
 bazel_dep(name = "elfutils", version = "0.195")
 
+# Hermetic Python runtime and pinned Espressif image-generation tooling.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.defaults(python_version = "3.12")
+python.toolchain(python_version = "3.12")
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "esptool_deps",
+    python_version = "3.12",
+    requirements_lock = "//tools/bazel:requirements_esptool.txt",
+)
+use_repo(pip, "esptool_deps")
+
 git_override(
     module_name = "nanopb",
     remote = "https://github.com/nanopb/nanopb.git",
