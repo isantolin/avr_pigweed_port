@@ -74,10 +74,6 @@ http_archive = use_repo_rule(
 )
 
 # Pin ArduinoCore-avr as a declared Bazel source repository.
-git_repository = use_repo_rule(
-    "@bazel_tools//tools/build_defs/repo:git.bzl",
-    "git_repository",
-)
 git_repository(
     name = "arduino_avr_core",
     remote = "https://github.com/arduino/ArduinoCore-avr.git",
