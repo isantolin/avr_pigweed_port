@@ -44,7 +44,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    ":transfer_pwpb",
 +    ":transfer_raw_rpc",
 +    "//pw_varint",
-+] + select({"@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"], "//conditions:default": []})
++]
 +cc_library(
 +    name = "pw_transfer_avr",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
@@ -58,7 +58,10 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +        "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
 +        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
 +    ],
-+    deps = _AVR_COOPERATIVE_DEPS,
++    deps = _AVR_COOPERATIVE_DEPS + select({
++        "@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
 +)
 +# This target exposes bounded-queue injection only for host and emulated
 +# integration tests; firmware consumers use :pw_transfer_avr.
