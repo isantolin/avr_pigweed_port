@@ -1,3 +1,5 @@
+load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
+
 """Bazel rules for pinned Arduino CLI consumer compilation."""
 
 def _arduino_cli_binary_impl(ctx):
@@ -70,6 +72,7 @@ def _arduino_cli_consumer_checks_impl(ctx):
         tools = [
             ctx.attr._runner[DefaultInfo].files_to_run,
             ctx.attr._cli[DefaultInfo].files_to_run,
+            ctx.file._avr_size,
         ] + cc_toolchain.all_files.to_list(),
         inputs = depset(inputs),
         outputs = [output],
