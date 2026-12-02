@@ -64,6 +64,12 @@ void Puts_P(const char* pstr) {
   }
 }
 
+void PutHexByte(uint8_t value) {
+  constexpr char kHexDigits[] = "0123456789ABCDEF";
+  Putc(kHexDigits[(value >> 4) & 0x0F]);
+  Putc(kHexDigits[value & 0x0F]);
+}
+
 void FlushAndHalt() {
   while (!(UCSR0A & (1 << TXC0))) {}
   cli();
@@ -73,7 +79,7 @@ void FlushAndHalt() {
 
 }  // namespace uart
 
-void WriteTestOutput(const std::string_view& message, bool newline) {
+void WriteTestOutput(std::string_view message, bool newline) {
   for (char c : message) {
     uart::Putc(c);
   }
@@ -536,7 +542,7 @@ bool TestPwBase64() {
       std::memcmp(decoded.data(), plain, 7) != 0) {
     uart::Puts_P(PSTR("Base64: C decoder mismatch: "));
     for (size_t i = 0; i < c_decoded_len && i < decoded.size(); ++i) {
-      uart::PutInt(std::to_integer<uint8_t>(decoded[i]));
+      uart::PutHexByte(std::to_integer<uint8_t>(decoded[i]));
       uart::Putc(' ');
     }
     uart::Puts_P(PSTR("\r\n"));
@@ -553,7 +559,7 @@ bool TestPwBase64() {
   if (std::memcmp(decoded.data(), plain, 7) != 0) {
     uart::Puts_P(PSTR("Base64: C++ decoded payload mismatch: "));
     for (size_t i = 0; i < decoded_len; ++i) {
-      uart::PutInt(std::to_integer<uint8_t>(decoded[i]));
+      uart::PutHexByte(std::to_integer<uint8_t>(decoded[i]));
       uart::Putc(' ');
     }
     uart::Puts_P(PSTR("\r\n"));
