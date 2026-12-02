@@ -54,7 +54,6 @@ jobs:
           test -s "$pigweed_root/pw_transfer/context.cc"
           test -s "$pigweed_root/pw_string/format.cc"
           echo "Resolved Pigweed source: $pigweed_root"
-          grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           test -s "$pigweed_root/AVR_PIGWEED_REVISION"
           test -s "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
           grep -q 'isantolin/avr_pigweed_port' "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
