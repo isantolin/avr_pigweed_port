@@ -46,6 +46,9 @@ build:avr_target --cxxopt=-fno-use-cxa-atexit
 build:avr_target --cxxopt=-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256
 # Lockless freestanding RPC configuration across all upstream deps.
 build:avr_target --cxxopt=-DPW_RPC_DYNAMIC_ALLOCATION=0
+# Use Pigweed's allocation-bounded light unit-test backend on the AVR test runner.
+build:avr_target --@pigweed//pw_unit_test:backend=@pigweed//pw_unit_test:light
+build:avr_target --cxxopt=-DPW_UNIT_TEST_CONFIG_MEMORY_POOL_SIZE=128
 # Select the AVR assertion/check, log, chrono, and SHA-256 backends.
 build:avr_target --@pigweed//pw_assert:backend=//pw_assert_avr:pw_assert_avr
 build:avr_target --@pigweed//pw_assert:check_backend=//pw_assert_avr:pw_assert_avr
