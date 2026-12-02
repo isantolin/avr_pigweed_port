@@ -1,7 +1,7 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -30,3 +30,72 @@
+@@ -35,3 +35,72 @@
  licenses(["notice"])
  
 +# Bare-metal AVR implementation of the same upstream Transfer sources. This
