@@ -27,14 +27,19 @@ def parse_args():
 def run(command, env, capture=False):
     command = [str(part) for part in command]
     print("+ " + " ".join(command), file=sys.stderr, flush=True)
-    result = subprocess.run(
-        command,
-        check=True,
-        env=env,
-        text=True,
-        stdout=subprocess.PIPE if capture else None,
-        stderr=subprocess.STDOUT if capture else None,
-    )
+    try:
+        result = subprocess.run(
+            command,
+            check=True,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE if capture else None,
+            stderr=subprocess.STDOUT if capture else None,
+        )
+    except subprocess.CalledProcessError as error:
+        if error.stdout:
+            print(error.stdout, file=sys.stderr, flush=True)
+        raise
     return result.stdout if capture else ""
 
 
@@ -146,7 +151,7 @@ def compile_sketches(sketches, cli, cli_config, avr_gxx, avr_size,
                     ", ".join(str(path) for path in elf_files)
                 )
             size = run(
-                [avr_size, "--format=avr", "--mcu=atmega2560", elf_files[0]],
+                [avr_size, "-A", elf_files[0]],
                 env,
                 capture=True,
             )
