@@ -522,7 +522,11 @@ int main() {
   transfer_thread.EnqueueResourceEvent(0x9999, OnFirstResourceStatus);
   // Poll dispatches the staged callback. Keep the thread available until the
   // callback runs so its nested lookup exercises the single-in-flight guard.
-  if (!transfer_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
+  // A zero budget must leave the queued lookup pending and report
+  // UNAVAILABLE; the next poll processes exactly that one event.
+  if (transfer_thread.Poll(0) != pw::Status::Unavailable()) {
+    MarkFailure(success, failure_code, 2);
+  }
   if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   g_resource_status_thread = nullptr;
 
