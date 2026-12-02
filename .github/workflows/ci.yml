@@ -51,7 +51,6 @@ jobs:
           pigweed_root="$output_base/external/pigweed+"
           test -s "$pigweed_root/pw_transfer/context.cc"
           test -s "$pigweed_root/pw_string/format.cc"
-          echo "PIGWEED_ROOT=$pigweed_root" >> "$GITHUB_ENV"
           echo "Resolved Pigweed source: $pigweed_root"
           grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
@@ -132,7 +131,8 @@ jobs:
             //:pw_transfer_production_api_probe_mega2560 \
             //:firmware_memory_report \
             //:test_runner_memory_report \
-            //:arduino_export_manifest
+            //:arduino_export_manifest \
+            //:arduino_library_export
           cat bazel-bin/firmware_mega2560_memory.txt
           cat bazel-bin/test_runner_mega2560_memory.txt
 
@@ -240,17 +240,13 @@ jobs:
             echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
             exit 1
           fi
-          pigweed_manifest_before="$(
-            find "$PIGWEED_ROOT" -type f -printf '%P %s %T@\\n' | sort | sha256sum
-          )"
-          python3 tools/export_arduino_library.py
-          pigweed_manifest_after="$(
-            find "$PIGWEED_ROOT" -type f -printf '%P %s %T@\\n' | sort | sha256sum
-          )"
-          if [ "$pigweed_manifest_before" != "$pigweed_manifest_after" ]; then
-            echo "::error::Arduino export mutated the Bzlmod-resolved Pigweed source tree"
-            exit 1
-          fi
+          export_root="bazel-bin/arduino_library_export"
+          test -d "$export_root/PigweedAVR/src"
+          test -d "$export_root/Nanopb/src"
+          rm -rf dist/PigweedAVR dist/Nanopb
+          mkdir -p dist
+          cp -a "$export_root/PigweedAVR" dist/
+          cp -a "$export_root/Nanopb" dist/
           required_files=(
             dist/PigweedAVR/src/pw_rpc/internal/packet.pwpb.h
             dist/PigweedAVR/src/pw_rpc/server.h
@@ -306,9 +302,10 @@ jobs:
           fi
           AVR_TOOLCHAIN_DIR="$(dirname "$(command -v avr-g++)")"
           AVR_GCC_MAJOR="$(avr-g++ -dumpversion | cut -d. -f1)"
-          mkdir -p "$HOME/Arduino/libraries" "$HOME/Arduino/libraries/Nanopb/src"
-          rm -rf "$HOME/Arduino/libraries/PigweedAVR"
+          mkdir -p "$HOME/Arduino/libraries"
+          rm -rf "$HOME/Arduino/libraries/PigweedAVR" "$HOME/Arduino/libraries/Nanopb"
           cp -a dist/PigweedAVR "$HOME/Arduino/libraries/"
+          cp -a dist/Nanopb "$HOME/Arduino/libraries/"
           if [ "$AVR_GCC_MAJOR" -ge 16 ]; then
             AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc16/include"
           elif [ "$AVR_GCC_MAJOR" -ge 14 ]; then
@@ -335,24 +332,6 @@ jobs:
             -fsyntax-only \
             -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tests/arduino_vector_export_probe.cpp
-          NANOPB_REVISION="$(tr -d '[:space:]' < tools/ci/nanopb_revision.txt)"
-          test "$NANOPB_REVISION" = "93550bb52a6216a7396d0a168a42b3a88223d811"
-          NANOPB_BASE="https://raw.githubusercontent.com/nanopb/nanopb/${NANOPB_REVISION}"
-          for file in pb.h pb_common.h pb_common.c pb_decode.h pb_decode.c pb_encode.h pb_encode.c; do
-            curl -fsSL "$NANOPB_BASE/$file" -o "$HOME/Arduino/libraries/Nanopb/src/$file"
-            test -s "$HOME/Arduino/libraries/Nanopb/src/$file"
-          done
-          cat > "$HOME/Arduino/libraries/Nanopb/library.properties" <<'EOF'
-          name=Nanopb
-          version=0.4.9.3
-          author=nanopb
-          maintainer=nanopb
-          sentence=Zero-copy Protocol Buffers runtime
-          paragraph=Pinned Nanopb runtime used by Pigweed pw_rpc nanopb bindings.
-          category=Communication
-          architectures=*
-          includes=pb.h
-          EOF
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
