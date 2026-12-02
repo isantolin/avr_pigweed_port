@@ -12,6 +12,7 @@ load("//tools/bazel:avr_stack_usage.bzl", "avr_stack_usage_report")
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
     "pigweed.json",
+    "pigweed_tcp.json",
     "src/avr_uart_stream.h",
 ])
 
@@ -231,12 +232,12 @@ pw_py_test(
     data = [
         ":pw_transfer_production_api_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed.json",
+        "//:pigweed_tcp.json",
         "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
+        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_production_api_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_TRANSFER_PRODUCTION_API_PASS",
         "AVR_PROBE_TIMEOUT_SEC": "60",
@@ -345,12 +346,12 @@ pw_py_test(
     data = [
         ":pw_rpc_upstream_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed.json",
+        "//:pigweed_tcp.json",
         "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
+        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_rpc_upstream_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_RPC_PROBE_PASS",
         "AVR_PROBE_TIMEOUT_SEC": "120",
@@ -367,12 +368,12 @@ pw_py_test(
     data = [
         ":pw_transfer_upstream_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed.json",
+        "//:pigweed_tcp.json",
         "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
+        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_upstream_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_TRANSFER_PROBE_PASS",
         "AVR_PROBE_TIMEOUT_SEC": "300",
@@ -390,12 +391,12 @@ pw_py_test(
     data = [
         ":test_runner_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed.json",
+        "//:pigweed_tcp.json",
         "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
+        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :test_runner_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "100% OF PORTED PIGWEED MODULES VERIFIED OK!",
         "AVR_PROBE_TIMEOUT_SEC": "120",
