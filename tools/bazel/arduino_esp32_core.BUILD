@@ -11,7 +11,7 @@ filegroup(
         "variants/arduino_nano_nora/*.c",
         "variants/arduino_nano_nora/*.cpp",
         "variants/arduino_nano_nora/*.S",
-    ]),
+    ], allow_empty = True),
 )
 
 filegroup(
@@ -20,7 +20,7 @@ filegroup(
         "cores/esp32/**/*.h",
         "cores/esp32/**/*.hpp",
         "variants/arduino_nano_nora/*.h",
-    ]),
+    ], allow_empty = True),
 )
 
 filegroup(
