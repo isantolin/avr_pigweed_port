@@ -40,7 +40,7 @@
 #include "pw_log_avr/log_avr.h"
 #include "pw_metric/metric.h"
 #include "pw_unit_test/framework.h"
-#include "pw_unit_test/simple_printing_event_handler.h"
+#include "pw_unit_test/event_handler.h"
 
 namespace {
 
@@ -88,6 +88,60 @@ void WriteTestOutput(std::string_view message, bool newline) {
     uart::Putc('\n');
   }
 }
+
+class AvrTestEventHandler final : public pw::unit_test::EventHandler {
+ public:
+  void TestProgramStart(const pw::unit_test::ProgramSummary&) override {}
+  void EnvironmentsSetUpEnd() override {}
+  void TestSuiteStart(const pw::unit_test::TestSuite&) override {}
+  void TestSuiteEnd(const pw::unit_test::TestSuite&) override {}
+  void EnvironmentsTearDownEnd() override {}
+  void TestProgramEnd(const pw::unit_test::ProgramSummary&) override {}
+
+  void RunAllTestsStart() override {
+    WriteTestOutput("[==========] Running all tests.", true);
+  }
+
+  void RunAllTestsEnd(
+      const pw::unit_test::RunTestsSummary&) override {
+    WriteTestOutput("[==========] Done running all tests.", true);
+  }
+
+  void TestCaseStart(const pw::unit_test::TestCase& test_case) override {
+    WriteTestOutput("[ RUN      ] ", false);
+    WriteTestOutput(test_case.suite_name, false);
+    WriteTestOutput(".", false);
+    WriteTestOutput(test_case.test_name, true);
+  }
+
+  void TestCaseEnd(const pw::unit_test::TestCase& test_case,
+                   pw::unit_test::TestResult result) override {
+    WriteTestOutput(result == pw::unit_test::TestResult::kSuccess
+                        ? "[       OK ] "
+                        : result == pw::unit_test::TestResult::kSkipped
+                              ? "[  SKIPPED ] "
+                              : "[  FAILED  ] ",
+                    false);
+    WriteTestOutput(test_case.suite_name, false);
+    WriteTestOutput(".", false);
+    WriteTestOutput(test_case.test_name, true);
+  }
+
+  void TestCaseExpect(const pw::unit_test::TestCase&,
+                      const pw::unit_test::TestExpectation& expectation) override {
+    if (!expectation.success) {
+      WriteTestOutput("[ EXPECTATION FAILED ] ", false);
+      WriteTestOutput(expectation.expression, true);
+    }
+  }
+
+  void TestCaseDisabled(const pw::unit_test::TestCase& test_case) override {
+    WriteTestOutput("[ DISABLED  ] ", false);
+    WriteTestOutput(test_case.suite_name, false);
+    WriteTestOutput(".", false);
+    WriteTestOutput(test_case.test_name, true);
+  }
+};
 
 // 1. Test pw_status
 bool TestPwStatus() {
@@ -925,7 +979,7 @@ int main() {
   uart::Puts_P(PSTR("  PIGWEED AVR 8-BIT FULL PORT TEST SUITE  \r\n"));
   uart::Puts_P(PSTR("========================================\r\n"));
 
-  pw::unit_test::SimplePrintingEventHandler event_handler(WriteTestOutput);
+  AvrTestEventHandler event_handler;
   pw::unit_test::RegisterEventHandler(&event_handler);
   const int result = RUN_ALL_TESTS();
   if (result == 0) {
