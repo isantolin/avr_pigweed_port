@@ -7,7 +7,6 @@ load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
     "pigweed.json",
-    "patches/0001-avr-pw-transfer-and-protobuf.patch",
     "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
     "src/avr_uart_stream.h",
     "tools/ci/avr_tokenizer_sections.ld",
