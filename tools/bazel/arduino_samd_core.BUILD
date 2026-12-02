@@ -78,7 +78,7 @@ cc_library(
         "variants/mkrwifi1010/*.h",
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/include/**/*.h",
         "bootloaders/mzero/Bootloader_D21/src/ASF/thirdparty/CMSIS/Include/**/*.h",
-    ]),
+    ], allow_empty = True),
     includes = [
         "cores/arduino",
         "cores/arduino/api",
