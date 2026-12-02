@@ -4,5 +4,5 @@ exports_files([
     "0000-avr-libstdcpp-headers.patch",
     "0001-avr-pw-transfer-and-protobuf.patch",
     "0002-avr-module-and-vsnprintf.patch",
-    "0003-avr-pw-transfer-bazel-targets.patch",
+    "0003b-avr-pw-transfer-bazel-targets.patch",
 ])
