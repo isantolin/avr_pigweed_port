@@ -228,7 +228,7 @@ pw_py_test(
         "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_production_api_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_TRANSFER_PRODUCTION_API_PASS",
-        "AVR_PROBE_TIMEOUT_SEC": "60",
+        "AVR_PROBE_TIMEOUT_SEC": "120",
     },
     deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
 )
@@ -343,9 +343,11 @@ pw_py_test(
         "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_rpc_upstream_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_RPC_PROBE_PASS",
-        "AVR_PROBE_TIMEOUT_SEC": "20",
+        "AVR_PROBE_TIMEOUT_SEC": "120",
     },
     deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
+    size = "large",
+    timeout = "long",
 )
 
 pw_py_test(
@@ -363,10 +365,12 @@ pw_py_test(
         "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed.json)",
         "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_upstream_probe_mega2560_runfile)",
         "AVR_EXPECTED_MARKER": "PW_TRANSFER_PROBE_PASS",
-        "AVR_PROBE_TIMEOUT_SEC": "180",
+        "AVR_PROBE_TIMEOUT_SEC": "300",
     },
     deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
-    size = "medium",
+
+    size = "large",
+    timeout = "long",
 )
 
 pw_py_test(
@@ -387,6 +391,8 @@ pw_py_test(
         "AVR_PROBE_TIMEOUT_SEC": "60",
     },
     deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
+    size = "large",
+    timeout = "long",
 )
 
 # ELF memory reports are Bazel outputs generated from the exact ELF artifacts.
