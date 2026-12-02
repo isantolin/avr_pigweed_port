@@ -4,7 +4,7 @@
 
 Bazel and Bzlmod own the complete software build and validation lifecycle:
 dependency resolution, AVR and host compilation, protocol generation, tests,
-SimAVR, Arduino packaging and consumer compilation, and resource reports.
+SimAVR, Arduino packaging, and resource reports.
 The supported MCU remains **ATmega2560 only**.
 
 The port uses upstream Pigweed as the implementation of RPC, Transfer,
@@ -22,7 +22,6 @@ checkout, CMake/Ninja build, or source-mutating bootstrap.
   `@avr_libstdcpp//:avr_libstdcpp`.
 - AVR compiler, binutils and avr-libc: Bzlmod `toolchains_avr` 0.1.2,
   GCC 15.2.0; selected through the ATmega2560 platform.
-- Arduino CLI: 1.6.0 archive with SHA-256 verification.
 - ArduinoCore-avr: pinned Git commit, version 1.8.8.
 - SimAVR: pinned Git commit, built with Bazel.
 - Nanopb and protobuf: pinned through Bzlmod.
@@ -48,7 +47,6 @@ the test queue hooks.
 | Host backend and cooperative Transfer tests | `//tests/host:all`, using Pigweed `pw_unit_test` |
 | SimAVR runtime integration | `//:pw_rpc_upstream_probe_simavr_test`, `//:pw_transfer_upstream_probe_simavr_test`, `//:pw_transfer_production_api_probe_simavr_test`, `//:test_runner_simavr_test` |
 | Arduino export | `//:arduino_library_export` |
-| Arduino CLI consumer compilation | `//:arduino_cli_consumer_checks` |
 | Flash and static SRAM reports | `//:firmware_memory_report`, `//:test_runner_memory_report` |
 | Compiler-measured stack usage | `//:avr_stack_usage_report` |
 
@@ -87,14 +85,13 @@ implementation; it is not an alternate STL implementation.
 `arduino_export_manifest` collects the declared C/C++ source and header
 closure, including generated Pigweed protobuf bindings. The Bazel
 `export_data` attribute declares the library metadata, public umbrella
-headers, Nanopb metadata and example sketch. The Python action only stages,
-renames `.cc` sources for Arduino CLI, validates the package and performs the
+headers, Nanopb metadata and example sketch. The Python action only stages and validates the package and performs the
 freestanding STL audit; it does not generate source examples or metadata and
 does not invoke `protoc`.
 
 The export contains two separate Arduino libraries: `PigweedAVR` and
-`Nanopb`. Consumer sketches and compile probes use the same pinned AVR
-toolchain and Bzlmod-resolved dependencies as the firmware build.
+`Nanopb`. Export validation and compile probes use the same pinned AVR toolchain and
+Bzlmod-resolved dependencies as the firmware build.
 
 The exporter still contains explicit packaging filters for selected Pigweed
 modules and unsupported/host-only translation units. These are package
@@ -122,7 +119,7 @@ with the committed strict lockfile and both CRC variants:
 1. Bzlmod dependency resolution and pinned-source audit.
 2. AVR C++20 STL probe, production firmware and all AVR probes.
 3. Host `pw_unit_test` and SimAVR integration suites.
-4. Arduino export and Arduino CLI consumer compilation.
+4. Arduino export and export-content validation.
 5. Flash, static SRAM and compiler stack-usage reports.
 6. Export-content and no-legacy-build-system audits.
 
