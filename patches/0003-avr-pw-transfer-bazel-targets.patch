@@ -6,7 +6,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
      name = "js_protos",
      srcs = ["transfer.proto"],
  )
-
+ 
 +# Bare-metal AVR implementation of the same upstream Transfer sources. This
 +# target is in the canonical Pigweed repository so no repository rule copies
 +# or re-exports a second source tree.
