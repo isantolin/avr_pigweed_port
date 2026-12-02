@@ -99,6 +99,10 @@ jobs:
         run: |
           bazel test --platforms=//:host_cooperative //tests/host:all --test_output=errors
 
+      - name: Test Arduino export metadata for external Bzlmod workspaces
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: bazel test //tools:arduino_export_manifest_test --test_output=errors
+
       - name: Test AVR stack call-graph analysis
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
