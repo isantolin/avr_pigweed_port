@@ -183,6 +183,11 @@ jobs:
           path: bazel-bin/arduino_export_manifest.json
           if-no-files-found: error
 
+      - name: Compile Arduino consumers with pinned Bazel dependencies
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel build --config=avr //:arduino_cli_consumer_checks
+
       - name: Run hermetic SimAVR probe and module suites with Bazel
         run: |
           bazel test \
@@ -202,37 +207,10 @@ jobs:
           path: bazel-testlogs/**/test.outputs/simavr_stack_watermark.json
           if-no-files-found: error
 
-      - name: Install host tools for Arduino library export verification
+      - name: Verify Bazel Arduino export contents
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        env:
-          DEBIAN_FRONTEND: noninteractive
         run: |
-          bash tools/ci/apt_update_with_fallback.sh
-          sudo timeout --signal=TERM --kill-after=30s 900s apt-get \
-            -o Acquire::Retries=3 \
-            -o Acquire::http::Timeout=30 \
-            -o Acquire::https::Timeout=30 \
-            -o DPkg::Lock::Timeout=120 \
-            install -y --no-install-recommends \
-              gcc-avr avr-libc binutils-avr \
-              python3-protobuf python3-jinja2 python3-serial
-
-          ARDUINO_CLI_VERSION=1.2.2
-          mkdir -p "$RUNNER_TEMP/arduino-cli"
-          curl -fsSL "https://github.com/arduino/arduino-cli/releases/download/v${ARDUINO_CLI_VERSION}/arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/arduino-cli"
-          echo "$RUNNER_TEMP/arduino-cli" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/arduino-cli:$PATH"
-          arduino-cli version
-          arduino-cli core update-index
-          arduino-cli core install arduino:avr
-
-      - name: Verify Python Host Tools & C++20 Arduino Export
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        env:
-          BAZEL_EXPORT_MANIFEST: bazel-bin/arduino_export_manifest.json
-        run: |
-          python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py
+          python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py tools/ci/run_arduino_cli_consumer.py
           if grep -nE 'subprocess|protoc-gen-|_out=|shutil\\.which' tools/export_arduino_library.py; then
             echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
             exit 1
@@ -264,6 +242,8 @@ jobs:
             dist/PigweedAVR/src/pw_sync_backend/mutex_native.h
             dist/PigweedAVR/src/pw_transfer/transfer.pwpb.h
             dist/PigweedAVR/src/pw_transfer/cooperative_handler_registration.h
+            dist/PigweedAVR/src/google/protobuf/descriptor.pwpb.h
+            dist/PigweedAVR/gcc15/include/bits/string_view.tcc
             dist/PigweedAVR/src/assert_avr.cpp
             dist/PigweedAVR/src/atomic_avr.cpp
             dist/PigweedAVR/src/pw_metric/metric.h
@@ -305,59 +285,6 @@ jobs:
             echo "::error::Exported transfer_thread.h is missing the cooperative upstream patch"
             exit 1
           fi
-          AVR_TOOLCHAIN_DIR="$(dirname "$(command -v avr-g++)")"
-          AVR_GCC_MAJOR="$(avr-g++ -dumpversion | cut -d. -f1)"
-          mkdir -p "$HOME/Arduino/libraries"
-          rm -rf "$HOME/Arduino/libraries/PigweedAVR" "$HOME/Arduino/libraries/Nanopb"
-          cp -a dist/PigweedAVR "$HOME/Arduino/libraries/"
-          cp -a dist/Nanopb "$HOME/Arduino/libraries/"
-          if [ "$AVR_GCC_MAJOR" -ge 16 ]; then
-            AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc16/include"
-          elif [ "$AVR_GCC_MAJOR" -ge 14 ]; then
-            AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc15/include"
-          elif [ "$AVR_GCC_MAJOR" -ge 13 ]; then
-            AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc13/include"
-          elif [ "$AVR_GCC_MAJOR" -ge 11 ]; then
-            AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc12/include"
-          else
-            AVR_STDCPP_INC="$HOME/Arduino/libraries/PigweedAVR/gcc10/include"
-          fi
-          test -d "$AVR_STDCPP_INC"
-          # Validate C++20 compilation with native <bit> (std::endian) and zero manual feature-macro shims.
-          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++20 \
-            -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 \
-            -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 \
-            -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32 \
-            -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
-            tools/ci/arduino_export_probe.cpp
-          avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++20 \
-            -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 \
-            -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 \
-            -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32 \
-            -fsyntax-only \
-            -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
-            tests/arduino_vector_export_probe.cpp
-          arduino-cli compile \
-            --fqbn arduino:avr:mega \
-            --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++20 -I${AVR_STDCPP_INC} -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32" \
-            --libraries "$HOME/Arduino/libraries" \
-            --verbose \
-            --build-path build/arduino-transfer-export-probe \
-            tests/arduino_transfer_export_probe
-          avr-size --format=avr --mcu=atmega2560 \
-            build/arduino-transfer-export-probe/arduino_transfer_export_probe.ino.elf
-          arduino-cli compile \
-            --fqbn arduino:avr:mega \
-            --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++20 -I${AVR_STDCPP_INC} -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32" \
-            --libraries "$HOME/Arduino/libraries" \
-            --verbose \
-            --build-path build/arduino-metric-export-probe \
-            tests/arduino_metric_export_probe
-          avr-size --format=avr --mcu=atmega2560 \
-            build/arduino-metric-export-probe/arduino_metric_export_probe.ino.elf
-
       - name: Upload Build Artifacts
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         uses: actions/upload-artifact@v7.0.2
