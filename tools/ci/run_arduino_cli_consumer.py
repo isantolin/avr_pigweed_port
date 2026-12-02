@@ -105,9 +105,8 @@ def compile_probes(probes, avr_gxx, export_root, env):
         run([avr_gxx, *flags, probe], env)
 
 
-def compile_sketches(sketches, cli, avr_gxx, avr_size, libraries,
-                     data_root, user_root, downloads_root, export_root,
-                     output_root, env):
+def compile_sketches(sketches, cli, cli_config, avr_gxx, avr_size,
+                     libraries, export_root, output_root, env):
     extra_flags = " ".join([
         "-std=gnu++20",
         "-I" + str(export_root / "PigweedAVR" / "gcc15" / "include"),
@@ -130,9 +129,7 @@ def compile_sketches(sketches, cli, avr_gxx, avr_size, libraries,
             build_root.mkdir()
             command = [
                 cli,
-                "--directories.data", data_root,
-                "--directories.user", user_root,
-                "--directories.downloads", downloads_root,
+                "--config-file", cli_config,
                 "compile",
                 "--fqbn", "arduino:avr:mega",
                 "--build-property", "compiler.path=" + str(Path(avr_gxx).parent) + os.sep,
@@ -173,26 +170,41 @@ def main():
         if not executable.is_file() or not os.access(executable, os.X_OK):
             raise FileNotFoundError("Bazel executable unavailable: " + str(executable))
 
-    env = {
-        "PATH": str(avr_gxx.parent) + os.pathsep + "/usr/bin:/bin",
-        "HOME": str(output),
-        "TMPDIR": str(output),
-        "PYTHONNOUSERSITE": "1",
-        "LANG": "C.UTF-8",
-    }
     with tempfile.TemporaryDirectory(prefix="arduino-bazel-consumer-") as temporary:
         temp_root = Path(temporary)
         data_root, user_root, downloads_root = (
             temp_root / "data", temp_root / "user", temp_root / "downloads"
         )
-        for path in (data_root, user_root, downloads_root):
+        home_root, tmp_root = temp_root / "home", temp_root / "tmp"
+        for path in (data_root, user_root, downloads_root, home_root, tmp_root):
             path.mkdir()
+        config_file = temp_root / "arduino-cli.yaml"
+        config_file.write_text(
+            json.dumps(
+                {
+                    "directories": {
+                        "data": str(data_root),
+                        "user": str(user_root),
+                        "downloads": str(downloads_root),
+                    }
+                },
+                indent=2,
+            ) + "\n",
+            encoding="utf-8",
+        )
+        env = {
+            "PATH": str(avr_gxx.parent) + os.pathsep + "/usr/bin:/bin",
+            "HOME": str(home_root),
+            "TMPDIR": str(tmp_root),
+            "PYTHONNOUSERSITE": "1",
+            "LANG": "C.UTF-8",
+        }
         stage_core(args.core_manifest, data_root)
         libraries = stage_libraries(export_root, user_root)
         compile_probes(args.probe, avr_gxx, export_root, env)
         compile_sketches(
-            args.sketch, cli, avr_gxx, avr_size, libraries,
-            data_root, user_root, downloads_root, export_root, output, env,
+            args.sketch, cli, config_file, avr_gxx, avr_size,
+            libraries, export_root, output, env,
         )
 
 
