@@ -648,7 +648,7 @@ genrule(
         "samd21_firmware_mkrwifi1010.hex",
         "samd21_firmware_mkrwifi1010.symbols.txt",
     ],
-    cmd = "$(location @arm_none_eabi_gcc//:bin/arm-none-eabi-objcopy) -O ihex -R .eeprom $(location :samd21_firmware_mkrwifi1010) $(RULEDIR)/samd21_firmware_mkrwifi1010.hex && $(location @arm_none_eabi_gcc//:bin/arm-none-eabi-nm) --defined-only $(location :samd21_firmware_mkrwifi1010) > $(RULEDIR)/samd21_firmware_mkrwifi1010.symbols.txt && grep -q exception_table $(location samd21_firmware_mkrwifi1010.symbols.txt)",
+    cmd = "$(location @arm_none_eabi_gcc//:bin/arm-none-eabi-objcopy) -O ihex -R .eeprom $(location :samd21_firmware_mkrwifi1010) $(RULEDIR)/samd21_firmware_mkrwifi1010.hex && $(location @arm_none_eabi_gcc//:bin/arm-none-eabi-nm) --defined-only $(location :samd21_firmware_mkrwifi1010) > $(RULEDIR)/samd21_firmware_mkrwifi1010.symbols.txt && grep -q exception_table $(RULEDIR)/samd21_firmware_mkrwifi1010.symbols.txt",
     target_compatible_with = ["//platforms:samd21"],
 )
 
