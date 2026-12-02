@@ -1,7 +1,7 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -337,4 +337,79 @@
+@@ -337,5 +337,79 @@
  copy_to_bin(
      name = "js_protos",
      srcs = ["transfer.proto"],
