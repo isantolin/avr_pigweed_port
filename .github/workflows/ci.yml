@@ -39,11 +39,11 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
-      # Resolve external modules and refresh the lockfile before the first
-      # Bazel build. All subsequent commands use strict lockfile mode.
-      - name: Resolve the single pinned Pigweed repository through Bzlmod
+      # Resolve dependencies against the committed lockfile. CI must never
+      # regenerate or silently rewrite the dependency graph.
+      - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
-          bazel mod deps --lockfile_mode=update
+          bazel mod deps --lockfile_mode=error
           output_base="$(bazel info output_base)"
           pigweed_root="$output_base/external/pigweed+"
           test -s "$pigweed_root/pw_transfer/context.cc"
@@ -73,7 +73,7 @@ jobs:
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
 
-      - name: Archive Bzlmod lockfile after resolving Pigweed extensions
+      - name: Archive verified committed Bzlmod lockfile
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         uses: actions/upload-artifact@v7.0.2
         with:
