@@ -17,17 +17,17 @@ git_override(
     commit = "93550bb52a6216a7396d0a168a42b3a88223d811",
 )
 
-# Host toolchain required by the upstream-Pigweed integration tests in this module.
-register_toolchains(
-    "@pigweed//pw_toolchain/host_clang:host_cc_toolchain_linux",
-    dev_dependency = True,
-)
-
 # This port owns the sole Pigweed repository and applies its AVR patches.
 # Downstream modules import the same extension-generated repository instead
 # of maintaining their own git_override or patch copies.
 pigweed = use_extension("//tools/bazel:pigweed_extension.bzl", "pigweed")
 use_repo(pigweed, "pigweed")
+
+# Host toolchain required by the upstream-Pigweed integration tests in this module.
+register_toolchains(
+    "@pigweed//pw_toolchain/host_clang:host_cc_toolchain_linux",
+    dev_dependency = True,
+)
 
 # Expose the pinned AVR libstdc++ as a Bzlmod dependency to Pigweed itself.
 local_path_override(
