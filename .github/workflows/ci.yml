@@ -167,12 +167,15 @@ jobs:
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py
-          pigweed_status_before="$(git -C third_party/pigweed status --porcelain --untracked-files=all)"
+          pigweed_manifest_before="$(
+            find "$PIGWEED_ROOT" -type f -printf '%P %s %T@\\n' | sort | sha256sum
+          )"
           python3 tools/export_arduino_library.py
-          pigweed_status_after="$(git -C third_party/pigweed status --porcelain --untracked-files=all)"
-          if [ "$pigweed_status_before" != "$pigweed_status_after" ]; then
-            echo "::error::Arduino export mutated the pinned Pigweed checkout"
-            git -C third_party/pigweed status --short
+          pigweed_manifest_after="$(
+            find "$PIGWEED_ROOT" -type f -printf '%P %s %T@\\n' | sort | sha256sum
+          )"
+          if [ "$pigweed_manifest_before" != "$pigweed_manifest_after" ]; then
+            echo "::error::Arduino export mutated the Bzlmod-resolved Pigweed source tree"
             exit 1
           fi
           required_files=(
