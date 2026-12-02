@@ -48,37 +48,37 @@ def _collect_arduino_export_sources_impl(target, ctx):
     own_files = []
     transitive = []
 
+    # Capture outputs and compilation headers from the rule itself. This is
+    # required for generated-proto aliases whose C++ outputs are not declared
+    # in a normal srcs/hdrs attribute.
+    _add_target_sources(target, own_files, transitive)
+
     if ctx.rule == None:
-        return [_ArduinoExportSourcesInfo(files = depset())]
+        return [_ArduinoExportSourcesInfo(files = depset(own_files, transitive = transitive))]
 
-    # Collect compilation inputs owned by the rule. The aspect propagates
-    # through both dependency and source-generation attributes, so generated
-    # protobuf C++ outputs are part of the same declared file closure.
-    for attr_name in [
-        "srcs",
-        "hdrs",
-        "textual_hdrs",
-        "additional_compiler_inputs",
-    ]:
-        values = getattr(ctx.rule.attr, attr_name, [])
-        if type(values) == "list":
-            for value in values:
-                _add_target_sources(value, own_files, transitive)
-
+    # Walk direct source and dependency attributes. The aspect also propagates
+    # over these edges, so generated C++ outputs and their CcInfo providers
+    # enter the same transitive closure.
     for attr_name in [
         "deps",
         "implementation_deps",
         "exports",
+        "actual",
         "srcs",
         "hdrs",
         "textual_hdrs",
         "additional_compiler_inputs",
+        "outs",
+        "out",
     ]:
-        values = getattr(ctx.rule.attr, attr_name, [])
+        values = getattr(ctx.rule.attr, attr_name, None)
+        if values == None:
+            continue
         if type(values) == "list":
             for value in values:
-                if type(value) != "File" and _ArduinoExportSourcesInfo in value:
-                    transitive.append(value[_ArduinoExportSourcesInfo].files)
+                _add_target_sources(value, own_files, transitive)
+        else:
+            _add_target_sources(values, own_files, transitive)
 
     return [_ArduinoExportSourcesInfo(
         files = depset(own_files, transitive = transitive),
@@ -90,6 +90,7 @@ _arduino_export_sources_aspect = aspect(
         "deps",
         "implementation_deps",
         "exports",
+        "actual",
         "srcs",
         "hdrs",
         "textual_hdrs",
