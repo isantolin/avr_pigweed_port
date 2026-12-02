@@ -453,6 +453,7 @@ arduino_cli_consumer_checks(
     sketches = [
         "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
         "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
+        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
     ],
     probes = [
         "//tools:ci/arduino_export_probe.cpp",
@@ -467,5 +468,6 @@ avr_stack_usage_report(
     sketches = [
         "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
         "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
+        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
     ],
 )
