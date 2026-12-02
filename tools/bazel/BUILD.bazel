@@ -8,8 +8,8 @@ exports_files([
     "samd21_firmware_main.c",
 ])
 
-_ARM_PREFIX = "external/arm_none_eabi_gcc/bin/arm-none-eabi-"
-_XTENSA_PREFIX = "external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-"
+_ARM_PREFIX = "../../external/arm_none_eabi_gcc/bin/arm-none-eabi-"
+_XTENSA_PREFIX = "../../external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-"
 
 mcu_cc_toolchain_config(
     name = "samd21_config",
