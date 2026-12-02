@@ -71,7 +71,7 @@ cc_library(
         "cores/arduino/**/*.S",
         "variants/mkrwifi1010/*.c",
         "variants/mkrwifi1010/*.cpp",
-    ]),
+    ], allow_empty = True),
     hdrs = glob([
         "cores/arduino/**/*.h",
         "cores/arduino/**/*.hpp",
