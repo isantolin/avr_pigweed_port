@@ -917,6 +917,7 @@ index e8707ea13544a650bb74dfb6de12b19c29ce2d37..05fd5e75f6bd6810191b9c3cc7b3f311
  
    Event next_event_;
    Function<void(Status)> staged_on_completion_;
+
 diff --git a/pw_transfer/transfer_thread.cc b/pw_transfer/transfer_thread.cc
 index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b9302b07e 100644
 --- a/pw_transfer/transfer_thread.cc
