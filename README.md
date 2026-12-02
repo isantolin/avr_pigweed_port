@@ -207,7 +207,11 @@ The multi-architecture branch introduces explicit Bazel hardware platforms for
 `//:samd21` (ATSAMD21G18A / Cortex-M0+) and `//:esp32s3` (Xtensa LX7), while
 retaining `//:atmega2560` as the existing supported AVR target.
 
-The first cross-compiler dependencies are now pinned and fetched by Bazel:
+The cross-compiler and board-SDK inputs are now pinned and fetched by Bazel:
+
+- SAMD21 Arduino core: `arduino/ArduinoCore-samd` commit `6cecaad43b1ecab694b9f53048e7fa0f7a8ce84e`, including the MKR WiFi 1010 variant, startup sources, and GCC linker scripts.
+- ESP32-S3 Arduino core: `espressif/arduino-esp32` 4.0.0 commit `bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c`.
+- ESP32-S3 prebuilt ESP-IDF 6.1.1 SDK libraries: `esp32s3-libs-4.0.0.zip`, pinned by SHA-256.
 
 - SAMD21: Arm GNU Toolchain 13.2.Rel1 (`arm-none-eabi`, GCC 13.2), with
   SHA-256 verification.
