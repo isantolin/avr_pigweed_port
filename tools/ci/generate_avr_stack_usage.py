@@ -201,37 +201,48 @@ def analyze(nodes, edges):
         else:
             adjacency[source].add(target)
 
-    cycles = set()
-    memo = {}
-
-    def path_bytes(key, active):
-        if key in memo:
-            return memo[key]
-        frame = nodes[key]["frame_bytes"] or 0
-        if key in active:
-            cycles.add(key)
-            return frame, [key]
-        next_active = set(active)
-        next_active.add(key)
-        best = frame
-        best_path = [key]
+    # Topologically order the measured call graph before calculating paths.
+    # The previous recursive DFS memoized results that depended on the active
+    # recursion stack; on cyclic graphs this could cache a truncated path and
+    # later reuse it as if it were complete. Refuse to publish a numeric path
+    # when a cycle exists instead of presenting an understated value.
+    indegree = {key: 0 for key in nodes}
+    for source, targets in adjacency.items():
+        for target in targets:
+            indegree[target] += 1
+    ready = sorted(key for key, degree in indegree.items() if degree == 0)
+    topological = []
+    while ready:
+        key = ready.pop(0)
+        topological.append(key)
         for child in sorted(adjacency[key]):
-            if child in next_active:
-                cycles.add(child)
-                continue
-            child_bytes, child_path = path_bytes(child, next_active)
-            candidate = frame + CALL_RETURN_ADDRESS_BYTES + child_bytes
-            if candidate > best:
-                best, best_path = candidate, [key] + child_path
-        memo[key] = (best, best_path)
-        return memo[key]
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                ready.append(child)
+                ready.sort()
 
-    maximum = 0
-    maximum_path = []
-    for key in sorted(nodes):
-        value, path = path_bytes(key, set())
-        if value > maximum:
-            maximum, maximum_path = value, path
+    cycle_dependent = sorted(key for key, degree in indegree.items() if degree > 0)
+    if cycle_dependent:
+        maximum = None
+        maximum_path = []
+    else:
+        best_from = {}
+        for key in reversed(topological):
+            frame = nodes[key]["frame_bytes"] or 0
+            best_bytes = frame
+            best_path = [key]
+            for child in sorted(adjacency[key]):
+                child_bytes, child_path = best_from[child]
+                candidate = frame + CALL_RETURN_ADDRESS_BYTES + child_bytes
+                if candidate > best_bytes:
+                    best_bytes = candidate
+                    best_path = [key] + child_path
+            best_from[key] = (best_bytes, best_path)
+        maximum, maximum_path = max(
+            (best_from[key] for key in nodes),
+            key=lambda item: item[0],
+            default=(0, []),
+        )
 
     dynamic = [
         {"function": node["function"], "key": key, "qualifier": node["qualifier"]}
@@ -257,14 +268,13 @@ def analyze(nodes, edges):
         ],
         "call_return_address_bytes": CALL_RETURN_ADDRESS_BYTES,
         "unresolved_calls": unresolved_records,
-        "recursive_or_cyclic_nodes": sorted(cycles),
+        "recursive_or_cyclic_nodes": cycle_dependent,
         "dynamic_stack_functions": dynamic,
         "functions_without_stack_metadata": missing,
-        "complete_call_graph_upper_bound": not unresolved and not cycles and not dynamic and not missing,
+        "complete_call_graph_upper_bound": not unresolved and not cycle_dependent and not dynamic and not missing,
         "function_count": len(nodes),
         "edge_count": len(edges),
     }
-
 
 def main():
     args = parse_args()
