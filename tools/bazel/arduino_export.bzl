@@ -117,6 +117,8 @@ def _arduino_export_manifest_impl(ctx):
         if _is_export_source(file) or file.basename.endswith(".ino") or file.basename == "library.properties":
             files.append(file)
 
+    export_paths = {file.path: True for file in ctx.files.export_data}
+    files.extend(ctx.files.export_data)
     source_files_depset = depset(files, transitive = transitive)
     source_files = sorted(
         source_files_depset.to_list(),
@@ -132,6 +134,7 @@ def _arduino_export_manifest_impl(ctx):
             "workspace": owner.workspace_name if owner else "",
             "package": owner.package if owner else "",
             "basename": file.basename,
+            "export": file.path in export_paths,
         })
 
     manifest = ctx.actions.declare_file(ctx.label.name + ".json")
@@ -149,6 +152,9 @@ arduino_export_manifest = rule(
             mandatory = True,
         ),
         "data": attr.label_list(
+            allow_files = True,
+        ),
+        "export_data": attr.label_list(
             allow_files = True,
         ),
     },
