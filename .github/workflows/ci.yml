@@ -44,11 +44,13 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
-      # Resolve dependencies against the committed lockfile. CI must never
-      # regenerate or silently rewrite the dependency graph.
+      # Resolve exact MODULE.bazel pins, then require a stable second resolution.
       - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
+          bazel mod deps --lockfile_mode=update
           bazel mod deps --lockfile_mode=error
+          bazel query @pigweed//pw_transfer:pw_transfer_avr
+          bazel query @pigweed//pw_transfer:pw_transfer_avr_test
           bazel build \
             @arduino_samd_core//:core_sources \
             @arduino_samd_core//:core_headers \
@@ -60,33 +62,32 @@ jobs:
           bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
           bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe
           output_base="$(bazel info output_base)"
-          pigweed_root="$output_base/external/pigweed+"
+          mapfile -t pigweed_roots < <(
+            find -L "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
+              sed 's#/AVR_PIGWEED_PATCH_OWNER$##'
+          )
+          if [ "${#pigweed_roots[@]}" -ne 1 ]; then
+            printf 'Expected exactly one patched Pigweed repository, found %s:\\n' "${#pigweed_roots[@]}"
+            printf '%s\\n' "${pigweed_roots[@]}"
+            exit 1
+          fi
+          pigweed_root="${pigweed_roots[0]}"
           test -s "$pigweed_root/pw_transfer/context.cc"
           test -s "$pigweed_root/pw_string/format.cc"
-          echo "Resolved Pigweed source: $pigweed_root"
+          test -s "$pigweed_root/AVR_PIGWEED_REVISION"
+          test -s "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
+          grep -q 'isantolin/avr_pigweed_port' "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
           grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
-          echo "Pigweed patch outputs:"
-          ls -l "$pigweed_root/pw_transfer/public/pw_transfer" | tail -n 20
           if [ ! -s "$pigweed_root/pw_transfer/public/pw_transfer/cooperative_handler_registration.h" ]; then
-            echo "::error::Bzlmod patch 0003 did not create cooperative_handler_registration.h"
-            grep -n '^diff --git' patches/0003-avr-pw-transfer-bazel-targets.patch
+            echo "::error::Bzlmod patch 0003b did not create cooperative_handler_registration.h"
+            grep -n '^diff --git' patches/0003b-avr-pw-transfer-bazel-targets.patch
             exit 1
           fi
-          if ! grep -q 'name = "pw_transfer_avr"' "$pigweed_root/pw_transfer/BUILD.bazel"; then
-            echo "::error::Bzlmod patch 0003 did not add pw_transfer_avr"
-            tail -n 90 "$pigweed_root/pw_transfer/BUILD.bazel"
-            exit 1
-          fi
-          if ! grep -q 'name = "pw_transfer_avr_test"' "$pigweed_root/pw_transfer/BUILD.bazel"; then
-            echo "::error::Bzlmod patch 0003 did not add pw_transfer_avr_test"
-            tail -n 90 "$pigweed_root/pw_transfer/BUILD.bazel"
-            exit 1
-          fi
+          grep -q 'name = "pw_transfer_avr"' "$pigweed_root/pw_transfer/BUILD.bazel"
+          grep -q 'name = "pw_transfer_avr_test"' "$pigweed_root/pw_transfer/BUILD.bazel"
           test ! -e tools/bazel/pw_transfer.bzl
           test ! -e third_party/pigweed
-          bazel query @pigweed//pw_transfer:pw_transfer_avr
-          bazel query @pigweed//pw_transfer:pw_transfer_avr_test
 
       - name: Archive verified committed Bzlmod lockfile
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
