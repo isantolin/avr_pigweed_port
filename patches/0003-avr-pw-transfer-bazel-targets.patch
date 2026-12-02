@@ -85,7 +85,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    deps = _AVR_COOPERATIVE_DEPS,
 +)
 +
-+diff --git a/pw_transfer/public/pw_transfer/cooperative_handler_registration.h b/pw_transfer/public/pw_transfer/cooperative_handler_registration.h
+diff --git a/pw_transfer/public/pw_transfer/cooperative_handler_registration.h b/pw_transfer/public/pw_transfer/cooperative_handler_registration.h
 new file mode 100644
 --- /dev/null
 +++ b/pw_transfer/public/pw_transfer/cooperative_handler_registration.h

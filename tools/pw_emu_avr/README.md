@@ -64,27 +64,17 @@ and complete integration suite are Bazel targets; CI executes the suite through
 `pw_py_test`. The test target supplies the runner and firmware paths through
 Bazel runfiles.
 
-For interactive use of the `pw_emu` CLI outside Bazel, install the pinned
-Pigweed environment packages and the local adapter:
+The supported, reproducible path is the Bazel integration test above.
+It resolves the pinned `@pigweed` Python package and the adapter from declared
+Bazel dependencies; it does not require a Pigweed checkout or editable pip
+install. For a local simulator session, build the declared runner and firmware
+targets, then invoke the runner directly:
 
 ```sh
-python3 -m pip install -e third_party/pigweed/pw_env_setup/py
-python3 -m pip install -e third_party/pigweed/pw_cli/py
-python3 -m pip install -e third_party/pigweed/pw_emu/py
-python3 -m pip install --no-build-isolation --no-deps -e tools/pw_emu_avr
-```
-
-Launch an ELF through the standard `pw_emu` frontend or CLI. The root config
-resolves the runner from `PW_EMU_AVR_RUNNER`:
-
-```sh
-export PW_EMU_AVR_RUNNER="$PWD/bazel-bin/tools/pw_emu_avr/simavr_pty_runner"
-pw emu start --file bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf --pause atmega2560
-pw emu prop-get /cpu mcu
-pw emu resume
-pw emu term uart0
-pw emu gdb -e bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf
-pw emu stop
+bazel build //tools/pw_emu_avr:simavr_pty_runner //tools/pw_emu_avr:test_firmware_mega2560
+bazel-bin/tools/pw_emu_avr/simavr_pty_runner \
+  --firmware bazel-bin/tools/pw_emu_avr/test_firmware_mega2560.elf \
+  --mcu atmega2560 --frequency 16000000 --uart-channel uart0:0:pty
 ```
 
 The only configured simulator target in `tools/pw_emu_avr/targets.json` is `atmega2560`.

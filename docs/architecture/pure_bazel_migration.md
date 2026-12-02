@@ -36,7 +36,7 @@ compilation, and runtime stack-watermark artifact all passed.
 | Pigweed resolution | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, and all targets use `@pigweed` | Implemented; full CI validation pending |
 | Runtime stack watermark | `simavr-stack-watermarks` artifact contains RPC 1,278 B, Transfer 1,023 B and module-runner 671 B observed high-water reports | Validated in 4BITS SimAVR job (CI #1089); observed paths only |
 | Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
-| Physical Bridge validation | Hardware UART/HDLC and full Bridge application | Separate integration gate |
+| Physical hardware validation | UART/HDLC interoperability on the supported target | Separate hardware release gate |
 
 A passing Bazel compile or test is not evidence that the entire lifecycle is
 Bazel-owned. The remaining rows are explicit completion blockers.
@@ -47,7 +47,7 @@ Bazel-owned. The remaining rows are explicit completion blockers.
 
 The root module now uses `git_override` for the exact upstream commit and applies all reviewed AVR patches as part of Bzlmod resolution. The cooperative production and test targets now live inside the patched `@pigweed//pw_transfer` package. There is no second generated Transfer repository or source-copy rule. The exporter and source audit receive the resolved external repository path.
 
-The remaining verification is to make the lockfile reproducible under `--lockfile_mode=error`, pass all consumer builds, and remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for the former Bridge integration.
+The remaining verification is to make the lockfile reproducible under `--lockfile_mode=error`, pass all consumer builds, and remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for any legacy consumer architecture.
 
 ### 2. Move Arduino export into Bazel actions
 
@@ -119,5 +119,4 @@ AVR compiler, undocumented generated-file side effect, or parallel build
 system may remain. The Pigweed source itself must be resolved exactly once through
 Bzlmod, and every consumer target must read that same resolved tree. ATmega2560 remains the only supported AVR target.
 
-Physical hardware interoperability and whole-Bridge application migration
-remain separate integration gates.
+Physical UART/HDLC interoperability remains a separate hardware release gate.
