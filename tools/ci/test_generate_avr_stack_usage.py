@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Regression tests for AVR GCC call-graph stack analysis."""
 
+import sys
 import unittest
+from pathlib import Path
 
-from ci.generate_avr_stack_usage import analyze
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from generate_avr_stack_usage import analyze
 
 
 def node(name, frame):
