@@ -284,7 +284,6 @@ cc_binary(
         "@pigweed//pw_string",
         "@pigweed//pw_tokenizer",
         "@pigweed//pw_unit_test",
-        "@pigweed//pw_unit_test:simple_printing_event_handler",
         "@pigweed//pw_varint",
     ],
 )
