@@ -111,5 +111,8 @@ cc_library(
         "-fno-exceptions",
         "-fno-rtti",
     ],
-    deps = [":samd21_startup"],
+    deps = [
+        ":samd21_startup",
+        "@arduino_core_api//:arduino_core_api",
+    ],
 )

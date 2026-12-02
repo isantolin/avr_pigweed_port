@@ -77,7 +77,10 @@ cc_library(
         "USB_MANUFACTURER=\\\"Arduino\\\"",
         "USB_PRODUCT=\\\"Nano ESP32\\\"",
     ],
-    deps = ["@esp32s3_sdk_libraries//:sdk_headers"],
+    deps = [
+        "@arduino_core_api//:arduino_core_api",
+        "@esp32s3_sdk_libraries//:sdk_headers",
+    ],
 )
 
 # Board-specific inputs required to produce a complete Nano ESP32 flash image.
