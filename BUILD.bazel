@@ -524,7 +524,7 @@ cc_library(
 
 cc_library(
     name = "esp32s3_bazel_cxx_toolchain_probe",
-    srcs = ["tools/bazel/cross_compile_probe.cc"],
+    srcs = ["//tools/bazel:cross_compile_probe.cc"],
     target_compatible_with = ["//platforms:esp32s3"],
 )
 
@@ -532,7 +532,7 @@ cc_library(
 # board linker script. This is a real freestanding ELF, not a compiler probe.
 cc_binary(
     name = "samd21_firmware_mkrwifi1010",
-    srcs = ["tools/bazel/samd21_firmware_main.c"],
+    srcs = ["//tools/bazel:samd21_firmware_main.c"],
     deps = ["@arduino_samd_core//:samd21_startup"],
     additional_linker_inputs = [
         "@arduino_samd_core//:mkrwifi1010_flash_with_bootloader",
