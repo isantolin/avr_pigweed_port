@@ -373,9 +373,9 @@ def export_library(dest_dir: Path):
             "pw_containers_var_len_entry.cc",
             "pw_containers_var_len_entry_queue_iterator.cc",
             "pw_transfer_atomic_file_transfer_handler.cc",
-            # The Bridge uses fixed-lifetime stream handlers, not allocator-backed
-            # file handlers; excluding this unused source avoids pulling in a
-            # platform mutex backend solely for an unused allocation API.
+            # The AVR integration uses fixed-lifetime stream handlers. Exclude the
+            # unused allocator-backed file-handler implementation to avoid a
+            # platform mutex dependency for an allocation API not used on AVR.
             "pw_transfer_handler_allocator.cc",
         }
         excluded_source_stems = {Path(name).stem for name in EXCLUDED_SOURCES}
@@ -511,8 +511,8 @@ def export_library(dest_dir: Path):
             "@pigweed repository. Check the root git_override patch list."
         )
 
-    # The Bridge uses the upstream stream-backed handlers and does not
-    # expose the allocator-backed file-handler API.
+    # The AVR port exposes the upstream stream-backed handlers; the
+    # allocator-backed file-handler API is not part of this firmware surface.
     (src_dir / "pw_transfer" / "handler_allocator.h").unlink(missing_ok=True)
 
     # Fuchsia stdcompat and fit dependencies (required by pw_function)
@@ -532,7 +532,7 @@ def export_library(dest_dir: Path):
 
     # Copy the small compiled avr-libstdcpp support sources as Arduino
     # translation units. Do not export runtime/new.cpp or runtime/atomic.cpp:
-    # the Bridge remains heap-free and pw_metric_avr owns atomic shims.
+    # the AVR port is heap-free and pw_metric_avr owns atomic shims.
     stdcpp_sources = REPO_ROOT / "third_party" / "avr-libstdcpp" / "src"
     for source_file in sorted(stdcpp_sources.glob("*.cc")):
         shutil.copy2(
@@ -548,12 +548,12 @@ def export_library(dest_dir: Path):
         if gcc_path.exists():
             shutil.copytree(gcc_path, dest_dir / gcc_ver, dirs_exist_ok=True)
 
-    # 5. Create an upstream pw_rpc + HDLC server skeleton.
+    # 5. Create an upstream pw_rpc + HDLC server example.
     # Applications register their generated Pigweed services on this server.
-    examples_dir = dest_dir / "examples" / "YunBridgeRpc"
+    examples_dir = dest_dir / "examples" / "YunRpc"
     examples_dir.mkdir(parents=True, exist_ok=True)
 
-    example_ino = """// Arduino Yún: upstream Pigweed pw_rpc over HDLC/UART.
+    example_ino = """// ATmega2560-class Arduino: upstream Pigweed pw_rpc over HDLC/UART.
 #include <Arduino.h>
 #include <PigweedAVR.h>
 #include "avr_uart_stream.h"
@@ -592,7 +592,7 @@ void loop() {
   PollUart();
 }
 """
-    (examples_dir / "YunBridgeRpc.ino").write_text(example_ino)
+    (examples_dir / "YunRpc.ino").write_text(example_ino)
 
     audit_export_no_hosted_stl(dest_dir)
 
@@ -656,7 +656,7 @@ def audit_export_no_hosted_stl(dest_dir: Path) -> None:
         REPO_ROOT / "tests" / "pw_rpc_upstream_probe.cpp",
         REPO_ROOT / "tests" / "pw_transfer_upstream_probe.cpp",
         REPO_ROOT / "tools" / "ci" / "arduino_export_probe.cpp",
-        dest_dir / "examples" / "YunBridgeRpc" / "YunBridgeRpc.ino",
+        dest_dir / "examples" / "YunRpc" / "YunRpc.ino",
     )
     for path in port_owned_files:
         if not path.is_file():
