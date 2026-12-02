@@ -64,8 +64,16 @@ jobs:
           test -s bazel-bin/samd21_firmware_mkrwifi1010
           test -s bazel-bin/samd21_firmware_mkrwifi1010.hex
           grep -q exception_table bazel-bin/samd21_firmware_mkrwifi1010.symbols.txt
-          bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe //:esp32s3_firmware_nano_esp32
+          bazel build --platforms=//:esp32s3 \
+            //:esp32s3_bazel_cxx_toolchain_probe \
+            //:esp32s3_nano_esp32_flash_image
           test -s bazel-bin/esp32s3_firmware_nano_esp32
+          test -s bazel-bin/esp32s3_firmware_nano_esp32.bin
+          test -s bazel-bin/esp32s3_nano_bootloader.bin
+          test -s bazel-bin/esp32s3_nano_partitions.bin
+          test -s bazel-bin/esp32s3_nano_esp32_flash.bin
+          test "$(stat -c%s bazel-bin/esp32s3_nano_esp32_flash.bin)" -eq 16777216
+          bazel run //:esp32s3_esptool -- --chip esp32s3 image-info bazel-bin/esp32s3_firmware_nano_esp32.bin
           output_base="$(bazel info output_base)"
           mapfile -t pigweed_roots < <(
             find -L "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
@@ -363,3 +371,16 @@ jobs:
             bazel-bin/firmware_mega2560.elf
             bazel-bin/firmware_mega2560.hex
             bazel-bin/test_runner_mega2560.elf
+
+      - name: Upload Nano ESP32 flashable firmware
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nano-esp32-firmware
+          path: |
+            bazel-bin/esp32s3_firmware_nano_esp32
+            bazel-bin/esp32s3_firmware_nano_esp32.bin
+            bazel-bin/esp32s3_nano_bootloader.bin
+            bazel-bin/esp32s3_nano_partitions.bin
+            bazel-bin/esp32s3_nano_esp32_flash.bin
+          if-no-files-found: error
