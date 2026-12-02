@@ -359,7 +359,7 @@ jobs:
           mapfile -t cc_files < <(find dist/PigweedAVR/src -maxdepth 1 -type f -name '*.cc' -print | sort)
           if [ "${#cc_files[@]}" -ne 0 ]; then
             printf 'Unexpected .cc source: %s\n' "${cc_files[@]}"
-            echo "::error::Arduino export contains .cc files that Arduino CLI does not compile"
+            echo "::error::Arduino export contains .cc files instead of Arduino-compatible .cpp sources"
             exit 1
           fi
           if ! grep -q "define PW_TRANSFER_COOPERATIVE 1" dist/PigweedAVR/src/pw_transfer/transfer_thread.h; then
