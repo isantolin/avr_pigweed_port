@@ -433,8 +433,8 @@ arduino_export_manifest(
         "//:src/arduino_stream.h",
         "//:src/avr_uart_stream.h",
         "//:src/cxx_abi_stubs.cpp",
-        "//arduino/Nanopb:library.properties",
-        "//examples/Atmega2560Rpc:Atmega2560Rpc.ino",
+        "//:arduino/Nanopb/library.properties",
+        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
     ],
 )
 
