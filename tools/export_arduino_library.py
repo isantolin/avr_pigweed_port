@@ -141,7 +141,8 @@ def stage_rpc_source(entry, value, source_file, staged):
         return
     module, filename = parts[0], parts[-1]
     stem = Path(filename).stem.lower()
-    if module not in MODULES or module == "pw_sync" or filename in EXCLUDED:
+    flattened = module + "_" + Path(filename).stem + ".cc"
+    if module not in MODULES or module == "pw_sync" or filename in EXCLUDED or flattened in EXCLUDED:
         return
     if filename.endswith(("_test.cc", "_fuzzer.cc", "_perf_test.cc")):
         return
