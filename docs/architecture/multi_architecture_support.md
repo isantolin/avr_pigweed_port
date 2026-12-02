@@ -14,7 +14,7 @@ This is a multi-architecture extension of the Pigweed port. The repository name 
 
 All three targets must be built from the repository's single Bazel/Bzlmod graph. The implementation must not reintroduce arduino-cli, CMake, Ninja, ESP-IDF's CMake project build, Make-based core builds, hand-written shell compilation/archive loops, a second Pigweed checkout, architecture-specific Pigweed source copies, post-checkout source mutation, or generated compatibility overlays.
 
-Arduino core sources, SDK headers, linker scripts, startup code, compiler, binutils, and board metadata must be pinned and declared as Bazel repositories or first-party Bazel targets. Toolchain selection must use Bazel platforms and registered C/C++ toolchains.
+Arduino core sources, SDK headers, linker scripts, startup code, compiler, binutils, and board metadata must be pinned and declared as Bazel repositories or first-party Bazel targets. Toolchain selection must use Bazel platforms and registered C/C++ toolchains. The SAMD21 and ESP32-S3 C++ toolchains are registered in `tools/bazel/BUILD.bazel`; compile-only probes exercise toolchain resolution, but firmware link closure is still an acceptance gate.
 
 ## Architecture separation
 
