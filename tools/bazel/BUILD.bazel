@@ -27,7 +27,7 @@ cc_toolchain(
     linker_files = "@arm_none_eabi_gcc//:all_files",
     objcopy_files = "@arm_none_eabi_gcc//:all_files",
     strip_files = "@arm_none_eabi_gcc//:all_files",
-    supports_param_files = 1,
+    supports_param_files = True,
 )
 
 toolchain(
