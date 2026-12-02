@@ -221,8 +221,8 @@ The cross-compiler and board-SDK inputs are now pinned and fetched by Bazel:
 `//:samd21_toolchain_smoke` and `//:esp32s3_toolchain_smoke` execute the
 respective compiler from Bazel actions. These are dependency/tool-execution
 checks only. The two architectures are **not yet supported firmware targets**:
-the registered Bazel C/C++ toolchain configurations, pinned board SDK/core
-source closures, startup objects, linker scripts, runtime libraries,
+the registered Bazel C/C++ toolchain configurations and compile-only probes
+now exist. The complete board SDK/runtime closure, startup/linker integration,
 architecture-specific Pigweed backends, and real firmware link tests remain
 to be implemented and validated. No Arduino CLI or CMake build is accepted as
 a substitute for those Bazel targets.
