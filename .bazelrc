@@ -57,7 +57,7 @@ build:avr_target --@pigweed//pw_assert:check_backend_impl=//pw_assert_avr:pw_ass
 build:avr_target --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
 build:avr_target --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
 build:avr_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_avr:pw_chrono_avr_system_clock
-build:avr_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_avr:pw_chrono_avr_system_timer
+build:avr_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer
 build:avr_target --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_avr
 
 # Select the single supported AVR MCU when directly building firmware targets.
@@ -65,3 +65,9 @@ build:avr_target --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_
 # their Python/host runner remains on the normal Linux platform.
 build:avr --platforms=//:atmega2560
 build:avr --config=avr_target
+
+# Native clock and shared cooperative timer backends for Cortex-M0+ and Xtensa.
+build:samd21_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_samd21_system_clock
+build:samd21_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer_samd21
+build:esp32s3_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_esp32s3_system_clock
+build:esp32s3_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer_esp32s3
