@@ -61,6 +61,7 @@ pw_cc_test(
         "-fno-builtin",
         "-DARDUINO=10819",
         "-DPW_METRIC_AVR_HOST_TEST",
+        "-DPW_CHRONO_AVR_TEST",
         "-Isrc",
     ],
     deps = [
