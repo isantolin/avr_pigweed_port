@@ -620,3 +620,16 @@ cc_binary(
     ],
     target_compatible_with = ["//platforms:samd21"],
 )
+
+# Real Arduino Nano ESP32 firmware linked against ArduinoCore-ESP32 4.0.0
+# and the matching ESP-IDF 6.1.1 ESP32-S3 SDK libraries.
+cc_binary(
+    name = "esp32s3_firmware_nano_esp32",
+    srcs = ["//tools/bazel:esp32s3_firmware_main.cpp"],
+    deps = ["@arduino_esp32_core//:esp32s3_arduino_core"],
+    additional_linker_inputs = [
+        "@esp32s3_sdk_libraries//:static_libraries",
+        "@esp32s3_sdk_libraries//:linker_inputs",
+    ],
+    target_compatible_with = ["//platforms:esp32s3"],
+)
