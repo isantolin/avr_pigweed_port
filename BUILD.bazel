@@ -220,6 +220,8 @@ pw_py_test(
     data = [
         ":pw_transfer_production_api_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
+        "//:pigweed.json",
+        "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
@@ -333,6 +335,8 @@ pw_py_test(
     data = [
         ":pw_rpc_upstream_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
+        "//:pigweed.json",
+        "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
@@ -351,6 +355,8 @@ pw_py_test(
     data = [
         ":pw_transfer_upstream_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
+        "//:pigweed.json",
+        "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
@@ -370,6 +376,8 @@ pw_py_test(
     data = [
         ":test_runner_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
+        "//:pigweed.json",
+        "//tools/pw_emu_avr:targets.json",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
