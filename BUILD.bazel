@@ -614,7 +614,10 @@ genrule(
 cc_binary(
     name = "samd21_firmware_mkrwifi1010",
     srcs = ["//tools/bazel:samd21_firmware_main.cpp"],
-    deps = ["@arduino_samd_core//:samd21_arduino_core"],
+    deps = ["@arduino_samd_core//:samd21_arduino_core"        "@pigweed//pw_bytes",
+        "@pigweed//pw_status",
+        "@pigweed//pw_varint",
+    ],
     additional_linker_inputs = [":samd21_mkrwifi1010_linker_script"],
     linkopts = [
         "-Wl,-T,$(location :samd21_mkrwifi1010_linker_script)",
@@ -649,7 +652,10 @@ genrule(
 cc_binary(
     name = "esp32s3_firmware_nano_esp32",
     srcs = ["//tools/bazel:esp32s3_firmware_main.cpp"],
-    deps = ["@arduino_esp32_core//:esp32s3_arduino_core"],
+    deps = ["@arduino_esp32_core//:esp32s3_arduino_core"        "@pigweed//pw_bytes",
+        "@pigweed//pw_status",
+        "@pigweed//pw_varint",
+    ],
     additional_linker_inputs = [
         "@esp32s3_sdk_libraries//:static_libraries",
         "@esp32s3_sdk_libraries//:linker_inputs",
