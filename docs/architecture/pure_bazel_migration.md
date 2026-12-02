@@ -33,7 +33,7 @@ compilation, and runtime stack-watermark artifact all passed.
 | Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1089) |
 | Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
-| Pigweed patch preparation | Patch script still changes the pinned submodule before Bazel resolution | Not Bazel-owned |
+| Pigweed resolution | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, and all targets use `@pigweed` | Implemented; full CI validation pending |
 | Runtime stack watermark | `simavr-stack-watermarks` artifact contains RPC 1,278 B, Transfer 1,023 B and module-runner 671 B observed high-water reports | Validated in 4BITS SimAVR job (CI #1089); observed paths only |
 | Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
 | Physical Bridge validation | Hardware UART/HDLC and full Bridge application | Separate integration gate |
@@ -45,15 +45,9 @@ Bazel-owned. The remaining rows are explicit completion blockers.
 
 ### 1. Make the patched Pigweed tree immutable and Bazel-resolved
 
-The current `apply_pigweed_patches.py` still edits the submodule working tree
-and its `MODULE.bazel`. Replace this flow with a single Bzlmod/repository
-resolution path that starts from the exact pinned revision and applies the
-reviewed AVR changes to a generated external repository. All consumers must
-resolve one identical patched source tree.
+The root module now uses `git_override` for the exact upstream commit and applies all reviewed AVR patches as part of Bzlmod resolution. The cooperative Transfer repository rule reads `context.cc` through `@pigweed`, so the implementation source cannot silently diverge from the RPC/Protobuf source graph. The exporter and source audit also receive the resolved external repository path.
 
-Preserve the Bridge consumer's Pigweed mapping and pin. Do not make the
-exporter or test scripts patch the checkout, and do not duplicate upstream
-`pw_transfer`.
+The remaining verification is to make the lockfile reproducible under `--lockfile_mode=error`, pass all consumer builds, and remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for the former Bridge integration.
 
 ### 2. Move Arduino export into Bazel actions
 
@@ -122,7 +116,8 @@ Pure Bazel is complete only when a clean checkout can, through Bazel alone:
 
 No source-mutating preparation script, direct protoc invocation, apt-managed
 AVR compiler, undocumented generated-file side effect, or parallel build
-system may remain. ATmega2560 remains the only supported AVR target.
+system may remain. The Pigweed source itself must be resolved exactly once through
+Bzlmod, and every consumer target must read that same resolved tree. ATmega2560 remains the only supported AVR target.
 
 Physical hardware interoperability and whole-Bridge application migration
 remain separate integration gates.

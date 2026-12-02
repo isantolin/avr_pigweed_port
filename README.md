@@ -11,7 +11,7 @@ The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw
 - **Transfer:** upstream `pw_transfer::TransferService` and `pw_transfer::Client`, adapted for cooperative bare-metal execution.
 - **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule. CI currently reports Flash and static SRAM; compiler-measured stack-usage reports remain to be integrated into Bazel.
 - **Simulation:** a `pw_emu` launcher/connector backed by `simavr` and a PTY UART.
-- **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed and AVR standard-library support are pinned submodules. ATmega2560 is the only supported target.
+- **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed is pinned and patched by Bzlmod `git_override`; only `avr-libstdcpp` remains a submodule. ATmega2560 is the only supported target.
 
 The Pigweed revision used by the current RPC/transfer work is:
 
@@ -82,16 +82,16 @@ ATmega2560 firmware build and the simavr runtime probes below.
 
 ## Build for the minimum supported application target (ATmega2560)
 
-Initialize all submodules:
+Initialize the independent AVR standard-library source:
 
 ```sh
-git submodule update --init --recursive
+git submodule update --init --recursive third_party/avr-libstdcpp
 ```
 
 Build and run all firmware, host tests, memory reports, and hermetic SimAVR probes with Bazel:
 
 ```sh
-bash tools/ci/check_pigweed_patches.sh
+bazel mod deps --lockfile_mode=error
 bazel test //tests/host:all //:pw_rpc_upstream_probe_simavr_test //:pw_transfer_upstream_probe_simavr_test //:test_runner_simavr_test --test_output=errors
 bazel build --config=avr //:firmware_mega2560 //:firmware_memory_report //:test_runner_memory_report
 ```
@@ -132,7 +132,7 @@ timer service).
 
 ## Cooperative `pw_transfer`
 
-AVR cannot run Pigweed's blocking transfer-thread loop. The port applies an idempotent patch to the exact pinned Pigweed source and exposes a bounded cooperative poll API:
+AVR cannot run Pigweed's blocking transfer-thread loop. Bzlmod applies the reviewed cooperative patch to the exact Git-pinned Pigweed revision during dependency resolution and exposes a bounded cooperative poll API:
 
 ```cpp
 #include <cstddef>
@@ -168,18 +168,17 @@ The probe exercises read/write transfers, cancellation, recovery after a dropped
 
 ## Arduino library export
 
-The exporter packages upstream RPC client/server sources and, when generated bindings are available, cooperative transfer sources and generated protocol headers:
+The exporter packages upstream RPC client/server sources and cooperative transfer/protocol components from the exact external repository resolved by Bzlmod. Prepare the dependency path and run it with:
 
 ```sh
-bash tools/ci/check_pigweed_patches.sh
+bazel mod deps --lockfile_mode=error
+export PIGWEED_ROOT="$(bazel info output_base)/external/pigweed+"
 python3 tools/export_arduino_library.py
 ```
 
-The patch check prepares the exact pinned Pigweed checkout and verifies that
-operation is idempotent. The exporter itself is read-only with respect to the
-submodule. CI builds the transfer PWPB and raw-RPC generation targets with Bazel. The current exporter still invokes `protoc` directly while assembling its staging tree; replacing that temporary path with declared Bazel outputs remains part of the pure-Bazel migration. Host-only and non-Mega exports may omit those generated bindings. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
+The exporter reads the Bzlmod-resolved source tree; there is no Pigweed submodule, patch bootstrap or checkout mutation. CI builds the transfer PWPB and raw-RPC generation targets with Bazel. The current exporter still invokes `protoc` directly while assembling its staging tree; replacing that temporary path with declared Bazel outputs remains a separate pure-Bazel blocker. Host-only and non-Mega exports may omit those generated bindings. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
-The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use the pinned GCC 15 C++20 AVR toolchain with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc15/include -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
+The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use the pinned GCC 15 C++20 AVR toolchain with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc15/include -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. Applications that use Nanopb must provide those `pb_*` runtime sources separately, avoiding duplicate runtime symbols in `PigweedAVR`.
 
 ## `pw_emu` + simavr
 
@@ -192,13 +191,12 @@ See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage
 - `pw_assert_avr/`, `pw_chrono_avr/`, `pw_crypto_avr/`, `pw_log_avr/`: hardware-specific Pigweed backends.
 - `src/`: AVR UART stream, firmware entry point, and C++ ABI support.
 - `tests/`: module tests and isolated upstream RPC/transfer probes.
-- `tools/ci/`: pinned-source audits and idempotent Pigweed compatibility patches.
+- `tools/ci/`: audits of the Bzlmod-resolved upstream sources.
 - `tools/export_arduino_library.py`: Arduino library packaging.
 - `tools/pw_emu_avr/`: simavr runner and `pw_emu` integration.
-- `third_party/pigweed/`: pinned upstream Pigweed submodule.
 
 ## Current validation boundary
 
 The port's CI validates both CRC32 configurations and runs the full module test suite on the ATmega2560 minimum application target. Upstream RPC and transfer runtime probes run on ATmega2560; CI also checks the Arduino Mega 2560 export syntax and export contents.
 
-Physical UART/HDLC interoperability on the Bridge hardware, complete Bridge firmware memory/stack measurements, and application-level migration of the Bridge's file operations remain separate integration gates. Do not treat the isolated probes as proof that the complete Bridge firmware is production-ready.
+Full application-level UART/HDLC interoperability and final-device memory/stack measurements remain separate hardware-validation gates. The isolated probes do not claim to validate a complete downstream application.

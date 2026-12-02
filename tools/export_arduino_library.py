@@ -11,7 +11,8 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PW_ROOT = Path(os.environ.get("PIGWEED_ROOT", REPO_ROOT / "third_party" / "pigweed")).resolve()
+PIGWEED_ROOT = os.environ.get("PIGWEED_ROOT")
+PW_ROOT = Path(PIGWEED_ROOT).resolve() if PIGWEED_ROOT else None
 
 
 def generate_pw_rpc_packet_header(output_dir: Path) -> Path:
@@ -222,15 +223,20 @@ def generate_pw_rpc_packet_header(output_dir: Path) -> Path:
 
 
 def export_library(dest_dir: Path):
-    # Export is read-only with respect to the pinned Pigweed checkout. Patch
-    # application belongs to the build/bootstrap layer, never to packaging.
+    if PW_ROOT is None or not PW_ROOT.is_dir():
+        raise RuntimeError(
+            "PIGWEED_ROOT must point to the @pigweed repository resolved by Bzlmod "
+            "(for Bazel 9, `$(bazel info output_base)/external/pigweed+`)."
+        )
+    # Export is read-only with respect to the Bzlmod-resolved Pigweed repository.
+
     formatter_source = PW_ROOT / "pw_string" / "format.cc"
     if not formatter_source.is_file() or "::vsnprintf(" not in formatter_source.read_text(
         encoding="utf-8"
     ):
         raise RuntimeError(
-            "Pinned Pigweed AVR compatibility patch is not present. "
-            "Apply the reviewed patch through the repository setup before exporting."
+            "The Bzlmod-resolved Pigweed tree is missing the AVR formatting patch. "
+            "Check the root git_override patch list before exporting."
         )
 
     print(f"[*] Exporting Pigweed AVR Arduino Library to: {dest_dir}")
@@ -501,8 +507,8 @@ def export_library(dest_dir: Path):
         or "TransferThread::Poll(size_t budget)" not in transfer_thread_source.read_text(encoding="utf-8")
     ):
         raise RuntimeError(
-            "pw_transfer cooperative source patch is missing. Run "
-            "tools/ci/apply_pigweed_patches.py before exporting the Arduino library."
+            "pw_transfer cooperative source patch is missing from the Bzlmod-resolved "
+            "@pigweed repository. Check the root git_override patch list."
         )
 
     # The Bridge uses the upstream stream-backed handlers and does not
