@@ -1,22 +1,43 @@
 #include <Arduino.h>
 
-// Real MKR WiFi 1010 application entry points. ArduinoCore-SAMD supplies
-// Reset_Handler, CMSIS system initialization, USB CDC, init(), and main().
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "pw_bytes/span.h"
+#include "pw_status/status.h"
+#include "pw_varint/varint.h"
+
+namespace {
+
+pw::Status EmitTelemetry(uint32_t uptime_ms) {
+  std::array<std::byte, pw::varint::kMaxVarint32SizeBytes> payload{};
+  const size_t encoded_size =
+      pw::varint::Encode(uptime_ms, pw::ByteSpan(payload.data(), payload.size()));
+  if (encoded_size == 0U) {
+    return pw::Status::ResourceExhausted();
+  }
+  SerialUSB.write(reinterpret_cast<const uint8_t*>(payload.data()), encoded_size);
+  return pw::OkStatus();
+}
+
+}  // namespace
+
+// The upstream Arduino core owns startup, clock initialization and the main
+// event loop. This sketch exercises Pigweed varint/status on the real MCU.
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   SerialUSB.begin(115200);
-  SerialUSB.println("Pigweed SAMD21 firmware ready");
+  SerialUSB.println("Pigweed firmware ready");
 }
 
 void loop() {
-  static uint32_t next_report_ms = 0;
   static bool led_state = false;
-  const uint32_t now = millis();
-
-  if (static_cast<int32_t>(now - next_report_ms) >= 0) {
-    next_report_ms = now + 1000;
-    led_state = !led_state;
-    digitalWrite(LED_BUILTIN, led_state ? HIGH : LOW);
-    SerialUSB.println("SAMD21 heartbeat");
+  led_state = !led_state;
+  digitalWrite(LED_BUILTIN, led_state ? HIGH : LOW);
+  const pw::Status status = EmitTelemetry(millis());
+  if (!status.ok()) {
+    SerialUSB.println("Pigweed telemetry encoding failed");
   }
+  delay(1000);
 }
