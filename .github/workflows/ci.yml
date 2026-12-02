@@ -58,7 +58,7 @@ jobs:
           # source tree by its port-owned provenance marker instead of guessing
           # the canonical directory name.
           mapfile -t pigweed_roots < <(
-            find "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
+            find -L "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
               sed 's#/AVR_PIGWEED_PATCH_OWNER$##'
           )
           if [ "${#pigweed_roots[@]}" -ne 1 ]; then
