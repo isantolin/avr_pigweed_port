@@ -35,7 +35,7 @@
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
-#include "pw_chrono_avr/system_timer.h"
+#include "pw_chrono_cooperative/system_timer.h"
 #include "pw_log/log.h"
 #include "pw_log_avr/log_avr.h"
 #include "pw_metric/metric.h"
@@ -727,21 +727,21 @@ bool TestPwSystemTimer() {
   // Two timers may be pending concurrently and both fire in one poll pass.
   timer.InvokeAt(first_deadline);
   second_timer.InvokeAt(second_deadline);
-  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+  if (pw::chrono::cooperative::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 0U ||
       g_system_timer_second_callback_count != 0U) {
     PW_SYSTEM_TIMER_FAIL(1);
   }
 
   pw_chrono_avr_StepMillis(4U);
-  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+  if (pw::chrono::cooperative::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 0U ||
       g_system_timer_second_callback_count != 0U) {
     PW_SYSTEM_TIMER_FAIL(2);
   }
 
   pw_chrono_avr_StepMillis(3U);
-  if (pw::chrono::avr::PollSystemTimers() != 2U ||
+  if (pw::chrono::cooperative::PollSystemTimers() != 2U ||
       g_system_timer_callback_count != 1U ||
       g_system_timer_second_callback_count != 1U ||
       g_system_timer_last_deadline != first_deadline ||
@@ -753,7 +753,7 @@ bool TestPwSystemTimer() {
   timer.InvokeAfter(Clock::duration(2));
   timer.Cancel();
   pw_chrono_avr_StepMillis(3U);
-  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+  if (pw::chrono::cooperative::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 1U ||
       g_system_timer_second_callback_count != 1U) {
     PW_SYSTEM_TIMER_FAIL(4);
@@ -763,13 +763,13 @@ bool TestPwSystemTimer() {
   // least the requested delay.
   timer.InvokeAfter(Clock::duration(2));
   pw_chrono_avr_StepMillis(2U);
-  if (pw::chrono::avr::PollSystemTimers() != 0U ||
+  if (pw::chrono::cooperative::PollSystemTimers() != 0U ||
       g_system_timer_callback_count != 1U ||
       g_system_timer_second_callback_count != 1U) {
     PW_SYSTEM_TIMER_FAIL(5);
   }
   pw_chrono_avr_StepMillis(1U);
-  if (pw::chrono::avr::PollSystemTimers() != 1U ||
+  if (pw::chrono::cooperative::PollSystemTimers() != 1U ||
       g_system_timer_callback_count != 2U ||
       g_system_timer_second_callback_count != 1U) {
     PW_SYSTEM_TIMER_FAIL(6);
