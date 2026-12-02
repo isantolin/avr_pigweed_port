@@ -53,7 +53,20 @@ jobs:
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
           output_base="$(bazel info output_base)"
-          pigweed_root="$output_base/external/avr_pigweed_port++pigweed+pigweed"
+          # Canonical external repository names are an implementation detail of
+          # Bzlmod and vary with the module graph. Resolve the unique patched
+          # source tree by its port-owned provenance marker instead of guessing
+          # the canonical directory name.
+          mapfile -t pigweed_roots < <(
+            find "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
+              sed 's#/AVR_PIGWEED_PATCH_OWNER$##'
+          )
+          if [ "${#pigweed_roots[@]}" -ne 1 ]; then
+            printf 'Expected exactly one patched Pigweed repository, found %s:\n' "${#pigweed_roots[@]}"
+            printf '%s\n' "${pigweed_roots[@]}"
+            exit 1
+          fi
+          pigweed_root="${pigweed_roots[0]}"
           test -s "$pigweed_root/pw_transfer/context.cc"
           test -s "$pigweed_root/pw_string/format.cc"
           echo "Resolved Pigweed source: $pigweed_root"
