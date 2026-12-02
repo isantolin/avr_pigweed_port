@@ -890,7 +890,7 @@ index e8707ea13544a650bb74dfb6de12b19c29ce2d37..05fd5e75f6bd6810191b9c3cc7b3f311
    }
  
    // Returns the earliest timeout among all active transfers, if any.
-@@ -391,8 +544,25 @@ class TransferThread : public thread::ThreadCore {
+@@ -391,8 +544,26 @@ class TransferThread : public thread::ThreadCore {
  
    void GetResourceState(uint32_t resource_id);
  
@@ -950,7 +950,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
  void TransferThread::Run() {
    // Next event starts freed.
    next_event_ownership_.release();
-@@ -93,6 +94,107 @@ void TransferThread::Run() {
+@@ -93,6 +94,111 @@ void TransferThread::Run() {
      }
    }
  }
