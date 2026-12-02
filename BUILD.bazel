@@ -563,7 +563,7 @@ genrule(
 # They intentionally do not claim complete board SDK or firmware linking.
 cc_library(
     name = "samd21_bazel_cxx_toolchain_probe",
-    srcs = ["tools/bazel/cross_compile_probe.cc"],
+    srcs = ["//tools/bazel:cross_compile_probe.cc"],
     target_compatible_with = ["//platforms:samd21"],
 )
 
