@@ -34,6 +34,7 @@ compilation all passed the corresponding CI steps.
 | Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
 | Pigweed patch preparation | Patch script still changes the pinned submodule before Bazel resolution | Not Bazel-owned |
+| Runtime stack watermark | SimAVR instruction-sampled `min_sp` is exported as Bazel test output per RPC, Transfer and module-runner probe | Implemented in test driver; CI validation pending |
 | Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
 | Physical Bridge validation | Hardware UART/HDLC and full Bridge application | Separate integration gate |
 
@@ -79,7 +80,7 @@ unversioned board packages during the test.
 
 ### 4. Add compiler stack-usage reports
 
-Keep the current Flash/static-SRAM reports. Add a Bazel-owned AVR compile path
+The SimAVR test driver now exports observed per-run stack high-water reports as Bazel test outputs. These measurements cover only executed simulation paths and must not be presented as static bounds. Keep the current Flash/static-SRAM reports. Add a Bazel-owned AVR compile path
 that emits GCC `.su` files as declared outputs, then process them into
 per-function reports and conservative call-path/stack-budget reports for the
 firmware and test runner.

@@ -42,6 +42,56 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def make_stack_watermark_report(
+    diagnostics: dict[str, object], args: argparse.Namespace
+) -> dict[str, object]:
+    """Convert the simulator's sampled minimum SP into an observed stack watermark."""
+    if diagnostics.get("min_sp_valid") is not True:
+        raise ValueError("SimAVR did not capture a valid minimum stack pointer")
+
+    min_sp = diagnostics.get("min_sp")
+    ramend = diagnostics.get("ramend")
+    if type(min_sp) is not int or type(ramend) is not int:
+        raise ValueError("SimAVR stack diagnostics are missing integer min_sp/ramend")
+    if min_sp < 0 or ramend < min_sp:
+        raise ValueError(f"Invalid SimAVR stack range: min_sp={min_sp}, ramend={ramend}")
+
+    return {
+        "schema_version": 1,
+        "measurement": "simavr_runtime_stack_high_water",
+        "mcu": "atmega2560",
+        "firmware": Path(args.firmware).name,
+        "expected_marker": args.expected_marker,
+        "ramend": ramend,
+        "min_sp": min_sp,
+        "observed_stack_bytes": ramend - min_sp,
+        "peak_pc": diagnostics.get("peak_pc"),
+        "crashed": bool(diagnostics.get("crashed", False)),
+        "scope": (
+            "Observed while this SimAVR test executed; not a static upper bound "
+            "for unexecuted paths."
+        ),
+    }
+
+
+def publish_stack_watermark_report(report: dict[str, object]) -> None:
+    """Print the measurement and persist it as a Bazel test undeclared output."""
+    rendered = json.dumps(report, indent=2, sort_keys=True)
+    print(
+        "[simavr stack watermark] "
+        f"observed_stack_bytes={report['observed_stack_bytes']} "
+        f"min_sp={report['min_sp']} ramend={report['ramend']} "
+        f"peak_pc={report['peak_pc']}"
+    )
+    output_root = os.environ.get("TEST_UNDECLARED_OUTPUTS_DIR")
+    if output_root:
+        output_path = Path(output_root) / "simavr_stack_watermark.json"
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(rendered + "\\n", encoding="utf-8")
+        print(f"[simavr stack watermark] report={output_path}")
+
+
+
 def main() -> int:
     args = parse_args()
     runner = Path(args.runner).resolve()
@@ -184,14 +234,19 @@ def main() -> int:
         if stderr_text.strip():
             sys.stderr.write(stderr_text)
 
-        crashed = False
-        if diagnostics_file.is_file():
+        if not diagnostics_file.is_file():
+            print("ERROR: SimAVR did not produce stack diagnostics", file=sys.stderr)
+            return 1
+
+        try:
             diag = json.loads(diagnostics_file.read_text(encoding="utf-8"))
-            crashed = bool(diag.get("crashed", False))
-            print(
-                f"[simavr diagnostics] min_sp={diag.get('min_sp')} "
-                f"crashed={crashed}"
-            )
+            stack_report = make_stack_watermark_report(diag, args)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            print(f"ERROR: invalid SimAVR stack diagnostics: {exc}", file=sys.stderr)
+            return 1
+
+        crashed = bool(diag.get("crashed", False))
+        publish_stack_watermark_report(stack_report)
 
         if crashed:
             print("ERROR: AVR firmware crashed during simulation", file=sys.stderr)

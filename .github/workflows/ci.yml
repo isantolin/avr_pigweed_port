@@ -118,6 +118,14 @@ jobs:
             //:test_runner_simavr_test \
             --test_output=all
 
+      - name: Upload SimAVR runtime stack watermarks
+        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: simavr-stack-watermarks
+          path: bazel-testlogs/**/test.outputs/simavr_stack_watermark.json
+          if-no-files-found: error
+
       - name: Install host tools for Arduino library export verification
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         env:

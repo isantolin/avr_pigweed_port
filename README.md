@@ -181,7 +181,7 @@ The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on suppo
 
 ## `pw_emu` + simavr
 
-The `tools/pw_emu_avr` directory contains the host-side simavr PTY runner and Pigweed `pw_emu` launcher/connector. It exposes UART as a PTY and supports pause, resume, reset, and process lifecycle handling.
+The `tools/pw_emu_avr` directory contains the host-side simavr PTY runner and Pigweed `pw_emu` launcher/connector. It exposes UART as a PTY and supports pause, resume, reset, and process lifecycle handling. The RPC, Transfer and module-runner SimAVR tests also publish per-test runtime stack high-water reports from instruction-sampled SP diagnostics; these are observed watermarks, not static worst-case bounds.
 
 See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage. CI builds the host runner and ATmega2560 firmware with Bazel, then runs the complete UART0/UART1, GPIO, EEPROM, crash-diagnostics, GDB, and lifecycle suite through `//tools/pw_emu_avr:simavr_integration_test` (`pw_py_test`). SimAVR and its ELF parser are built from pinned upstream sources through Bazel; `elfutils` 0.195 is resolved through Bzlmod, so the pw_emu runner no longer depends on Ubuntu `libelf-dev`.
 
