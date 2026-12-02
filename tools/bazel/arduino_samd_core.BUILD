@@ -8,7 +8,7 @@ filegroup(
         "cores/arduino/**/*.S",
         "variants/mkrwifi1010/*.c",
         "variants/mkrwifi1010/*.cpp",
-    ]),
+    ], allow_empty = True),
 )
 
 filegroup(
@@ -17,7 +17,7 @@ filegroup(
         "cores/arduino/**/*.h",
         "cores/arduino/**/*.hpp",
         "variants/mkrwifi1010/*.h",
-    ]),
+    ], allow_empty = True),
 )
 
 # The core repository carries the SAMD21 CMSIS startup implementation in its
@@ -33,5 +33,5 @@ filegroup(
 
 filegroup(
     name = "mkrwifi1010_linker_scripts",
-    srcs = glob(["variants/mkrwifi1010/linker_scripts/gcc/*.ld"]),
+    srcs = glob(["variants/mkrwifi1010/linker_scripts/gcc/*.ld"], allow_empty = True),
 )
