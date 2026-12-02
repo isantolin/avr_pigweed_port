@@ -305,6 +305,7 @@ avr_firmware_runfile(
 avr_firmware_runfile(
     name = "test_runner_mega2560_runfile",
     firmware = ":test_runner_mega2560",
+    testonly = True,
 )
 
 pw_py_test(
