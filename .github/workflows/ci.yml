@@ -50,7 +50,7 @@ jobs:
         run: |
           bazel mod deps --lockfile_mode=error
           output_base="$(bazel info output_base)"
-          pigweed_root="$output_base/external/pigweed+"
+          pigweed_root="$output_base/external/avr_pigweed_port++pigweed+pigweed"
           test -s "$pigweed_root/pw_transfer/context.cc"
           test -s "$pigweed_root/pw_string/format.cc"
           echo "Resolved Pigweed source: $pigweed_root"
