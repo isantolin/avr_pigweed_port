@@ -17,7 +17,7 @@ jobs:
   build-and-test:
     name: Build & Test (${{ matrix.crc_impl }})
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -147,7 +147,14 @@ jobs:
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py
+          pigweed_status_before="$(git -C third_party/pigweed status --porcelain --untracked-files=all)"
           python3 tools/export_arduino_library.py
+          pigweed_status_after="$(git -C third_party/pigweed status --porcelain --untracked-files=all)"
+          if [ "$pigweed_status_before" != "$pigweed_status_after" ]; then
+            echo "::error::Arduino export mutated the pinned Pigweed checkout"
+            git -C third_party/pigweed status --short
+            exit 1
+          fi
           required_files=(
             dist/PigweedAVR/src/pw_rpc/internal/packet.pwpb.h
             dist/PigweedAVR/src/pw_rpc/server.h

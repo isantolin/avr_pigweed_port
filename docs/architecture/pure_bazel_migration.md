@@ -15,22 +15,22 @@ port-local duplicate implementations.
 
 ## Verified baseline — 2026-12-02
 
-The latest fully validated baseline is CI run #1084 on commit
-`bfdd23ad93ba6160b01f650e453c8dddb4f4582c`: both
-`PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS` passed. The
-follow-up commit makes lockfile resolution strict and removes source-mutating
-preparation from packaging/patch checks; its CI result must be checked before
-treating those changes as validated.
+The latest fully validated baseline is CI run #1086 (`46797737404`) on commit
+`35e3648af98bacfc4700250fe181ac158362df62`: both
+`PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS` passed. The AVR
+standard-library symlink, strict lockfile check, host tests, `pw_emu`, firmware,
+RPC/Transfer SimAVR probes, Flash/SRAM reports, and Arduino export/consumer
+compilation all passed the corresponding CI steps.
 
 | Area | Evidence | Status |
 |---|---|---|
 | CMake removal | Root CMake files and old bootstrap script deleted | Implemented |
 | Bzlmod | `MODULE.bazel`, committed lockfile and pinned Bazel | Implemented |
 | AVR C++20 STL | GCC 15 standard-library probe | Implemented |
-| libstdc++ source layout | Local Bzlmod module points through a relative link to the pinned submodule's `gcc15` tree; no generated copy step | Implemented in source; CI validation pending |
-| Firmware, RPC, transfer and module runner | Bazel AVR binaries with SimAVR PASS markers | Validated on prior baseline in both CRC configurations |
-| `pw_emu` and host integration | Bazel Python/C++ targets | Validated on prior baseline in 4BITS job |
-| Flash and static SRAM | Bazel report targets | Implemented |
+| libstdc++ source layout | Local Bzlmod module points through a relative link to the pinned submodule's `gcc15` tree; no generated copy step; isolated AVR probe passes | Validated |
+| Firmware, RPC, transfer and module runner | Bazel AVR binaries with SimAVR PASS markers | Validated in both CRC configurations (CI #1086) |
+| `pw_emu` and host integration | Bazel Python/C++ targets | Validated in 4BITS job (CI #1086) |
+| Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1086) |
 | Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
 | Pigweed patch preparation | Patch script still changes the pinned submodule before Bazel resolution | Not Bazel-owned |
