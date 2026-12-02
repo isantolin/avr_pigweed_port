@@ -73,14 +73,6 @@ http_archive = use_repo_rule(
     "http_archive",
 )
 
-# Pin ArduinoCore-avr as a declared Bazel source repository.
-git_repository(
-    name = "arduino_avr_core",
-    remote = "https://github.com/arduino/ArduinoCore-avr.git",
-    commit = "86df345b3cf46754a5db38fb983ec2808ce31303",
-    build_file = "//tools/bazel:arduino_avr_core.BUILD",
-)
-
 git_repository(
     name = "simavr_source",
     remote = "https://github.com/buserror/simavr.git",
