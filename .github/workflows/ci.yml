@@ -42,16 +42,8 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
-      # Validate the real C++20 AVR standard library independently before
-      # applying any compatibility patch to the pinned Pigweed checkout.
-      - name: Build isolated avr-libstdc++ ATmega2560 probe
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        run: |
-          bazel build --config=avr //:avr_stdlib_probe_mega2560
-          test -s bazel-bin/avr_stdlib_probe_mega2560.elf
-
-      # Bzlmod fetches the pinned Pigweed git commit and applies the reviewed
-      # source/module patches before any target can consume @pigweed.
+      # Resolve external modules and refresh the lockfile before the first
+      # Bazel build. All subsequent commands use strict lockfile mode.
       - name: Resolve the single pinned Pigweed repository through Bzlmod
         run: |
           bazel mod deps --lockfile_mode=update
@@ -63,6 +55,14 @@ jobs:
           echo "Resolved Pigweed source: $pigweed_root"
           grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
+
+      # Validate the real C++20 AVR standard library independently after
+      # Bzlmod has resolved the pinned toolchain and all module dependencies.
+      - name: Build isolated avr-libstdc++ ATmega2560 probe
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel build --config=avr //:avr_stdlib_probe_mega2560
+          test -s bazel-bin/avr_stdlib_probe_mega2560.elf
 
       - name: Build and test host backends and cooperative transfer on host
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'

@@ -5,8 +5,10 @@ PW_ROOT="${PIGWEED_ROOT:-${GITHUB_WORKSPACE:-$(pwd)}/third_party/pigweed}"
 OUT="${GITHUB_WORKSPACE:-$(pwd)}/build/pw-upstream-audit.txt"
 mkdir -p "$(dirname "$OUT")"
 {
-  echo "=== Pigweed revision ==="
-  git -C "$PW_ROOT" rev-parse HEAD
+  echo "=== Bzlmod-pinned Pigweed revision ==="
+  grep -F 'commit = "247492d08e49dc912bc60e855b57c542a84257df"' \
+    "${GITHUB_WORKSPACE:-$(pwd)}/MODULE.bazel"
+  echo "247492d08e49dc912bc60e855b57c542a84257df"
   echo
   echo "=== Protobuf compiler version references ==="
   grep -R -n -E "protoc.*version|PROTOC_VERSION|protobuf.*version|experimental_editions" "$PW_ROOT/pw_protobuf_compiler" "$PW_ROOT/pw_env_setup" 2>/dev/null | head -n 120 || true
