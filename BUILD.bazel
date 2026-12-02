@@ -1,4 +1,4 @@
-load("@avr//avr:defs.bzl", "avr_firmware")
+load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@pigweed//pw_build:python.bzl", "pw_py_test")
@@ -10,7 +10,6 @@ load("//tools/bazel:arduino_cli_consumer.bzl", "arduino_cli_consumer_checks")
 load("//tools/bazel:avr_stack_usage.bzl", "avr_stack_usage_report")
 
 # Root-level exports consumed by downstream Bzlmod modules.
-# Short-lived probes use TCP so final UART bytes survive SimAVR shutdown.
 exports_files([
     "pigweed.json",
     "pigweed_tcp.json",
@@ -108,6 +107,17 @@ avr_cc_binary(
 )
 
 # ATmega2560 upstream pw_rpc + HDLC integration probe.
+# Physical ATmega2560 programming is delegated to toolchains_avr.
+# Supply the serial port at runtime, e.g.:
+#   bazel run //:flash_firmware_mega2560 -- -P /dev/ttyACM0
+# avrdude must be installed on the host and available on PATH.
+avrdude_flash(
+    name = "flash_firmware_mega2560",
+    src = ":firmware_mega2560",
+    programmer = "wiring",
+    flags = ["-b", "115200"],
+)
+
 avr_cc_binary(
     name = "pw_rpc_upstream_probe_mega2560",
     srcs = [

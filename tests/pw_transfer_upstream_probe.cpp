@@ -5,7 +5,6 @@
 #include <cstring>
 #include <avr/interrupt.h>
 #include <avr/io.h>
-#include <util/delay.h>
 #include <avr/sleep.h>
 
 #include "avr_uart_stream.h"
@@ -358,7 +357,9 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
       g_pump_failure_reason = 6;
       return false;
     }
+    EmitProgress('e');
     pw_chrono_avr_StepMillis(1);
+    EmitProgress('g');
     if (g_timeout_trace && i < 3) EmitProgress('z');
   }
   if (!complete) {
@@ -521,19 +522,14 @@ int main() {
   duplicate_rejected = false;
   g_resource_status_thread = &transfer_thread;
   transfer_thread.EnqueueResourceEvent(0x9999, OnFirstResourceStatus);
-  // The cooperative event is dispatched by Poll. Keep the thread pointer
-  // valid while the first callback re-enters EnqueueResourceEvent so the
-  // in-flight resource-status guard can reject the nested lookup.
-  // A zero budget leaves the queued resource lookup pending.
+  // Poll dispatches the staged callback. Keep the thread available until the
+  // callback runs so its nested lookup exercises the single-in-flight guard.
+  // A zero budget must leave the queued lookup pending and report
+  // UNAVAILABLE; the next poll processes exactly that one event.
   if (transfer_thread.Poll(0) != pw::Status::Unavailable()) {
     MarkFailure(success, failure_code, 2);
   }
-  // Dispatch the queued lookup while the pointer is valid. The callback
-  // re-enters EnqueueResourceEvent synchronously; the in-flight guard must
-  // reject that nested request with Unavailable.
-  if (!transfer_thread.Poll(1).ok()) {
-    MarkFailure(success, failure_code, 3);
-  }
+  if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   g_resource_status_thread = nullptr;
 
   if (!duplicate_rejected) MarkFailure(success, failure_code, 31);
