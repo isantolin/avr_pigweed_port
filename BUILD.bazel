@@ -625,6 +625,7 @@ cc_binary(
     ],
     additional_linker_inputs = [":samd21_mkrwifi1010_linker_script"],
     linkopts = [
+        "-nostartfiles",
         "-Wl,-T,$(location :samd21_mkrwifi1010_linker_script)",
         "-Wl,--gc-sections",
         "-Wl,--start-group",
@@ -687,15 +688,20 @@ genrule(
     cmd = "$(location :esp32s3_esptool) --chip esp32s3 elf2image --flash-mode dio --flash-freq 80m --flash-size 16MB -o $(RULEDIR)/esp32s3_nano_bootloader.bin $(location @esp32s3_sdk_libraries//:bootloader_qio_80m_elf)",
 )
 
+# Run Espressif's partition-table generator under the pinned Bazel Python toolchain.
+py_binary(
+    name = "esp32s3_gen_partition",
+    srcs = ["@arduino_esp32_core//:gen_esp32part"],
+    main = "@arduino_esp32_core//:gen_esp32part",
+)
+
 # Compile the Nano ESP32's board-selected app3M/FAT/factory partition table.
 genrule(
     name = "esp32s3_nano_partition_table",
-    srcs = [
-        "@arduino_esp32_core//:nano_partition_csv",
-        "@arduino_esp32_core//:gen_esp32part",
-    ],
+    srcs = ["@arduino_esp32_core//:nano_partition_csv"],
+    tools = [":esp32s3_gen_partition"],
     outs = ["esp32s3_nano_partitions.bin"],
-    cmd = "python3 $(location @arduino_esp32_core//:gen_esp32part) $(location @arduino_esp32_core//:nano_partition_csv) $(RULEDIR)/esp32s3_nano_partitions.bin",
+    cmd = "$(location :esp32s3_gen_partition) $(location @arduino_esp32_core//:nano_partition_csv) $(RULEDIR)/esp32s3_nano_partitions.bin",
 )
 
 # Generate the ESP32-S3 ROM-loadable application image from the real firmware ELF.
