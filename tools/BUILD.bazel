@@ -47,3 +47,13 @@ py_test(
     main = "ci/test_generate_avr_stack_usage.py",
     python_version = "PY3",
 )
+
+py_test(
+    name = "arduino_export_manifest_test",
+    srcs = [
+        "ci/test_arduino_export_manifest.py",
+        "export_arduino_library.py",
+    ],
+    main = "ci/test_arduino_export_manifest.py",
+    python_version = "PY3",
+)
