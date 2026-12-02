@@ -69,7 +69,9 @@ def make_stack_watermark_report(
     if type(min_sp) is not int or type(ramend) is not int:
         raise ValueError("SimAVR stack diagnostics are missing integer min_sp/ramend")
     if min_sp < 0 or ramend < min_sp:
-        raise ValueError(f"Invalid SimAVR stack range: min_sp={min_sp}, ramend={ramend}")
+        raise ValueError(
+            f"Invalid SimAVR stack range: min_sp={min_sp}, ramend={ramend}"
+        )
 
     return {
         "schema_version": 1,
@@ -130,12 +132,16 @@ def main() -> int:
             started = True
             current = Connector.get(Path(tmp) / "emu")
             if not isinstance(current, SimavrConnector):
-                raise RuntimeError(f"Expected SimavrConnector, got {type(current).__name__}")
+                raise RuntimeError(
+                    f"Expected SimavrConnector, got {type(current).__name__}"
+                )
             connector = current
 
             with emu.get_channel_stream("uart0", timeout=0.1) as uart:
                 emu.cont()
-                output.extend(read_until(uart, args.expected_marker.encode("utf-8"), args.timeout))
+                output.extend(
+                    read_until(uart, args.expected_marker.encode("utf-8"), args.timeout)
+                )
         except Exception as exc:
             print(f"ERROR: pw_emu SimAVR execution failed: {exc}", file=sys.stderr)
             return 1
@@ -153,7 +159,9 @@ def main() -> int:
             print("ERROR: SimAVR did not produce stack diagnostics", file=sys.stderr)
             return 1
         try:
-            report = make_stack_watermark_report(diagnostics, firmware, args.expected_marker)
+            report = make_stack_watermark_report(
+                diagnostics, firmware, args.expected_marker
+            )
         except ValueError as exc:
             print(f"ERROR: invalid SimAVR stack diagnostics: {exc}", file=sys.stderr)
             return 1
@@ -164,7 +172,8 @@ def main() -> int:
             return 1
         if args.expected_marker not in uart_text:
             print(
-                f"ERROR: expected marker {args.expected_marker!r} not found in UART0 output",
+                f"ERROR: expected marker {args.expected_marker!r} not found "
+                "in UART0 output",
                 file=sys.stderr,
             )
             return 1
