@@ -1,3 +1,4 @@
+load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -13,9 +14,8 @@ load("//tools/bazel:mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
 # paths are normalized relative to the Bazel execution root (external/...).
 mcu_cc_toolchain_config(
     name = "samd21_config",
-    visibility = ["//tools/bazel:__pkg__"],
     identifier = "arm-none-eabi-gcc-13.2-samd21",
-    tool_prefix = "../../external/arm_none_eabi_gcc/bin/arm-none-eabi-",
+    tool_prefix = "external/arm_none_eabi_gcc/bin/arm-none-eabi-",
     target_system = "arm-none-eabi",
     target_cpu = "cortex-m0plus",
     c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
@@ -25,9 +25,8 @@ mcu_cc_toolchain_config(
 
 mcu_cc_toolchain_config(
     name = "esp32s3_config",
-    visibility = ["//tools/bazel:__pkg__"],
     identifier = "xtensa-esp-elf-gcc-15.2-esp32s3",
-    tool_prefix = "../../external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
+    tool_prefix = "external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
     c_flags = [
@@ -727,4 +726,50 @@ genrule(
     tools = [":esp32s3_esptool"],
     outs = ["esp32s3_nano_esp32_flash.bin"],
     cmd = "$(location :esp32s3_esptool) --chip esp32s3 merge-bin -o $(RULEDIR)/esp32s3_nano_esp32_flash.bin --pad-to-size 16MB --flash-mode keep --flash-freq keep --flash-size keep 0x0 $(location :esp32s3_nano_bootloader_image) 0x8000 $(location :esp32s3_nano_partition_table) 0xe000 $(location @arduino_esp32_core//:boot_app0) 0xf70000 $(location @arduino_esp32_core//:nano_recovery_firmware) 0x10000 $(location :esp32s3_firmware_nano_esp32_image)",
+)
+
+# Register the MCU toolchains from the root package so tool_path values are
+# normalized against the execution root (external/...), not tools/bazel/.
+cc_toolchain(
+    name = "samd21_cc_toolchain",
+    toolchain_config = ":samd21_config",
+    all_files = "@arm_none_eabi_gcc//:all_files",
+    ar_files = "@arm_none_eabi_gcc//:all_files",
+    compiler_files = "@arm_none_eabi_gcc//:all_files",
+    dwp_files = "@arm_none_eabi_gcc//:all_files",
+    linker_files = "@arm_none_eabi_gcc//:all_files",
+    objcopy_files = "@arm_none_eabi_gcc//:all_files",
+    strip_files = "@arm_none_eabi_gcc//:all_files",
+    supports_param_files = True,
+)
+
+toolchain(
+    name = "samd21_cc_toolchain_registration",
+    visibility = ["//visibility:public"],
+    toolchain = ":samd21_cc_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+    target_compatible_with = ["@platforms//cpu:arm", "@platforms//os:none", "//platforms:samd21"],
+    exec_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
+)
+
+cc_toolchain(
+    name = "esp32s3_cc_toolchain",
+    toolchain_config = ":esp32s3_config",
+    all_files = ":esp32s3_toolchain_files",
+    ar_files = "@xtensa_esp_elf_gcc//:all_files",
+    compiler_files = ":esp32s3_toolchain_files",
+    dwp_files = "@xtensa_esp_elf_gcc//:all_files",
+    linker_files = ":esp32s3_toolchain_files",
+    objcopy_files = "@xtensa_esp_elf_gcc//:all_files",
+    strip_files = "@xtensa_esp_elf_gcc//:all_files",
+    supports_param_files = True,
+)
+
+toolchain(
+    name = "esp32s3_cc_toolchain_registration",
+    visibility = ["//visibility:public"],
+    toolchain = ":esp32s3_cc_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+    target_compatible_with = ["//platforms:esp32s3", "//platforms:xtensa_lx7", "@platforms//os:none"],
+    exec_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
 )
