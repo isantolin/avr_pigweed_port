@@ -49,15 +49,6 @@ BACKENDS = {
     "pw_assert_avr", "pw_chrono_avr", "pw_log_avr", "pw_metric_avr",
     "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr",
 }
-OWNED = {
-    "src/PigweedAVR.h", "src/arduino_stream.h", "src/avr_uart_stream.h",
-    "src/cxx_abi_stubs.cpp",
-    "tests/arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
-    "tests/arduino_metric_export_probe/arduino_metric_export_probe.ino",
-    "tests/arduino_vector_export_probe.cpp", "tests/pw_rpc_upstream_probe.cpp",
-    "tests/pw_transfer_production_api_probe.cpp",
-    "tests/pw_transfer_upstream_probe.cpp", "tools/ci/arduino_export_probe.cpp",
-}
 DYNAMIC = (
     ("<vector>", re.compile(r"#\s*include\s*<vector>")),
     ("<string>", re.compile(r"#\s*include\s*<string>")),
@@ -205,9 +196,6 @@ def package_inputs(entries, output):
                 stage_file(staged, "PigweedAVR/src/" + include, source_file, 1, entry["short_path"])
 
         elif workspace == "":
-            if value == "library.properties":
-                stage_file(staged, "PigweedAVR/library.properties", source_file, 40, entry["short_path"])
-                continue
             first = value.partition("/")[0]
             if first in BACKENDS:
                 if "/_virtual_includes/" in "/" + value:
@@ -221,9 +209,16 @@ def package_inputs(entries, output):
                 elif "/src/" in "/" + value and suffix in {".c", ".cc", ".cpp"}:
                     stage_file(staged, "PigweedAVR/src/" + source_file.name, source_file, 30, entry["short_path"])
                 continue
-            if value.startswith("src/"):
-                name = value.split("/", 1)[1]
-                if name in {"PigweedAVR.h", "arduino_stream.h", "avr_uart_stream.h", "cxx_abi_stubs.cpp"}:
+            if entry.get("export", False):
+                if value == "library.properties":
+                    stage_file(staged, "PigweedAVR/library.properties", source_file, 40, entry["short_path"])
+                elif value == "arduino/Nanopb/library.properties":
+                    stage_file(staged, "Nanopb/library.properties", source_file, 40, entry["short_path"])
+                elif value.startswith("examples/Atmega2560Rpc/"):
+                    relative_example = value[len("examples/Atmega2560Rpc/"):]
+                    stage_file(staged, "PigweedAVR/examples/Atmega2560Rpc/" + relative_example, source_file, 40, entry["short_path"])
+                elif value.startswith("src/"):
+                    name = value.split("/", 1)[1]
                     stage_file(staged, "PigweedAVR/src/" + name, source_file, 40, entry["short_path"])
 
     if "PigweedAVR/library.properties" not in staged:
@@ -234,63 +229,19 @@ def package_inputs(entries, output):
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source_file, destination)
 
-    nanopb = output / "Nanopb"
-    nanopb.mkdir(parents=True, exist_ok=True)
-    (nanopb / "library.properties").write_text(
-        "name=Nanopb\nversion=0.4.9.3\nauthor=nanopb\nmaintainer=nanopb\n"
-        "sentence=Zero-copy Protocol Buffers runtime\n"
-        "paragraph=Pinned Nanopb runtime used by Pigweed pw_rpc nanopb bindings.\n"
-        "category=Communication\narchitectures=*\nincludes=pb.h\n",
-        encoding="utf-8",
-    )
-    example_dir = output / "PigweedAVR" / "examples" / "Atmega2560Rpc"
-    example_dir.mkdir(parents=True, exist_ok=True)
-    (example_dir / "Atmega2560Rpc.ino").write_text(
-        """// ATmega2560 application: upstream Pigweed pw_rpc over HDLC/UART.
-#include <Arduino.h>
-#include <PigweedAVR.h>
-#include "avr_uart_stream.h"
-#include "pw_hdlc/rpc_channel.h"
-#include "pw_rpc/server.h"
-
-namespace {
-constexpr uint64_t kHdlcAddress = 1;
-constexpr uint32_t kRpcChannelId = 1;
-avr_port::AvrUartStream uart(115200, avr_port::UartPort::kUsart1);
-pw::hdlc::RpcChannelOutput output(uart, kHdlcAddress, "avr-rpc");
-pw::rpc::Channel channels[] = {pw::rpc::Channel::Create<kRpcChannelId>(&output)};
-pw::rpc::Server server(pw::span<pw::rpc::Channel>(channels, 1));
-std::byte decoder_storage[128]{};
-pw::hdlc::Decoder decoder{pw::ByteSpan(decoder_storage)};
-void PollUart() {
-  while (Serial1.available() > 0) {
-    const std::byte value{static_cast<uint8_t>(Serial1.read())};
-    auto frame = decoder.Process(value);
-    if (!frame.ok() || frame->address() != kHdlcAddress) continue;
-    (void)server.ProcessPacket(frame->data());
-  }
-}
-}  // namespace
-void setup() { Serial1.begin(115200); }
-void loop() { PollUart(); }
-""",
-        encoding="utf-8",
-    )
 
 
 def audit(output, entries):
     errors = []
-    for entry in entries:
-        if entry["workspace"] == "" and entry["short_path"] in OWNED:
-            text = uncomment(source(entry).read_text(encoding="utf-8", errors="ignore"))
-            for number, line in enumerate(text.splitlines(), 1):
-                for label, pattern in DYNAMIC:
-                    if pattern.search(line):
-                        errors.append(entry["short_path"] + ":" + str(number) + ": " + label)
     src = output / "PigweedAVR" / "src"
-    for path in sorted(src.rglob("*.cpp")):
+    for path in sorted(src.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in {".h", ".hh", ".hpp", ".inc", ".cpp"}:
+            continue
         text = uncomment(path.read_text(encoding="utf-8", errors="ignore"))
         for number, line in enumerate(text.splitlines(), 1):
+            for label, pattern in DYNAMIC:
+                if pattern.search(line):
+                    errors.append(str(path.relative_to(src)) + ":" + str(number) + ": " + label)
             match = HOSTED.search(line)
             if match:
                 errors.append(str(path.relative_to(src)) + ":" + str(number) + ": hosted <" + match.group(1) + ">")
@@ -333,6 +284,10 @@ def validate(output):
         raise RuntimeError("Arduino export contains .cc files: " + ", ".join(map(str, cc_files)))
     if not (output / "Nanopb" / "src" / "pb.h").is_file():
         raise FileNotFoundError("Nanopb runtime is missing from declared Bazel inputs")
+    if not (output / "Nanopb" / "library.properties").is_file():
+        raise FileNotFoundError("Nanopb Arduino metadata is missing from declared Bazel inputs")
+    if not (root / "examples" / "Atmega2560Rpc" / "Atmega2560Rpc.ino").is_file():
+        raise FileNotFoundError("ATmega2560 RPC example is missing from declared Bazel inputs")
 
 
 def main():
