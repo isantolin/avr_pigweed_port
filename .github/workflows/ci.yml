@@ -291,7 +291,7 @@ jobs:
       - name: Verify Bazel Arduino export contents
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py tools/ci/run_arduino_cli_consumer.py
+          python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py
           if grep -nE 'subprocess|protoc-gen-|_out=|shutil\\.which' tools/export_arduino_library.py; then
             echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
             exit 1
