@@ -575,3 +575,18 @@ genrule(
     outs = ["esp32s3_cxx20_compile_probe.o"],
     cmd = "$(location @xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-g++) -mlongcalls -std=gnu++20 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror -c $(location //tools/bazel:cross_compile_probe.cc) -o $@",
 )
+
+
+# These compile-only C++ targets exercise Bazel C++ toolchain resolution.
+# They intentionally do not claim complete board SDK or firmware linking.
+cc_library(
+    name = "samd21_bazel_cxx_toolchain_probe",
+    srcs = ["tools/bazel/cross_compile_probe.cc"],
+    target_compatible_with = ["//platforms:samd21"],
+)
+
+cc_library(
+    name = "esp32s3_bazel_cxx_toolchain_probe",
+    srcs = ["tools/bazel/cross_compile_probe.cc"],
+    target_compatible_with = ["//platforms:esp32s3"],
+)
