@@ -19,7 +19,12 @@ def _is_export_source(file):
     for suffix in _ALLOWED_SOURCE_SUFFIXES:
         if path.endswith(suffix):
             return True
-    return False
+
+    # libstdc++ public headers such as <array>, <algorithm>, and <vector>
+    # intentionally have no suffix. Include extensionless files only from
+    # declared include trees; do not admit arbitrary repository metadata.
+    basename = path.rsplit("/", 1)[-1]
+    return "." not in basename and "/include/" in path
 
 def _add_target_sources(target, own_files, transitive):
     if type(target) == "File":
