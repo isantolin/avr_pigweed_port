@@ -357,7 +357,9 @@ bool PumpTransfers(pw::transfer::Thread<1, 1>& transfer_thread,
       g_pump_failure_reason = 6;
       return false;
     }
+    EmitProgress('e');
     pw_chrono_avr_StepMillis(1);
+    EmitProgress('g');
     if (g_timeout_trace && i < 3) EmitProgress('z');
   }
   if (!complete) {
