@@ -101,3 +101,26 @@ TEST(CooperativeTransfer, HandlerRegistrationLifecycle) {
   EXPECT_TRUE(reg.Attach(handler, service_a, thread_a));
   EXPECT_TRUE(reg.DetachFrom(handler, service_a));
 }
+
+TEST(CooperativeTransfer, ResourceStatusLookupIsDeferredToPoll) {
+  std::array<std::byte, 64> chunk{};
+  std::array<std::byte, 64> encode{};
+  pw::transfer::Thread<1, 1> thread(chunk, encode);
+
+  bool callback_called = false;
+  thread.EnqueueResourceEvent(
+      0xCAFEU,
+      [&callback_called](pw::Status,
+                         const pw::transfer::internal::ResourceStatus& status) {
+        callback_called = true;
+        EXPECT_EQ(status.resource_id, 0xCAFEU);
+      });
+
+  // The RPC callback only queues the lookup; it must not run reentrantly
+  // inside Server::ProcessPacket.
+  EXPECT_FALSE(callback_called);
+  EXPECT_EQ(thread.PendingEventsForTest(), 1U);
+  EXPECT_TRUE(thread.Poll(1U).ok());
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(thread.PendingEventsForTest(), 0U);
+}
