@@ -558,8 +558,8 @@ cc_library(
 # board linker script. This is a real freestanding ELF, not a compiler probe.
 cc_binary(
     name = "samd21_firmware_mkrwifi1010",
-    srcs = ["//tools/bazel:samd21_firmware_main.c"],
-    deps = ["@arduino_samd_core//:samd21_startup"],
+    srcs = ["//tools/bazel:samd21_firmware_main.cpp"],
+    deps = ["@arduino_samd_core//:samd21_arduino_core"],
     additional_linker_inputs = [
         "@arduino_samd_core//:mkrwifi1010_flash_with_bootloader",
     ],
@@ -567,6 +567,12 @@ cc_binary(
         "-nostartfiles",
         "-Wl,-T,$(location @arduino_samd_core//:mkrwifi1010_flash_with_bootloader)",
         "-Wl,--gc-sections",
+        "-Wl,--start-group",
+        "-lc",
+        "-lm",
+        "-lgcc",
+        "-lnosys",
+        "-Wl,--end-group",
     ],
     target_compatible_with = ["//platforms:samd21"],
 )
