@@ -108,38 +108,33 @@ new file mode 100644
 +  bool Attach(Handler& handler,
 +              TransferService& service,
 +              TransferThread& thread) {
-+    if (service_ == &service) {
++    if (service_ == &service && handler_ == &handler && thread_ == &thread) {
 +      return true;
 +    }
-+    Detach(handler);
++    DetachRegisteredHandler();
 +    thread.WaitUntilEventIsProcessed();
 +    if (!service.RegisterHandler(handler)) {
 +      return false;
 +    }
 +    thread.WaitUntilEventIsProcessed();
 +    service_ = &service;
++    handler_ = &handler;
 +    thread_ = &thread;
 +    return true;
 +  }
 +
 +  void Detach(Handler& handler) {
-+    if (service_ == nullptr) {
++    if (handler_ != &handler) {
 +      return;
 +    }
-+    TransferService* const service = service_;
-+    TransferThread* const thread = thread_;
-+    service_ = nullptr;
-+    thread_ = nullptr;
-+    thread->WaitUntilEventIsProcessed();
-+    (void)service->UnregisterHandler(handler);
-+    thread->WaitUntilEventIsProcessed();
++    DetachRegisteredHandler();
 +  }
 +
 +  bool DetachFrom(Handler& handler, const TransferService& service) {
-+    if (service_ != &service) {
++    if (service_ != &service || handler_ != &handler) {
 +      return false;
 +    }
-+    Detach(handler);
++    DetachRegisteredHandler();
 +    return true;
 +  }
 +
@@ -150,7 +145,23 @@ new file mode 100644
 +  }
 +
 + private:
++  void DetachRegisteredHandler() {
++    if (service_ == nullptr) {
++      return;
++    }
++    TransferService* const service = service_;
++    Handler* const handler = handler_;
++    TransferThread* const thread = thread_;
++    service_ = nullptr;
++    handler_ = nullptr;
++    thread_ = nullptr;
++    thread->WaitUntilEventIsProcessed();
++    (void)service->UnregisterHandler(*handler);
++    thread->WaitUntilEventIsProcessed();
++  }
++
 +  TransferService* service_ = nullptr;
++  Handler* handler_ = nullptr;
 +  TransferThread* thread_ = nullptr;
 +};
 +
