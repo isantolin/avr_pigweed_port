@@ -1,8 +1,7 @@
 """Bazel repository rule exporting the AVR cooperative upstream pw_transfer.
 
-The rule exports the cooperative-patched upstream pw_transfer sources from the
-single pinned Pigweed checkout as a public cc_library. The compatibility patch
-is applied once to the submodule before Bazel resolves this repository rule.
+The rule reads the canonical @pigweed Bzlmod repository. It does not inspect or
+copy from a second Pigweed checkout, and it never applies source patches itself.
 """
 
 _PW_TRANSFER_SOURCES = [
@@ -105,19 +104,21 @@ def _copy_tree(rctx, src, dest):
 
 def _avr_pigweed_transfer_impl(rctx):
     workspace_root = rctx.path(Label("@@//:MODULE.bazel")).dirname
-    pigweed_root = workspace_root.get_child("third_party/pigweed")
     port_root = workspace_root.get_child("third_party/avr_pigweed_port")
     if not port_root.exists:
         port_root = workspace_root
-    upstream_transfer = pigweed_root.get_child("pw_transfer")
-    if not upstream_transfer.exists:
-        fail("third_party/pigweed is not checked out; initialize the Pigweed submodule.")
 
-    # apply_pigweed_patches.py modifies this single pinned checkout before
-    # Bzlmod resolves the repository rule. Never apply the same patch twice.
-    context_source = rctx.read(upstream_transfer.get_child("context.cc"))
+    # Read the exact source file selected by Bzlmod. This guarantees that the
+    # AVR cooperative variant and every other Pigweed target use one resolved
+    # repository and one pinned revision.
+    upstream_context = rctx.path(Label("@pigweed//pw_transfer:context.cc"))
+    upstream_transfer = upstream_context.dirname
+    if not upstream_context.exists:
+        fail("@pigweed//pw_transfer:context.cc is not available from Bzlmod.")
+
+    context_source = rctx.read(upstream_context)
     if "last_chunk_sent_ == Chunk::Type::kStartAck" not in context_source:
-        fail("Run tools/ci/apply_pigweed_patches.py before building AVR pw_transfer.")
+        fail("The resolved @pigweed pw_transfer source is missing the reviewed AVR patch.")
 
     for name in _PW_TRANSFER_SOURCES:
         rctx.file("pw_transfer/" + name, rctx.read(upstream_transfer.get_child(name)))
