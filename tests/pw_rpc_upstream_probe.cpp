@@ -176,15 +176,68 @@ class ProbeService final
   bool bidi_server_received_ = false;
 };
 
+class HdlcFrameQueue final {
+ public:
+  pw::Status Enqueue(pw::ConstByteSpan packet) {
+    if (size_ == kCapacity || packet.size() > kHdlcDecoderBufferSize) {
+      return pw::Status::ResourceExhausted();
+    }
+    Frame& frame = frames_[tail_];
+    frame.size = static_cast<uint8_t>(packet.size());
+    std::memcpy(frame.data.data(), packet.data(), packet.size());
+    tail_ = static_cast<uint8_t>((tail_ + 1U) % kCapacity);
+    ++size_;
+    return pw::OkStatus();
+  }
+
+  pw::Status DeliverToServer(pw::rpc::Server& server) {
+    while (size_ != 0U) {
+      Frame& frame = frames_[head_];
+      const pw::Status status = server.ProcessPacket(
+          pw::ConstByteSpan(frame.data.data(), frame.size));
+      if (!status.ok()) return status;
+      Pop();
+    }
+    return pw::OkStatus();
+  }
+
+  pw::Status DeliverToClient(pw::rpc::Client& client) {
+    while (size_ != 0U) {
+      Frame& frame = frames_[head_];
+      const pw::Status status = client.ProcessPacket(
+          pw::ConstByteSpan(frame.data.data(), frame.size));
+      if (!status.ok()) return status;
+      Pop();
+    }
+    return pw::OkStatus();
+  }
+
+  bool empty() const { return size_ == 0U; }
+
+ private:
+  struct Frame {
+    std::array<std::byte, kHdlcDecoderBufferSize> data{};
+    uint8_t size = 0U;
+  };
+
+  void Pop() {
+    head_ = static_cast<uint8_t>((head_ + 1U) % kCapacity);
+    --size_;
+  }
+
+  static constexpr uint8_t kCapacity = 4U;
+  std::array<Frame, kCapacity> frames_{};
+  uint8_t head_ = 0U;
+  uint8_t tail_ = 0U;
+  uint8_t size_ = 0U;
+};
+
 class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
  public:
-  explicit HdlcLoopbackWriter(pw::rpc::Server& server)
-      : server_(&server), decoder_(pw::ByteSpan(decoder_storage_.data(), decoder_storage_.size())) {}
-
-  HdlcLoopbackWriter()
-      : decoder_(pw::ByteSpan(decoder_storage_.data(), decoder_storage_.size())) {}
-
-  void set_client(pw::rpc::Client& client) { client_ = &client; }
+  explicit HdlcLoopbackWriter(HdlcFrameQueue& queue)
+      : queue_(queue),
+        decoder_(pw::ByteSpan(decoder_storage_.data(),
+                              decoder_storage_.size())) {}
 
  private:
   pw::Status DoWrite(pw::ConstByteSpan data) override {
@@ -193,28 +246,40 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
       if (frame.status() == pw::Status::Unavailable()) continue;
       if (!frame.ok()) return frame.status();
       if (frame->address() != kHdlcAddress) continue;
-      if (server_ != nullptr) {
-        EmitProgress('s');
-        pw::Status status = server_->ProcessPacket(frame->data());
-        EmitProgress('S');
-        if (!status.ok()) return status;
-      } else if (client_ != nullptr) {
-        EmitProgress('c');
-        pw::Status status = client_->ProcessPacket(frame->data());
-        EmitProgress('C');
-        if (!status.ok()) return status;
-      } else {
-        return pw::Status::FailedPrecondition();
-      }
+      const pw::Status status = queue_.Enqueue(frame->data());
+      if (!status.ok()) return status;
     }
     return pw::OkStatus();
   }
 
-  pw::rpc::Server* server_ = nullptr;
-  pw::rpc::Client* client_ = nullptr;
+  HdlcFrameQueue& queue_;
   std::array<std::byte, kHdlcDecoderBufferSize> decoder_storage_{};
   pw::hdlc::Decoder decoder_;
 };
+
+bool PumpRpc(HdlcFrameQueue& client_to_server_queue,
+             pw::rpc::Server& server,
+             HdlcFrameQueue& server_to_client_queue,
+             pw::rpc::Client& client) {
+  for (size_t i = 0; i < 32U; ++i) {
+    EmitProgress('s');
+    const pw::Status server_status =
+        client_to_server_queue.DeliverToServer(server);
+    EmitProgress('S');
+    if (!server_status.ok()) return false;
+
+    EmitProgress('c');
+    const pw::Status client_status =
+        server_to_client_queue.DeliverToClient(client);
+    EmitProgress('C');
+    if (!client_status.ok()) return false;
+
+    if (client_to_server_queue.empty() && server_to_client_queue.empty()) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 int main() {
@@ -222,9 +287,10 @@ int main() {
   EmitProgress('0');
   uint8_t failure_code = 0;
 
-  // Static storage keeps the nested client -> HDLC -> server -> HDLC ->
-  // client dispatch stack within the SRAM budget of ATmega328P.
-  static HdlcLoopbackWriter server_to_client_writer;
+  // Static bounded queues keep RPC dispatch non-reentrant on the AVR stack.
+  static HdlcFrameQueue client_to_server_queue;
+  static HdlcFrameQueue server_to_client_queue;
+  static HdlcLoopbackWriter server_to_client_writer(server_to_client_queue);
   static pw::hdlc::RpcChannelOutput server_output(
       server_to_client_writer, kHdlcAddress, "avr-server-hdlc");
   static std::array<pw::rpc::Channel, 1> server_channels = {{
@@ -247,14 +313,13 @@ int main() {
   server.RegisterService(metric_service);
   EmitProgress('2');
 
-  static HdlcLoopbackWriter client_to_server_writer(server);
+  static HdlcLoopbackWriter client_to_server_writer(client_to_server_queue);
   static pw::hdlc::RpcChannelOutput client_output(
       client_to_server_writer, kHdlcAddress, "avr-client-hdlc");
   static std::array<pw::rpc::Channel, 1> client_channels = {{
       pw::rpc::Channel::Create<kRpcChannelId>(&client_output)}};
   static pw::rpc::Client client(pw::span<pw::rpc::Channel>(
       client_channels.data(), client_channels.size()));
-  server_to_client_writer.set_client(client);
 
   using RawProbeClient = ::avr::port::rpc::pw_rpc::raw::RpcProbe::Client;
   static RawProbeClient raw_client(client, kRpcChannelId);
@@ -265,6 +330,8 @@ int main() {
   EmitProgress('3');
   auto unary_call = raw_client.Unary(pw::ConstByteSpan(request.data(), request.size()), OnUnaryResponse);
   (void)unary_call;
+  if (!PumpRpc(client_to_server_queue, server, server_to_client_queue, client) &&
+      failure_code == 0) failure_code = 30;
   EmitProgress('4');
   if (!service.unary_called()) failure_code = 1;
   if (failure_code == 0 &&
@@ -279,7 +346,11 @@ int main() {
   EmitProgress('5');
   auto bidi_call = raw_client.Bidi();
   bidi_call.set_on_next(OnBidiResponse);
+  if (!PumpRpc(client_to_server_queue, server, server_to_client_queue, client) &&
+      failure_code == 0) failure_code = 31;
   if (!bidi_call.Write(pw::ConstByteSpan(request.data(), request.size())).ok() && failure_code == 0) failure_code = 4;
+  if (!PumpRpc(client_to_server_queue, server, server_to_client_queue, client) &&
+      failure_code == 0) failure_code = 32;
   if (!service.bidi_server_received() && failure_code == 0) failure_code = 5;
   if (!bidi_server_write_ok && failure_code == 0) failure_code = 6;
   if (!bidi_response_called && failure_code == 0) failure_code = 7;
@@ -294,6 +365,8 @@ int main() {
   auto walk_call = metric_client.Walk(
       pw::ConstByteSpan(), OnMetricWalkCompleted);
   (void)walk_call;
+  if (!PumpRpc(client_to_server_queue, server, server_to_client_queue, client) &&
+      failure_code == 0) failure_code = 33;
   EmitProgress('7');
   if (failure_code == 0 && !metric_walk_completed) failure_code = 20;
   if (failure_code == 0 && !metric_walk_status_ok) failure_code = 21;
@@ -303,6 +376,8 @@ int main() {
   auto get_call = metric_client.Get(
       pw::ConstByteSpan(), OnMetricGetNext, OnMetricGetCompleted);
   (void)get_call;
+  if (!PumpRpc(client_to_server_queue, server, server_to_client_queue, client) &&
+      failure_code == 0) failure_code = 34;
   EmitProgress('8');
   if (failure_code == 0 && !metric_get_received) failure_code = 24;
   if (failure_code == 0 && !metric_get_completed) failure_code = 25;
