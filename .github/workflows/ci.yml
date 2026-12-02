@@ -94,6 +94,11 @@ jobs:
         run: |
           bazel test --platforms=//:host_cooperative //tests/host:all --test_output=errors
 
+      - name: Test AVR stack call-graph analysis
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel test //tools:avr_stack_usage_analysis_test --test_output=errors
+
       - name: Audit exact pinned Pigweed RPC and transfer sources
         id: audit-pigweed
         run: |
