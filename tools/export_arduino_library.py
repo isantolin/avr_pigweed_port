@@ -231,11 +231,11 @@ def package_inputs(entries, output):
 
 
 
-def audit(output, entries):
+def audit(output):
     errors = []
     src = output / "PigweedAVR" / "src"
     for path in sorted(src.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in {".h", ".hh", ".hpp", ".inc", ".cpp"}:
+        if not path.is_file() or path.suffix.lower() not in {".c", ".h", ".hh", ".hpp", ".inc", ".tcc", ".cpp"}:
             continue
         text = uncomment(path.read_text(encoding="utf-8", errors="ignore"))
         for number, line in enumerate(text.splitlines(), 1):
@@ -301,7 +301,7 @@ def main():
     args.destination.mkdir(parents=True, exist_ok=True)
     package_inputs(entries, args.destination)
     validate(args.destination)
-    audit(args.destination, entries)
+    audit(args.destination)
     print("Packaged " + str(len(entries)) + " Bazel-declared inputs")
 
 
