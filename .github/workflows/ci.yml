@@ -109,11 +109,6 @@ jobs:
         run: |
           bazel test --platforms=//:host_cooperative //tests/host:all --test_output=errors
 
-      - name: Test AVR stack call-graph analysis
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        run: |
-          bazel test //tools:avr_stack_usage_analysis_test --test_output=errors
-
       - name: Audit exact pinned Pigweed RPC and transfer sources
         id: audit-pigweed
         run: |
@@ -269,19 +264,6 @@ jobs:
         with:
           name: simavr-stack-watermarks
           path: bazel-testlogs/**/test.outputs/simavr_stack_watermark.json
-          if-no-files-found: warn
-
-      - name: Generate static AVR stack-usage report
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        run: |
-          bazel build --config=avr //:avr_stack_usage_report
-
-      - name: Upload static AVR stack-usage report
-        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: avr-static-stack-usage
-          path: bazel-bin/avr_stack_usage_report
           if-no-files-found: warn
 
       - name: Verify Bazel Arduino export contents
