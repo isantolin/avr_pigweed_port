@@ -4,3 +4,8 @@ dist/
 .venv/
 __pycache__/
 *.pyc
+/bazel-*
+.vscode/
+tools/bazel/avr_libstdcpp_module/gcc15/
+tools/bazel/avr_libstdcpp_module/include/
+tools/bazel/avr_libstdcpp_module/examples/

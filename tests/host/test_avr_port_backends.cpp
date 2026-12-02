@@ -61,8 +61,9 @@ DECLARE_ATOMIC_SHIM(2, uint16_t)
 DECLARE_ATOMIC_SHIM(4, uint32_t)
 #undef DECLARE_ATOMIC_SHIM
 
-bool __atomic_test_and_set(volatile void*, int);
-void __atomic_clear(volatile void*, int);
+bool pw_avr_atomic_test_and_set(volatile void*, int)
+    __asm__("__atomic_test_and_set");
+void pw_avr_atomic_clear(volatile void*, int) __asm__("__atomic_clear");
 }  // extern "C"
 
 template <typename T>
@@ -324,11 +325,11 @@ int main() {
         __atomic_xor_fetch_4, __atomic_compare_exchange_4);
 
     volatile uint8_t flag_cell = 0U;
-    assert(!__atomic_test_and_set(&flag_cell, 0));
+    assert(!pw_avr_atomic_test_and_set(&flag_cell, 0));
     assert(flag_cell == 1U);
-    assert(__atomic_test_and_set(&flag_cell, 0));
+    assert(pw_avr_atomic_test_and_set(&flag_cell, 0));
     assert(flag_cell == 1U);
-    __atomic_clear(&flag_cell, 0);
+    pw_avr_atomic_clear(&flag_cell, 0);
     assert(flag_cell == 0U);
   }
 
