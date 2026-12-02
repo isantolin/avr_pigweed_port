@@ -12,6 +12,7 @@ mcu_cc_toolchain_config(
     tool_prefix = _ARM_PREFIX,
     target_system = "arm-none-eabi",
     target_cpu = "cortex-m0plus",
+    c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
     compile_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
     link_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-Wl,--gc-sections"],
 )
@@ -43,6 +44,7 @@ mcu_cc_toolchain_config(
     tool_prefix = _XTENSA_PREFIX,
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
+    c_flags = ["-mlongcalls", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
     compile_flags = ["-mlongcalls", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
     link_flags = ["-mlongcalls", "-Wl,--gc-sections"],
 )
