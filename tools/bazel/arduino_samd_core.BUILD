@@ -35,3 +35,25 @@ filegroup(
     name = "mkrwifi1010_linker_scripts",
     srcs = glob(["variants/mkrwifi1010/linker_scripts/gcc/*.ld"], allow_empty = True),
 )
+
+filegroup(
+    name = "mkrwifi1010_flash_with_bootloader",
+    srcs = ["variants/mkrwifi1010/linker_scripts/gcc/flash_with_bootloader.ld"],
+)
+
+cc_library(
+    name = "samd21_startup",
+    srcs = [
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/gcc/startup_samd21.c",
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/system_samd21.c",
+    ],
+    hdrs = glob([
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/include/**/*.h",
+        "bootloaders/mzero/Bootloader_D21/src/ASF/thirdparty/CMSIS/Include/**/*.h",
+    ]),
+    includes = [
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/include",
+        "bootloaders/mzero/Bootloader_D21/src/ASF/thirdparty/CMSIS/Include",
+    ],
+    copts = ["-D__SAMD21G18A__"],
+)
