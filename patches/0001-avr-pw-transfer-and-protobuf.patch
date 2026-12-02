@@ -1363,9 +1363,16 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
 +    callback(Status::Unavailable(), stats);
 +    return;
 +  }
++  if (!TryWaitForEventToProcess()) {
++    internal::ResourceStatus stats{};
++    callback(Status::ResourceExhausted(), stats);
++    return;
++  }
 +  resource_status_callback_ = std::move(callback);
 +  resource_status_pending_ = true;
-+  GetResourceState(resource_id);
++  next_event_.type = EventType::kGetResourceStatus;
++  next_event_.resource_status.resource_id = resource_id;
++  NotifyEvent();
 +#else
    if (!TryWaitForEventToProcess()) {
 -    internal::ResourceStatus stats;
