@@ -32,7 +32,7 @@ cc_test(
     ],
 )
 
-cc_test(
+pw_cc_test(
     name = "pw_log_avr_level_filter_test",
     srcs = [
         "test_pw_log_avr.cpp",
