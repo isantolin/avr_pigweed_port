@@ -41,8 +41,13 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def read_until(stream: object, marker: bytes, timeout: float) -> bytes:
-    """Read a pw_emu UART channel until its pass marker or timeout."""
+def read_until(
+    stream: object,
+    marker: bytes,
+    timeout: float,
+    connector: SimavrConnector,
+) -> bytes:
+    """Read UART until its pass marker, timeout, or simulator exit."""
     output = bytearray()
     deadline = time.monotonic() + timeout
     while marker not in output and time.monotonic() < deadline:
@@ -52,6 +57,8 @@ def read_until(stream: object, marker: bytes, timeout: float) -> bytes:
             chunk = b""
         if chunk:
             output.extend(chunk)
+        elif not connector.running():
+            break
         else:
             time.sleep(0.01)
     return bytes(output)
@@ -140,7 +147,12 @@ def main() -> int:
             with emu.get_channel_stream("uart0", timeout=0.1) as uart:
                 emu.cont()
                 output.extend(
-                    read_until(uart, args.expected_marker.encode("utf-8"), args.timeout)
+                    read_until(
+                        uart,
+                        args.expected_marker.encode("utf-8"),
+                        args.timeout,
+                        connector,
+                    )
                 )
         except Exception as exc:
             print(f"ERROR: pw_emu SimAVR execution failed: {exc}", file=sys.stderr)
