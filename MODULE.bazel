@@ -69,18 +69,10 @@ git_repository = use_repo_rule(
     "git_repository",
 )
 
-# Pin Arduino CLI and ArduinoCore-avr as declared Bazel repositories.
-http_archive = use_repo_rule(
-    "@bazel_tools//tools/build_defs/repo:http.bzl",
-    "http_archive",
-)
-http_archive(
-    name = "arduino_cli",
-    urls = [
-        "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz",
-    ],
-    sha256 = "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250",
-    build_file = "//tools/bazel:arduino_cli.BUILD",
+# Pin ArduinoCore-avr as a declared Bazel source repository.
+git_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:git.bzl",
+    "git_repository",
 )
 git_repository(
     name = "arduino_avr_core",
