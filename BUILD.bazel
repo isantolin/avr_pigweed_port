@@ -47,7 +47,7 @@ config_setting(
 cc_library(
     name = "avr_tokenizer_linker_script",
     additional_linker_inputs = ["//tools:ci/avr_tokenizer_sections.ld"],
-    linkopts = ["-Wl,-T,$(location tools/ci/avr_tokenizer_sections.ld)"],
+    linkopts = ["-Wl,-T,$(location //tools:ci/avr_tokenizer_sections.ld)"],
     target_compatible_with = ["@avr//avr/platform:cpu_avr"],
 )
 
