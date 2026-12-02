@@ -50,6 +50,13 @@ jobs:
         run: |
           bazel mod deps --lockfile_mode=error
           bazel build \
+            @arduino_samd_core//:core_sources \
+            @arduino_samd_core//:core_headers \
+            @arduino_samd_core//:startup_sources \
+            @arduino_samd_core//:mkrwifi1010_linker_scripts \
+            @arduino_esp32_core//:core_sources \
+            @arduino_esp32_core//:core_headers \
+            @esp32s3_sdk_libraries//:all_files \
             //:samd21_toolchain_smoke \
             //:esp32s3_toolchain_smoke \
             //:samd21_cxx20_compile_probe \
