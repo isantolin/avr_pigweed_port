@@ -3,13 +3,13 @@ module(
     version = "0.1.0",
 )
 
-bazel_dep(name = "pigweed", version = "0.0.1")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 bazel_dep(name = "rules_python", version = "2.4.6")
 bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")
 bazel_dep(name = "avr_libstdcpp", version = "0.1.0")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "protobuf", version = "36.2", repo_name = "com_google_protobuf")
+bazel_dep(name = "nanopb", version = "0.4.9")
 bazel_dep(name = "elfutils", version = "0.195")
 
 git_override(
@@ -18,15 +18,9 @@ git_override(
     commit = "93550bb52a6216a7396d0a168a42b3a88223d811",
 )
 
-# Host toolchain required by the upstream-Pigweed integration tests in this module.
-register_toolchains(
-    "@pigweed//pw_toolchain/host_clang:host_cc_toolchain_linux",
-    dev_dependency = True,
-)
-
-# Resolve one immutable upstream Pigweed tree through Bzlmod. All AVR
-# adaptations are reviewed patches applied to this repository during resolution;
-# no pre-patched submodule or second Pigweed checkout participates in the build.
+# Pigweed remains a real Bzlmod module so its transitive repository mapping
+# is resolved by Bazel. The port owns the patches at this sole dependency.
+bazel_dep(name = "pigweed", version = "0.0.1")
 git_override(
     module_name = "pigweed",
     remote = "https://pigweed.googlesource.com/pigweed/pigweed.git",
@@ -34,10 +28,17 @@ git_override(
     patches = [
         "//patches:0000-avr-libstdcpp-headers.patch",
         "//patches:0001-avr-pw-transfer-and-protobuf.patch",
-        "//patches:0002-avr-module-and-vsnprintf.patch",
+        "//patches:0002-avr-bzlmod-repository-mapping.patch",
         "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
+        "//patches:0004-avr-pw-string-vsnprintf.patch",
     ],
     patch_strip = 1,
+)
+
+# Host toolchain required by the upstream-Pigweed integration tests in this module.
+register_toolchains(
+    "@pigweed//pw_toolchain/host_clang:host_cc_toolchain_linux",
+    dev_dependency = True,
 )
 
 # Expose the pinned AVR libstdc++ as a Bzlmod dependency to Pigweed itself.
