@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# Emit a reproducible Bazel-oriented source audit for the pinned Pigweed gitlink.
+# Emit a reproducible source audit from the single Bzlmod-resolved Pigweed tree.
 set -euo pipefail
-if [[ -z "${PIGWEED_ROOT:-}" || ! -d "${PIGWEED_ROOT}" ]]; then
-  echo "PIGWEED_ROOT must point to the @pigweed repository resolved by Bzlmod." >&2
+
+# Derive the repository path from Bazel itself so the audit cannot silently
+# fall back to a developer checkout or a second Pigweed source tree.
+if [[ -z "${PIGWEED_ROOT:-}" ]]; then
+  OUTPUT_BASE="$(bazel info output_base)"
+  PIGWEED_ROOT="${OUTPUT_BASE%/}/external/pigweed+"
+fi
+if [[ ! -d "${PIGWEED_ROOT}" || ! -f "${PIGWEED_ROOT}/pw_transfer/context.cc" ]]; then
+  echo "Could not locate the Bzlmod-resolved @pigweed repository at: ${PIGWEED_ROOT}" >&2
   exit 1
 fi
 PW_ROOT="${PIGWEED_ROOT}"
