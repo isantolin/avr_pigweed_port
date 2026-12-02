@@ -72,7 +72,6 @@ mcu_cc_toolchain_config(
 
 filegroup(
     name = "esp32s3_toolchain_files",
-    visibility = ["//tools/bazel:__pkg__"],
     srcs = [
         "@xtensa_esp_elf_gcc//:all_files",
         "@esp32s3_sdk_libraries//:all_files",
