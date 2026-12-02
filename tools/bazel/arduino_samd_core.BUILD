@@ -49,6 +49,7 @@ cc_library(
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/gcc/startup_samd21.c",
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/system_samd21.c",
     ],
+    alwayslink = True,
     hdrs = glob([
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/include/**/*.h",
         "bootloaders/mzero/Bootloader_D21/src/ASF/thirdparty/CMSIS/Include/**/*.h",
