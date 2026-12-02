@@ -9,7 +9,6 @@ load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest")
 exports_files([
     "pigweed.json",
     "src/avr_uart_stream.h",
-    "tools/ci/avr_tokenizer_sections.ld",
 ])
 
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
@@ -47,7 +46,7 @@ config_setting(
 # without consuming AVR Flash or SRAM.
 cc_library(
     name = "avr_tokenizer_linker_script",
-    additional_linker_inputs = ["tools/ci/avr_tokenizer_sections.ld"],
+    additional_linker_inputs = ["//tools:ci/avr_tokenizer_sections.ld"],
     linkopts = ["-Wl,-T,$(location tools/ci/avr_tokenizer_sections.ld)"],
     target_compatible_with = ["@avr//avr/platform:cpu_avr"],
 )
@@ -212,8 +211,8 @@ avr_firmware_runfile(
 
 pw_py_test(
     name = "pw_transfer_production_api_probe_simavr_test",
-    srcs = ["tools/ci/run_simavr_probe_test.py"],
-    main = "tools/ci/run_simavr_probe_test.py",
+    srcs = ["//tools:ci/run_simavr_probe_test.py"],
+    main = "//tools:ci/run_simavr_probe_test.py",
     data = [
         ":pw_transfer_production_api_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
@@ -305,8 +304,8 @@ avr_firmware_runfile(
 
 pw_py_test(
     name = "pw_rpc_upstream_probe_simavr_test",
-    srcs = ["tools/ci/run_simavr_probe_test.py"],
-    main = "tools/ci/run_simavr_probe_test.py",
+    srcs = ["//tools:ci/run_simavr_probe_test.py"],
+    main = "//tools:ci/run_simavr_probe_test.py",
     data = [
         ":pw_rpc_upstream_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
@@ -322,8 +321,8 @@ pw_py_test(
 
 pw_py_test(
     name = "pw_transfer_upstream_probe_simavr_test",
-    srcs = ["tools/ci/run_simavr_probe_test.py"],
-    main = "tools/ci/run_simavr_probe_test.py",
+    srcs = ["//tools:ci/run_simavr_probe_test.py"],
+    main = "//tools:ci/run_simavr_probe_test.py",
     data = [
         ":pw_transfer_upstream_probe_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
@@ -340,8 +339,8 @@ pw_py_test(
 
 pw_py_test(
     name = "test_runner_simavr_test",
-    srcs = ["tools/ci/run_simavr_probe_test.py"],
-    main = "tools/ci/run_simavr_probe_test.py",
+    srcs = ["//tools:ci/run_simavr_probe_test.py"],
+    main = "//tools:ci/run_simavr_probe_test.py",
     data = [
         ":test_runner_mega2560_runfile",
         "//tools/pw_emu_avr:simavr_pty_runner",
@@ -358,8 +357,8 @@ pw_py_test(
 # ELF memory reports are Bazel outputs generated from the exact ELF artifacts.
 py_binary(
     name = "avr_elf_report",
-    srcs = ["tools/ci/avr_elf_report.py"],
-    main = "tools/ci/avr_elf_report.py",
+    srcs = ["//tools:ci/avr_elf_report.py"],
+    main = "//tools:ci/avr_elf_report.py",
 )
 
 genrule(

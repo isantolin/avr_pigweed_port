@@ -2,4 +2,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "ci/arduino_export_probe.cpp",
+    "ci/avr_tokenizer_sections.ld",
+    "ci/run_simavr_probe_test.py",
+    "ci/avr_elf_report.py",
 ])
