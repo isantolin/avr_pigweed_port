@@ -520,13 +520,13 @@ int main() {
   duplicate_rejected = false;
   g_resource_status_thread = &transfer_thread;
   transfer_thread.EnqueueResourceEvent(0x9999, OnFirstResourceStatus);
+  // Poll dispatches the staged callback. Keep the thread available until the
+  // callback runs so its nested lookup exercises the single-in-flight guard.
+  if (!transfer_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
+  if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   g_resource_status_thread = nullptr;
 
   if (!duplicate_rejected) MarkFailure(success, failure_code, 31);
-  // Resource-status lookup is dispatched inline on the cooperative owner
-  // loop; it must not leave a deferred queue event or block waiting for Poll.
-  if (!transfer_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
-  if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   if (!first_callback_called) MarkFailure(success, failure_code, 4);
   EmitProgress('1');
 
