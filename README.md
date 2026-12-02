@@ -200,3 +200,25 @@ See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage
 The port's CI validates both CRC32 configurations and runs the full module test suite on the ATmega2560 minimum application target. Upstream RPC and transfer runtime probes run on ATmega2560; CI also checks the Arduino Mega 2560 export syntax and export contents.
 
 Full application-level UART/HDLC interoperability and final-device memory/stack measurements remain separate hardware-validation gates. The isolated probes do not claim to validate a complete downstream application.
+
+## SAMD21 and ESP32-S3 migration (in progress)
+
+The multi-architecture branch introduces explicit Bazel hardware platforms for
+`//:samd21` (ATSAMD21G18A / Cortex-M0+) and `//:esp32s3` (Xtensa LX7), while
+retaining `//:atmega2560` as the existing supported AVR target.
+
+The first cross-compiler dependencies are now pinned and fetched by Bazel:
+
+- SAMD21: Arm GNU Toolchain 13.2.Rel1 (`arm-none-eabi`, GCC 13.2), with
+  SHA-256 verification.
+- ESP32-S3: Espressif `xtensa-esp-elf` 15.2.0_20251204, with the vendor-published
+  SHA-256 verification.
+
+`//:samd21_toolchain_smoke` and `//:esp32s3_toolchain_smoke` execute the
+respective compiler from Bazel actions. These are dependency/tool-execution
+checks only. The two architectures are **not yet supported firmware targets**:
+the registered Bazel C/C++ toolchain configurations, pinned board SDK/core
+source closures, startup objects, linker scripts, runtime libraries,
+architecture-specific Pigweed backends, and real firmware link tests remain
+to be implemented and validated. No Arduino CLI or CMake build is accepted as
+a substitute for those Bazel targets.
