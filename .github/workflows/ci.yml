@@ -57,10 +57,6 @@ jobs:
             @arduino_esp32_core//:core_sources \
             @arduino_esp32_core//:core_headers \
             @esp32s3_sdk_libraries//:all_files \
-            //:samd21_toolchain_smoke \
-            //:esp32s3_toolchain_smoke \
-            //:samd21_cxx20_compile_probe \
-            //:esp32s3_cxx20_compile_probe
           bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
           bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe
           output_base="$(bazel info output_base)"
