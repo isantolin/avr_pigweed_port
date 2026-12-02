@@ -521,13 +521,22 @@ int main() {
   duplicate_rejected = false;
   g_resource_status_thread = &transfer_thread;
   transfer_thread.EnqueueResourceEvent(0x9999, OnFirstResourceStatus);
+  // The cooperative event is dispatched by Poll. Keep the thread pointer
+  // valid while the first callback re-enters EnqueueResourceEvent so the
+  // in-flight resource-status guard can reject the nested lookup.
+  // A zero budget leaves the queued resource lookup pending.
+  if (transfer_thread.Poll(0) != pw::Status::Unavailable()) {
+    MarkFailure(success, failure_code, 2);
+  }
+  // Dispatch the queued lookup while the pointer is valid. The callback
+  // re-enters EnqueueResourceEvent synchronously; the in-flight guard must
+  // reject that nested request with Unavailable.
+  if (!transfer_thread.Poll(1).ok()) {
+    MarkFailure(success, failure_code, 3);
+  }
   g_resource_status_thread = nullptr;
 
   if (!duplicate_rejected) MarkFailure(success, failure_code, 31);
-  // Resource-status lookup is dispatched inline on the cooperative owner
-  // loop; it must not leave a deferred queue event or block waiting for Poll.
-  if (!transfer_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
-  if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   if (!first_callback_called) MarkFailure(success, failure_code, 4);
   EmitProgress('1');
 
