@@ -49,6 +49,7 @@ jobs:
       - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
           bazel mod deps --lockfile_mode=error
+          bazel build //:samd21_toolchain_smoke //:esp32s3_toolchain_smoke
           output_base="$(bazel info output_base)"
           pigweed_root="$output_base/external/pigweed+"
           test -s "$pigweed_root/pw_transfer/context.cc"
