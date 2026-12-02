@@ -30,6 +30,13 @@ constexpr uint64_t kHdlcAddress = 1;
 constexpr uint32_t kRpcChannelId = 1;
 constexpr size_t kHdlcDecoderBufferSize = 128;
 
+void EmitProgress(char marker) {
+  while (!(UCSR0A & (1 << UDRE0))) {}
+  UDR0 = static_cast<uint8_t>(marker);
+  while (!(UCSR0A & (1 << UDRE0))) {}
+  UDR0 = static_cast<uint8_t>('\n');
+}
+
 void EmitResult(uint8_t failure_code) {
   avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
   std::array<char, sizeof("PW_RPC_PROBE_FAIL_00\r\n")> failure_marker{
@@ -187,10 +194,14 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
       if (!frame.ok()) return frame.status();
       if (frame->address() != kHdlcAddress) continue;
       if (server_ != nullptr) {
+        EmitProgress('s');
         pw::Status status = server_->ProcessPacket(frame->data());
+        EmitProgress('S');
         if (!status.ok()) return status;
       } else if (client_ != nullptr) {
+        EmitProgress('c');
         pw::Status status = client_->ProcessPacket(frame->data());
+        EmitProgress('C');
         if (!status.ok()) return status;
       } else {
         return pw::Status::FailedPrecondition();
@@ -207,6 +218,8 @@ class HdlcLoopbackWriter final : public pw::stream::NonSeekableWriter {
 }  // namespace
 
 int main() {
+  avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
+  EmitProgress('0');
   uint8_t failure_code = 0;
 
   // Static storage keeps the nested client -> HDLC -> server -> HDLC ->
@@ -221,6 +234,7 @@ int main() {
 
   static ProbeService service;
   server.RegisterService(service);
+  EmitProgress('1');
 
   PW_METRIC_GROUP_STATIC(probe_group, "rpc_probe");
   PW_METRIC_STATIC(probe_group, probe_counter, "hits", 0u);
@@ -231,6 +245,7 @@ int main() {
   root_groups.push_front(probe_group);
   static pw::metric::MetricService metric_service(root_metrics, root_groups);
   server.RegisterService(metric_service);
+  EmitProgress('2');
 
   static HdlcLoopbackWriter client_to_server_writer(server);
   static pw::hdlc::RpcChannelOutput client_output(
@@ -247,8 +262,10 @@ int main() {
   const std::array<std::byte, 3> request = {
       std::byte{0x11}, std::byte{0x22}, std::byte{0x33}};
   expected_request = request;
+  EmitProgress('3');
   auto unary_call = raw_client.Unary(pw::ConstByteSpan(request.data(), request.size()), OnUnaryResponse);
   (void)unary_call;
+  EmitProgress('4');
   if (!service.unary_called()) failure_code = 1;
   if (failure_code == 0 &&
       service.unary_request_size() != request.size()) failure_code = static_cast<uint8_t>(10U + service.unary_request_size());
@@ -259,6 +276,7 @@ int main() {
       (unary_response_first != static_cast<uint8_t>(request[0]) ||
        unary_response_last != static_cast<uint8_t>(request[2]))) failure_code = 9;
 
+  EmitProgress('5');
   auto bidi_call = raw_client.Bidi();
   bidi_call.set_on_next(OnBidiResponse);
   if (!bidi_call.Write(pw::ConstByteSpan(request.data(), request.size())).ok() && failure_code == 0) failure_code = 4;
@@ -268,6 +286,7 @@ int main() {
   if (bidi_response_size != request.size() && failure_code == 0) failure_code = 8;
   if (bidi_response_middle != static_cast<uint8_t>(request[1]) &&
       failure_code == 0) failure_code = 9;
+  EmitProgress('6');
 
   // Verify upstream pw::metric::MetricService::Walk and ::Get over HDLC/pw_rpc.
   using RawMetricClient = ::pw::metric::proto::pw_rpc::raw::MetricService::Client;
@@ -275,6 +294,7 @@ int main() {
   auto walk_call = metric_client.Walk(
       pw::ConstByteSpan(), OnMetricWalkCompleted);
   (void)walk_call;
+  EmitProgress('7');
   if (failure_code == 0 && !metric_walk_completed) failure_code = 20;
   if (failure_code == 0 && !metric_walk_status_ok) failure_code = 21;
   if (failure_code == 0 && !metric_walk_done) failure_code = 22;
@@ -283,6 +303,7 @@ int main() {
   auto get_call = metric_client.Get(
       pw::ConstByteSpan(), OnMetricGetNext, OnMetricGetCompleted);
   (void)get_call;
+  EmitProgress('8');
   if (failure_code == 0 && !metric_get_received) failure_code = 24;
   if (failure_code == 0 && !metric_get_completed) failure_code = 25;
   if (failure_code == 0 && !metric_get_status_ok) failure_code = 26;
