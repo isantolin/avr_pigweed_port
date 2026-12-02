@@ -190,9 +190,12 @@ def parse_su(path):
 
 
 def analyze(nodes, edges):
+    # GCC emits a call graph per translation unit. The same cross-TU edge may
+    # therefore appear more than once; normalize before every graph operation.
+    unique_edges = sorted(set(edges))
     adjacency = {key: set() for key in nodes}
     unresolved = set()
-    for source, target in edges:
+    for source, target in unique_edges:
         if source not in nodes:
             unresolved.add((source, target, "missing caller node"))
         elif target not in nodes or nodes[target]["frame_bytes"] is None:
@@ -273,7 +276,7 @@ def analyze(nodes, edges):
         "functions_without_stack_metadata": missing,
         "complete_call_graph_upper_bound": not unresolved and not cycle_dependent and not dynamic and not missing,
         "function_count": len(nodes),
-        "edge_count": len(edges),
+        "edge_count": len(unique_edges),
     }
 
 def main():
