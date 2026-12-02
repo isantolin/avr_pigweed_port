@@ -598,18 +598,26 @@ cc_library(
     target_compatible_with = ["//platforms:esp32s3"],
 )
 
-# Minimal MKR WiFi 1010 image linked with the pinned SAMD21 startup and
-# board linker script. This is a real freestanding ELF, not a compiler probe.
+# The upstream SAMD21 startup file places its vector table in .vectors,
+# while the board linker script only retained .isr_vector. Generate the
+# board-specific script from the pinned upstream script and retain the actual
+# CMSIS vector table section.
+genrule(
+    name = "samd21_mkrwifi1010_linker_script",
+    srcs = ["@arduino_samd_core//:mkrwifi1010_flash_with_bootloader"],
+    outs = ["samd21_mkrwifi1010.ld"],
+    cmd = "sed 's/\\.isr_vector/.vectors/' $(location @arduino_samd_core//:mkrwifi1010_flash_with_bootloader) > $@",
+)
+
+# Real Arduino MKR WiFi 1010 firmware linked with the complete ArduinoCore-SAMD,
+# the SAMD21 CMSIS startup and the board's bootloader-aware memory layout.
 cc_binary(
     name = "samd21_firmware_mkrwifi1010",
     srcs = ["//tools/bazel:samd21_firmware_main.cpp"],
     deps = ["@arduino_samd_core//:samd21_arduino_core"],
-    additional_linker_inputs = [
-        "@arduino_samd_core//:mkrwifi1010_flash_with_bootloader",
-    ],
+    additional_linker_inputs = [":samd21_mkrwifi1010_linker_script"],
     linkopts = [
-        "-nostartfiles",
-        "-Wl,-T,$(location @arduino_samd_core//:mkrwifi1010_flash_with_bootloader)",
+        "-Wl,-T,$(location :samd21_mkrwifi1010_linker_script)",
         "-Wl,--gc-sections",
         "-Wl,--start-group",
         "-lc",
@@ -618,6 +626,21 @@ cc_binary(
         "-lnosys",
         "-Wl,--end-group",
     ],
+    target_compatible_with = ["//platforms:samd21"],
+)
+
+genrule(
+    name = "samd21_firmware_mkrwifi1010_artifacts",
+    srcs = [":samd21_firmware_mkrwifi1010"],
+    tools = [
+        "@arm_none_eabi_gcc//:bin/arm-none-eabi-objcopy",
+        "@arm_none_eabi_gcc//:bin/arm-none-eabi-nm",
+    ],
+    outs = [
+        "samd21_firmware_mkrwifi1010.hex",
+        "samd21_firmware_mkrwifi1010.symbols.txt",
+    ],
+    cmd = "$(location @arm_none_eabi_gcc//:bin/arm-none-eabi-objcopy) -O ihex -R .eeprom $(location :samd21_firmware_mkrwifi1010) $(location samd21_firmware_mkrwifi1010.hex) && $(location @arm_none_eabi_gcc//:bin/arm-none-eabi-nm) --defined-only $(location :samd21_firmware_mkrwifi1010) > $(location samd21_firmware_mkrwifi1010.symbols.txt) && grep -q exception_table $(location samd21_firmware_mkrwifi1010.symbols.txt)",
     target_compatible_with = ["//platforms:samd21"],
 )
 
