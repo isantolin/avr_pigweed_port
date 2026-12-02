@@ -15,13 +15,15 @@ port-local duplicate implementations.
 
 ## Verified baseline — 2026-12-02
 
-The current integration candidate is PR #44, head `2f9082c`, with CI run
-`46807191698` in progress. The previous run `46806746776` completed the
-1BITS matrix successfully. Its 4BITS matrix passed Bzlmod resolution, both
-direct Pigweed Transfer targets, the host cooperative tests, source audit,
-`pw_emu`, AVR firmware/probes, SimAVR and runtime stack-watermark upload; the
-Arduino export step was interrupted by a subsequent commit before completion.
-The table below records only those verified results and the remaining gates.
+The current integration candidate is PR #44. The strict-lockfile CI run
+`46865683806` failed in the first Bzlmod resolution step in both CRC matrices:
+10 module extensions are absent from the committed `MODULE.bazel.lock`. The
+previous update-mode run `46865177052` passed both matrices, but it does not
+prove strict lockfile reproducibility. A complete resolved lockfile was
+published as the `bazel-module-lockfile-resolved` artifact from that run; it
+must replace the committed lockfile before strict CI can pass. No merge has
+been performed. The table below separates verified implementation from
+current validation blockers.
 
 | Area | Evidence | Status |
 |---|---|---|
@@ -36,7 +38,7 @@ The table below records only those verified results and the remaining gates.
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
 | Pigweed resolution and Transfer consumption | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, with separate production and test targets directly in `@pigweed//pw_transfer` | Production API probe added; final CI validation pending |
 | Runtime stack watermark | `simavr-stack-watermarks` artifact generated from RPC, Transfer and module-runner probes | Validated in both CRC jobs in CI 46806746776; observed paths only |
-| Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
+| Compiler stack usage | `//:avr_stack_usage_report` compiles the Arduino export, Arduino core/libraries and declared consumer sketches with GCC `.su` and `.ci` outputs | Implemented for export/consumer inputs; not yet the actual firmware and test-runner source sets |
 | Physical hardware validation | UART/HDLC interoperability on the supported target | Separate hardware release gate |
 
 A passing Bazel compile or test is not evidence that the entire lifecycle is
@@ -73,18 +75,23 @@ A shell script that launches an undeclared system `arduino-cli` is not
 sufficient. CI must not install a second AVR compiler using apt or fetch
 unversioned board packages during the test.
 
-### 4. Add compiler stack-usage reports
+### 4. Complete compiler stack-usage coverage
 
-The SimAVR test driver exports observed per-run stack high-water reports as Bazel test outputs. CI #1089 measured 1,278 B for RPC, 1,023 B for Transfer and 671 B for the module runner. These values cover only executed simulation paths and must not be presented as static bounds. Keep the current Flash/static-SRAM reports. Add a Bazel-owned AVR compile path
-that emits GCC `.su` files as declared outputs, then process them into
-per-function reports and conservative call-path/stack-budget reports for the
-firmware and test runner.
+`//:avr_stack_usage_report` now compiles the Bazel-produced Arduino export,
+Arduino core/libraries and declared consumer sketches with the pinned AVR GCC
+and emits `.su` frame records plus `.ci` call graphs. Its call-path analysis
+must remain conservative: unresolved external/indirect calls and dynamic
+frames prevent a whole-program upper bound. Recursive/cyclic measured graphs
+now produce no numeric maximum path rather than a truncated, understated path.
 
-Do not label the largest individual frame as maximum runtime stack. Where
-indirect callbacks prevent a static bound, report the limitation and retain
-the SimAVR runtime high-water tests. These tests observe only executed paths;
-they are not static worst-case bounds. Keep stack, static SRAM and runtime
-watermark as separate measurements.
+The remaining work is to feed the same analysis from the actual Bazel firmware
+and test-runner source sets, using the exact source/configuration manifests of
+the final targets. The present analysis is a separate `-Os`, non-LTO,
+no-inlining build and is not the final linked ELF. The SimAVR driver exports
+observed per-run stack high-water reports; CI #1089 measured 1,278 B for RPC,
+1,023 B for Transfer and 671 B for the module runner. Those values cover only
+executed simulation paths, not static bounds. Keep Flash, static SRAM,
+compiler frame/call-path data and runtime watermark as separate measurements.
 
 ### 5. Make CI reproducible and non-mutating
 
