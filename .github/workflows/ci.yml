@@ -60,6 +60,8 @@ jobs:
             @arduino_esp32_core//:core_headers \
             @esp32s3_sdk_libraries//:all_files
           bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
+          bazel build --platforms=//:samd21 //:samd21_firmware_mkrwifi1010
+          test -s bazel-bin/samd21_firmware_mkrwifi1010
           bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe
           output_base="$(bazel info output_base)"
           mapfile -t pigweed_roots < <(
