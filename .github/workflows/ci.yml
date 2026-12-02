@@ -278,7 +278,7 @@ jobs:
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++20 -I${AVR_STDCPP_INC}" \
+            --build-property "compiler.cpp.extra_flags=-std=gnu++20 -I${AVR_STDCPP_INC} -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32" \
             --libraries "$HOME/Arduino/libraries" \
             --verbose \
             --build-path build/arduino-metric-export-probe \
