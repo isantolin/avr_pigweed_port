@@ -28,6 +28,7 @@ git_override(
     patches = [
         "//patches:0000-avr-libstdcpp-headers.patch",
         "//patches:0001-avr-pw-transfer-and-protobuf.patch",
+        "//patches:0002-avr-bzlmod-repository-mapping.patch",
         "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
     ],
     patch_strip = 1,
