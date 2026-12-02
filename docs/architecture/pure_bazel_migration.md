@@ -15,26 +15,27 @@ port-local duplicate implementations.
 
 ## Verified baseline — 2026-12-02
 
-The latest fully validated baseline is CI run #1089 (`46798962079`) on commit
-`c9d42c1881ddf32f5c0c59a249163528d9e4ea93`: both
-`PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS` passed. The AVR
-standard-library symlink, strict lockfile check, host tests, `pw_emu`, firmware,
-RPC/Transfer SimAVR probes, Flash/SRAM reports, Arduino export/consumer
-compilation, and runtime stack-watermark artifact all passed.
+The current integration candidate is PR #44, head `2f9082c`, with CI run
+`46807191698` in progress. The previous run `46806746776` completed the
+1BITS matrix successfully. Its 4BITS matrix passed Bzlmod resolution, both
+direct Pigweed Transfer targets, the host cooperative tests, source audit,
+`pw_emu`, AVR firmware/probes, SimAVR and runtime stack-watermark upload; the
+Arduino export step was interrupted by a subsequent commit before completion.
+The table below records only those verified results and the remaining gates.
 
 | Area | Evidence | Status |
 |---|---|---|
 | CMake removal | Root CMake files and old bootstrap script deleted | Implemented |
-| Bzlmod | `MODULE.bazel`, committed lockfile and pinned Bazel | Implemented |
+| Bzlmod | Single `git_override` to Pigweed commit `247492d…`, four reviewed patches, no local Pigweed checkout; Bzlmod resolution and target queries pass | Validated in CI run 46806746776 |
 | AVR C++20 STL | GCC 15 standard-library probe | Implemented |
 | libstdc++ source layout | Local Bzlmod module points through a relative link to the pinned submodule's `gcc15` tree; no generated copy step; isolated AVR probe passes | Validated |
-| Firmware, RPC, transfer and module runner | Bazel AVR binaries with SimAVR PASS markers | Validated in both CRC configurations (CI #1089) |
-| `pw_emu` and host integration | Bazel Python/C++ targets | Validated in 4BITS job (CI #1089) |
+| Firmware, RPC, transfer and module runner | Bazel AVR binaries, host cooperative tests, `pw_emu`, SimAVR PASS markers | Validated in both CRC configurations (CI 46806746776; 4BITS export stage interrupted) |
+| `pw_emu` and host integration | Bazel Python/C++ targets and direct `@pigweed//pw_transfer:pw_transfer_avr_test` | Validated in 4BITS job (CI 46806746776) |
 | Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1089) |
 | Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
-| Pigweed resolution | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, and all targets use `@pigweed` | Implemented; full CI validation pending |
-| Runtime stack watermark | `simavr-stack-watermarks` artifact contains RPC 1,278 B, Transfer 1,023 B and module-runner 671 B observed high-water reports | Validated in 4BITS SimAVR job (CI #1089); observed paths only |
+| Pigweed resolution and Transfer consumption | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, with production/test targets directly in `@pigweed//pw_transfer` | Validated through host, AVR, `pw_emu` and SimAVR jobs; Arduino export compile remains pending |
+| Runtime stack watermark | `simavr-stack-watermarks` artifact generated from RPC, Transfer and module-runner probes | Validated in both CRC jobs in CI 46806746776; observed paths only |
 | Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
 | Physical hardware validation | UART/HDLC interoperability on the supported target | Separate hardware release gate |
 
