@@ -284,6 +284,10 @@ bool PumpRpc(HdlcFrameQueue& client_to_server_queue,
 
 int main() {
   avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
+  // Let the USART peripheral settle before the first UDRE poll. SimAVR's
+  // register model does not always expose the reset-ready data-register state
+  // in the same cycle that TXEN0 is enabled.
+  _delay_us(10);
   EmitProgress('0');
   uint8_t failure_code = 0;
 
