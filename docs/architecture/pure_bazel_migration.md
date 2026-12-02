@@ -45,7 +45,7 @@ Bazel-owned. The remaining rows are explicit completion blockers.
 
 ### 1. Make the patched Pigweed tree immutable and Bazel-resolved
 
-The root module now uses `git_override` for the exact upstream commit and applies all reviewed AVR patches as part of Bzlmod resolution. The cooperative Transfer repository rule reads `context.cc` through `@pigweed`, so the implementation source cannot silently diverge from the RPC/Protobuf source graph. The exporter and source audit also receive the resolved external repository path.
+The root module now uses `git_override` for the exact upstream commit and applies all reviewed AVR patches as part of Bzlmod resolution. The cooperative production and test targets now live inside the patched `@pigweed//pw_transfer` package. There is no second generated Transfer repository or source-copy rule. The exporter and source audit receive the resolved external repository path.
 
 The remaining verification is to make the lockfile reproducible under `--lockfile_mode=error`, pass all consumer builds, and remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for the former Bridge integration.
 

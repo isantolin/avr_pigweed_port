@@ -7,7 +7,6 @@ load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
     "pigweed.json",
-    "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
     "src/avr_uart_stream.h",
     "tools/ci/avr_tokenizer_sections.ld",
 ])
@@ -163,7 +162,7 @@ avr_cc_binary(
         "//pw_chrono_avr:pw_chrono_avr_system_clock",
         "//pw_chrono_avr:pw_chrono_avr_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
-        "@avr_pw_transfer//:pw_transfer_test",
+        "@pigweed//pw_transfer:pw_transfer_avr_test",
         "@pigweed//pw_assert:assert_backend_impl",
         "@pigweed//pw_assert:check_backend_impl",
         "@pigweed//pw_build:default_link_extra_lib",

@@ -79,8 +79,8 @@ cc_test(
     ],
 )
 
-# Host regression coverage for CooperativeHandlerRegistration and @avr_pw_transfer
-# compiled natively on host (validates multi-platform select() without AVR STL).
+# Host regression coverage for CooperativeHandlerRegistration and the direct
+# @pigweed cooperative Transfer target (validates the host select() branch).
 cc_test(
     name = "cooperative_transfer_host_test",
     srcs = ["test_cooperative_transfer_host.cpp"],
@@ -91,7 +91,7 @@ cc_test(
         "-DPW_RPC_DYNAMIC_ALLOCATION=0",
     ],
     deps = [
-        "@avr_pw_transfer//:pw_transfer_test",
+        "@pigweed//pw_transfer:pw_transfer_avr_test",
         "@pigweed//pw_bytes",
         "@pigweed//pw_stream",
     ],
