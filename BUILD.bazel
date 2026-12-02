@@ -669,3 +669,56 @@ cc_binary(
     ],
     target_compatible_with = ["//platforms:esp32s3"],
 )
+
+# Official Espressif image tooling, installed as a pinned Bazel Python dependency.
+py_binary(
+    name = "esp32s3_esptool",
+    srcs = ["//tools/bazel:esp32s3_esptool_main.py"],
+    main = "//tools/bazel:esp32s3_esptool_main.py",
+    deps = ["@esptool_deps//esptool"],
+)
+
+# Convert the exact Nano ESP32 bootloader ELF into the ROM image format.
+genrule(
+    name = "esp32s3_nano_bootloader_image",
+    srcs = ["@esp32s3_sdk_libraries//:bootloader_qio_80m_elf"],
+    tools = [":esp32s3_esptool"],
+    outs = ["esp32s3_nano_bootloader.bin"],
+    cmd = "$(location :esp32s3_esptool) --chip esp32s3 elf2image --flash-mode dio --flash-freq 80m --flash-size 16MB -o $(RULEDIR)/esp32s3_nano_bootloader.bin $(location @esp32s3_sdk_libraries//:bootloader_qio_80m_elf)",
+)
+
+# Compile the Nano ESP32's board-selected app3M/FAT/factory partition table.
+genrule(
+    name = "esp32s3_nano_partition_table",
+    srcs = [
+        "@arduino_esp32_core//:nano_partition_csv",
+        "@arduino_esp32_core//:gen_esp32part",
+    ],
+    outs = ["esp32s3_nano_partitions.bin"],
+    cmd = "python3 $(location @arduino_esp32_core//:gen_esp32part) $(location @arduino_esp32_core//:nano_partition_csv) $(RULEDIR)/esp32s3_nano_partitions.bin",
+)
+
+# Generate the ESP32-S3 ROM-loadable application image from the real firmware ELF.
+genrule(
+    name = "esp32s3_firmware_nano_esp32_image",
+    srcs = [":esp32s3_firmware_nano_esp32"],
+    tools = [":esp32s3_esptool"],
+    outs = ["esp32s3_firmware_nano_esp32.bin"],
+    cmd = "$(location :esp32s3_esptool) --chip esp32s3 elf2image --flash-mode dio --flash-freq 80m --flash-size 16MB -o $(RULEDIR)/esp32s3_firmware_nano_esp32.bin $(location :esp32s3_firmware_nano_esp32)",
+)
+
+# Full 16 MiB Nano ESP32 flash image, matching boards.txt offsets including
+# the factory recovery application and the board's boot_app0 compatibility data.
+genrule(
+    name = "esp32s3_nano_esp32_flash_image",
+    srcs = [
+        ":esp32s3_nano_bootloader_image",
+        ":esp32s3_nano_partition_table",
+        ":esp32s3_firmware_nano_esp32_image",
+        "@arduino_esp32_core//:boot_app0",
+        "@arduino_esp32_core//:nano_recovery_firmware",
+    ],
+    tools = [":esp32s3_esptool"],
+    outs = ["esp32s3_nano_esp32_flash.bin"],
+    cmd = "$(location :esp32s3_esptool) --chip esp32s3 merge-bin -o $(RULEDIR)/esp32s3_nano_esp32_flash.bin --pad-to-size 16MB --flash-mode keep --flash-freq keep --flash-size keep 0x0 $(location :esp32s3_nano_bootloader_image) 0x8000 $(location :esp32s3_nano_partition_table) 0xe000 $(location @arduino_esp32_core//:boot_app0) 0xf70000 $(location @arduino_esp32_core//:nano_recovery_firmware) 0x10000 $(location :esp32s3_firmware_nano_esp32_image)",
+)
