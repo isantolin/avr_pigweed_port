@@ -20,10 +20,13 @@ filegroup(
     ]),
 )
 
+# The core repository carries the SAMD21 CMSIS startup implementation in its
+# bootloader source tree. Use the GCC startup file, not the non-existent
+# source/ root path.
 filegroup(
     name = "startup_sources",
     srcs = [
-        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/startup_samd21.c",
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/gcc/startup_samd21.c",
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/system_samd21.c",
     ],
 )
