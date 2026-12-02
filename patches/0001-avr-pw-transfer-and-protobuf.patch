@@ -908,6 +908,7 @@ index e8707ea13544a650bb74dfb6de12b19c29ce2d37..05fd5e75f6bd6810191b9c3cc7b3f311
 +  bool event_slot_available_ = true;
 +  bool event_overflowed_ = false;
 +  bool resource_status_pending_ = false;
++  bool resource_status_dispatching_ = false;
 +  bool cooperative_start_pending_ = false;
 +#else
    sync::TimedThreadNotification event_notification_;
@@ -970,7 +971,9 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
 +    event_queue_head_ = event_queue_tail_;
 +    if (resource_status_pending_ && resource_status_callback_) {
 +      internal::ResourceStatus stats{};
++      resource_status_dispatching_ = true;
 +      resource_status_callback_(Status::ResourceExhausted(), stats);
++      resource_status_dispatching_ = false;
 +      resource_status_callback_ = nullptr;
 +    }
 +    Event abort_event{};
@@ -1027,7 +1030,9 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
 +      current.event.new_transfer.raw_chunk_data = current.chunk_storage.data();
 +    }
 +    if (current.event.type == EventType::kGetResourceStatus) {
++      resource_status_dispatching_ = true;
 +      GetResourceState(current.event.resource_status.resource_id);
++      resource_status_dispatching_ = false;
 +    } else {
 +      HandleEvent(current.event);
 +    }
@@ -1362,7 +1367,7 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
  void TransferThread::EnqueueResourceEvent(uint32_t resource_id,
                                            ResourceStatusCallback&& callback) {
 +#if defined(PW_TRANSFER_COOPERATIVE)
-+  if (resource_status_pending_) {
++  if (resource_status_pending_ || resource_status_dispatching_) {
 +    internal::ResourceStatus stats{};
 +    callback(Status::Unavailable(), stats);
 +    return;
