@@ -240,9 +240,16 @@ jobs:
             echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
             exit 1
           fi
-          export_root="bazel-bin/arduino_library_export"
-          test -d "$export_root/PigweedAVR/src"
-          test -d "$export_root/Nanopb/src"
+          BAZEL_BIN="$(bazel info bazel-bin)"
+          export_root="$BAZEL_BIN/arduino_library_export"
+          for component in PigweedAVR/src Nanopb/src; do
+            if [ ! -d "$export_root/$component" ]; then
+              echo "::error::Bazel Arduino tree artifact is missing $component at $export_root"
+              echo "Bazel binary output directory: $BAZEL_BIN"
+              find "$BAZEL_BIN" -maxdepth 4 -type d \\( -name PigweedAVR -o -name Nanopb \\) -print
+              exit 1
+            fi
+          done
           rm -rf dist/PigweedAVR dist/Nanopb
           mkdir -p dist
           cp -a "$export_root/PigweedAVR" dist/
