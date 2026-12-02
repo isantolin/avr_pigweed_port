@@ -98,3 +98,27 @@ git_repository(
     build_file = "//tools/bazel:simavr.BUILD",
 )
 
+
+# Hermetic cross-compiler payloads for the 32-bit MCU platforms.
+# These repositories expose the pinned vendor tool binaries to Bazel;
+# cc_toolchain_config targets and real firmware rules are a separate
+# acceptance gate and are deliberately not implied by these archives.
+http_archive(
+    name = "arm_none_eabi_gcc",
+    urls = [
+        "https://developer.arm.com/-/media/Files/downloads/gnu/13.2.rel1/binrel/arm-gnu-toolchain-13.2.rel1-x86_64-arm-none-eabi.tar.xz",
+    ],
+    sha256 = "6cd1bbc1d9ae57312bcd169ae283153a9572bd6a8e4eeae2fedfbc33b115fdbb",
+    strip_prefix = "arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi",
+    build_file = "//tools/bazel:arm_none_eabi_toolchain.BUILD",
+)
+
+http_archive(
+    name = "xtensa_esp_elf_gcc",
+    urls = [
+        "https://github.com/espressif/crosstool-NG/releases/download/esp-15.2.0_20251204/xtensa-esp-elf-15.2.0_20251204-x86_64-linux-gnu.tar.xz",
+    ],
+    sha256 = "3d50f5cd5f173acfd524e07c1cd69bc99585731a415ca2e5bce879997fe602b8",
+    strip_prefix = "xtensa-esp-elf",
+    build_file = "//tools/bazel:xtensa_esp_elf_toolchain.BUILD",
+)
