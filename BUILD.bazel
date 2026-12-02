@@ -631,6 +631,9 @@ cc_binary(
         "@pigweed//pw_status",
         "@pigweed//pw_varint",
         "//pw_chrono_mcu:pw_chrono_samd21_system_clock",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer_samd21",
+        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_chrono:system_timer",
     ],
     additional_linker_inputs = [":samd21_mkrwifi1010_linker_script"],
     linkopts = [
@@ -676,6 +679,9 @@ cc_binary(
         "@pigweed//pw_status",
         "@pigweed//pw_varint",
         "//pw_chrono_mcu:pw_chrono_esp32s3_system_clock",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer_esp32s3",
+        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_chrono:system_timer",
     ],
     additional_linker_inputs = [
         "@esp32s3_sdk_libraries//:static_libraries",
