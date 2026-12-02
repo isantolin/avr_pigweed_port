@@ -53,10 +53,14 @@ the test queue hooks.
 | Compiler-measured stack usage | `//:avr_stack_usage_report` |
 
 CI runs both `PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS`.
-The host unit tests use Pigweed's `pw_cc_test` / `pw_unit_test`; the AVR
-on-device test runner remains a separate bounded firmware test harness.
-The deterministic `pw_chrono_avr_StepMillis` hook is exposed only when
-`PW_CHRONO_AVR_TEST` is defined and is not part of production clock builds.
+Both host unit tests and the AVR on-device suite use Pigweed `pw_unit_test`.
+The AVR runner selects the `light` backend, limits the fixture memory pool to
+128 bytes, and routes `SimplePrintingEventHandler` output through a fixed UART
+callback. Its custom `main()` only performs hardware startup, registers the
+handler, and emits the SimAVR completion marker; test registration and
+execution are owned by Pigweed. The deterministic
+`pw_chrono_avr_StepMillis` hook is exposed only when `PW_CHRONO_AVR_TEST` is
+defined and is not part of production clock builds.
 
 The static stack report compiles the declared AVR source and consumer sets
 with a separate `-Os`, non-LTO, no-inlining configuration. It reports measured
