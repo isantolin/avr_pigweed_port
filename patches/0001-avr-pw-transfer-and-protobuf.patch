@@ -1026,7 +1026,11 @@ index 76f7741977ae653c5c3b30e0e2becac43211b25d..4f938a03c40865e44a641ac1c9739d5b
 +               current.event.type == EventType::kNewServerTransfer) {
 +      current.event.new_transfer.raw_chunk_data = current.chunk_storage.data();
 +    }
-+    HandleEvent(current.event);
++    if (current.event.type == EventType::kGetResourceStatus) {
++      GetResourceState(current.event.resource_status.resource_id);
++    } else {
++      HandleEvent(current.event);
++    }
 +    ++processed;
 +  }
 +  (void)HandleTimeouts();
