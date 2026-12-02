@@ -161,7 +161,7 @@ avr_cc_binary(
     linkopts = _AVR_LINKOPTS,
     deps = [
         ":avr_tokenizer_linker_script",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock_test",
         "//pw_chrono_avr:pw_chrono_avr_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
         "@pigweed//pw_transfer:pw_transfer_avr_test",
@@ -244,7 +244,7 @@ avr_cc_binary(
     deps = [
         ":avr_tokenizer_linker_script",
         "//pw_assert_avr:pw_assert_avr",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock_test",
         "//pw_chrono_avr:pw_chrono_avr_system_timer",
         "//pw_crypto_avr:pw_crypto_avr",
         "//pw_metric_avr:pw_metric_avr",
