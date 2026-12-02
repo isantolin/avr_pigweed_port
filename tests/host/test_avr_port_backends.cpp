@@ -10,7 +10,7 @@
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
-#include "pw_chrono_avr/system_timer.h"
+#include "pw_chrono_cooperative/system_timer.h"
 #include "pw_digital_io_avr/digital_io.h"
 #include "pw_function/function.h"
 #include "pw_spi_avr/initiator.h"
@@ -32,7 +32,7 @@ void OnSystemTimerExpiry(pw::chrono::SystemClock::time_point deadline) {
 
 void RearmTimerFromCallback(pw::chrono::SystemClock::time_point) {
   ++g_rearm_callback_count;
-  g_recursive_poll_result = pw::chrono::avr::PollSystemTimers();
+  g_recursive_poll_result = pw::chrono::cooperative::PollSystemTimers();
   if (g_rearm_callback_count == 1U && g_rearming_timer != nullptr) {
     g_rearming_timer->InvokeAt(pw::chrono::SystemClock::now());
   }
@@ -127,15 +127,15 @@ TEST(AvrPortBackends, Regression) {
     const auto deadline = pw::chrono::SystemClock::now() +
                           pw::chrono::SystemClock::duration(32);
     timer.InvokeAt(deadline);
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 0U);
     EXPECT_TRUE(!g_system_timer_fired);
 
     pw_avr_bazel_test::now_ms = 0xFFFFFFFEU;
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 0U);
     EXPECT_TRUE(!g_system_timer_fired);
 
     pw_avr_bazel_test::now_ms = 0x00000010U;  // wrapped past 0xFFFFFFFF
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 1U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 1U);
     EXPECT_TRUE(g_system_timer_fired);
     EXPECT_TRUE(g_system_timer_deadline_ms ==
            static_cast<uint64_t>(deadline.time_since_epoch().count()));
@@ -144,7 +144,7 @@ TEST(AvrPortBackends, Regression) {
     timer.InvokeAfter(pw::chrono::SystemClock::duration(2));
     timer.Cancel();
     pw_chrono_avr_StepMillis(20U);
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 0U);
     EXPECT_TRUE(!g_system_timer_fired);
   }
 
@@ -156,13 +156,13 @@ TEST(AvrPortBackends, Regression) {
     pw::chrono::SystemTimer timer(&RearmTimerFromCallback);
     g_rearming_timer = &timer;
     timer.InvokeAt(pw::chrono::SystemClock::now());
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 1U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 1U);
     EXPECT_TRUE(g_rearm_callback_count == 1U);
     EXPECT_TRUE(g_recursive_poll_result == 0U);
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 1U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 1U);
     EXPECT_TRUE(g_rearm_callback_count == 2U);
     EXPECT_TRUE(g_recursive_poll_result == 0U);
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 0U);
     g_rearming_timer = nullptr;
   }
 
@@ -175,7 +175,7 @@ TEST(AvrPortBackends, Regression) {
       timer.InvokeAfter(pw::chrono::SystemClock::duration(5 + index));
     }
     pw_chrono_avr_StepMillis(100U);
-    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(pw::chrono::cooperative::PollSystemTimers() == 0U);
     EXPECT_TRUE(!g_system_timer_fired);
   }
 
