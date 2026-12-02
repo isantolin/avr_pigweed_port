@@ -124,8 +124,10 @@ def main() -> int:
     connector: SimavrConnector | None = None
     with tempfile.TemporaryDirectory(prefix="avr_probe_") as tmp:
         emu = Emulator(Path(tmp) / "emu", config)
+        started = False
         try:
             emu.start("atmega2560", file=firmware, pause=True)
+            started = True
             current = Connector.get(Path(tmp) / "emu")
             if not isinstance(current, SimavrConnector):
                 raise RuntimeError(f"Expected SimavrConnector, got {type(current).__name__}")
@@ -138,7 +140,8 @@ def main() -> int:
             print(f"ERROR: pw_emu SimAVR execution failed: {exc}", file=sys.stderr)
             return 1
         finally:
-            emu.stop()
+            if started:
+                emu.stop()
 
         uart_text = output.decode("utf-8", errors="replace")
         sys.stdout.write(uart_text)
