@@ -131,9 +131,18 @@ jobs:
             //:pw_transfer_upstream_probe_mega2560 \
             //:pw_transfer_production_api_probe_mega2560 \
             //:firmware_memory_report \
-            //:test_runner_memory_report
+            //:test_runner_memory_report \
+            //:arduino_export_manifest
           cat bazel-bin/firmware_mega2560_memory.txt
           cat bazel-bin/test_runner_mega2560_memory.txt
+
+      - name: Upload Bazel-declared Arduino export manifest
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: arduino-export-source-manifest
+          path: bazel-bin/arduino_export_manifest.json
+          if-no-files-found: error
 
       - name: Run hermetic SimAVR probe and module suites with Bazel
         run: |
