@@ -45,3 +45,9 @@ filegroup(
         "esp32s3/qio_opi/**",
     ], allow_empty = True),
 )
+
+# Exact Nano ESP32 bootloader ELF selected by Arduino-ESP32 4.0.0.
+filegroup(
+    name = "bootloader_qio_80m_elf",
+    srcs = ["esp32s3/bin/bootloader_qio_80m.elf"],
+)
