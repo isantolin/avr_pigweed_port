@@ -5,5 +5,5 @@ exports_files([
     "samd21_firmware_main.cpp",
     "esp32s3_firmware_main.cpp",
     "esp32s3_esptool_main.py",
+    "samd.h",
 ])
-
