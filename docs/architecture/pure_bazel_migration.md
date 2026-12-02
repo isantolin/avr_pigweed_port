@@ -48,7 +48,6 @@ the test queue hooks.
 | SimAVR runtime integration | `//:pw_rpc_upstream_probe_simavr_test`, `//:pw_transfer_upstream_probe_simavr_test`, `//:pw_transfer_production_api_probe_simavr_test`, `//:test_runner_simavr_test` |
 | Arduino export | `//:arduino_library_export` |
 | Flash and static SRAM reports | `//:firmware_memory_report`, `//:test_runner_memory_report` |
-| Compiler-measured stack usage | `//:avr_stack_usage_report` |
 
 CI runs both `PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS`.
 Both host unit tests and the AVR on-device suite use Pigweed `pw_unit_test`.
@@ -60,12 +59,9 @@ execution are owned by Pigweed. The deterministic
 `pw_chrono_avr_StepMillis` hook is exposed only when `PW_CHRONO_AVR_TEST` is
 defined and is not part of production clock builds.
 
-The static stack report compiles the declared AVR source and consumer sets
-with a separate `-Os`, non-LTO, no-inlining configuration. It reports measured
-compiler frames and known call paths; recursion, indirect calls and dynamic
-frames limit the bound. SimAVR stack watermarks are runtime observations, not
-static worst-case guarantees. Flash, static SRAM, compiler stack analysis and
-runtime watermarks must remain separate measurements.
+SimAVR stack watermarks are runtime observations, not static worst-case
+guarantees. Flash, static SRAM, and runtime watermarks remain separate
+measurements. No second compiler loop is used to approximate the firmware build.
 
 ## STL integration
 
@@ -120,7 +116,7 @@ with the committed strict lockfile and both CRC variants:
 2. AVR C++20 STL probe, production firmware and all AVR probes.
 3. Host `pw_unit_test` and SimAVR integration suites.
 4. Arduino export and export-content validation.
-5. Flash, static SRAM and compiler stack-usage reports.
+5. Flash and static SRAM reports; runtime stack watermarks remain diagnostic.
 6. Export-content and no-legacy-build-system audits.
 
 No merge is implied by a green CI run. ATmega2560 remains the only supported
