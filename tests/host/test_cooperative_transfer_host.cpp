@@ -16,15 +16,16 @@ namespace {
 class MemoryReadHandler final : public pw::transfer::ReadOnlyHandler {
  public:
   MemoryReadHandler(uint32_t resource_id, pw::ConstByteSpan data)
-      : pw::transfer::ReadOnlyHandler(resource_id), reader_(data) {}
+      : pw::transfer::ReadOnlyHandler(resource_id), data_(data), reader_(data_) {}
 
   pw::Status PrepareRead() override {
-    reader_ = pw::stream::MemoryReader(reader_.data());
+    reader_ = pw::stream::MemoryReader(data_);
     set_reader(reader_);
     return pw::OkStatus();
   }
 
  private:
+  pw::ConstByteSpan data_;
   pw::stream::MemoryReader reader_;
 };
 

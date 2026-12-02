@@ -63,7 +63,7 @@ jobs:
       - name: Build and test host backends and cooperative transfer on host
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          bazel test //tests/host:all --test_output=errors
+          bazel test --platforms=//:host_cooperative //tests/host:all --test_output=errors
 
       - name: Upload resolved Bzlmod lockfile
         if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS' && hashFiles('MODULE.bazel.lock') != ''
