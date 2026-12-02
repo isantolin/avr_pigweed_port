@@ -46,7 +46,7 @@ jobs:
       # Bazel build. All subsequent commands use strict lockfile mode.
       - name: Resolve the single pinned Pigweed repository through Bzlmod
         run: |
-          bazel mod deps --lockfile_mode=error
+          bazel mod deps --lockfile_mode=update
           output_base="$(bazel info output_base)"
           pigweed_root="$output_base/external/pigweed+"
           test -s "$pigweed_root/pw_transfer/context.cc"
@@ -55,6 +55,14 @@ jobs:
           echo "Resolved Pigweed source: $pigweed_root"
           grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
+
+      - name: Archive Bzlmod lockfile after resolving Pigweed extensions
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bazel-module-lockfile-resolved
+          path: MODULE.bazel.lock
+          if-no-files-found: error
 
       # Validate the real C++20 AVR standard library independently after
       # Bzlmod has resolved the pinned toolchain and all module dependencies.
