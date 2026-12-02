@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Materialize the pinned avr-libstdc++ submodule as a local Bzlmod module."""
+"""Materialize the pinned avr-libstdc++ GCC 15 tree as a local Bzlmod module."""
 
 from pathlib import Path
 import shutil
@@ -10,18 +10,16 @@ MODULE_ROOT = ROOT / "tools" / "bazel" / "avr_libstdcpp_module"
 
 
 def sync_avr_libstdcpp_module() -> None:
-    for directory in ("include", "gcc15"):
-        source = AVR_LIB_ROOT / directory
-        destination = MODULE_ROOT / directory
-        if not source.is_dir():
-            raise FileNotFoundError(f"Missing pinned avr-libstdcpp directory: {source}")
-        shutil.rmtree(destination, ignore_errors=True)
-        shutil.copytree(source, destination)
+    # Remove any legacy unversioned include/examples trees from earlier layouts.
+    for obsolete in ("include", "examples"):
+        shutil.rmtree(MODULE_ROOT / obsolete, ignore_errors=True)
 
-    source = AVR_LIB_ROOT / "examples" / "common" / "new.cpp"
-    destination = MODULE_ROOT / "examples" / "common" / "new.cpp"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, destination)
+    source = AVR_LIB_ROOT / "gcc15"
+    destination = MODULE_ROOT / "gcc15"
+    if not source.is_dir():
+        raise FileNotFoundError(f"Missing pinned avr-libstdcpp directory: {source}")
+    shutil.rmtree(destination, ignore_errors=True)
+    shutil.copytree(source, destination)
 
 
 if __name__ == "__main__":

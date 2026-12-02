@@ -1,9 +1,11 @@
 // File: src/main.cpp
 #include <avr/io.h>
+#include <util/delay.h>
+
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <util/delay.h>
 
 #include "avr_uart_stream.h"
 #include "pw_bytes/span.h"
@@ -55,9 +57,8 @@ pw::Result<std::size_t> BuildTelemetryPayload(
   if (offset + seq_len > payload.size()) {
     return pw::Status::ResourceExhausted();
   }
-  for (std::size_t i = 0; i < seq_len; ++i) {
-    payload[offset++] = varint_buf[i];
-  }
+  std::copy_n(varint_buf.data(), seq_len, payload.data() + offset);
+  offset += seq_len;
 
   // Encode ADC value
   const std::size_t adc_len = pw::varint::Encode(
@@ -65,9 +66,8 @@ pw::Result<std::size_t> BuildTelemetryPayload(
   if (offset + adc_len > payload.size()) {
     return pw::Status::ResourceExhausted();
   }
-  for (std::size_t i = 0; i < adc_len; ++i) {
-    payload[offset++] = varint_buf[i];
-  }
+  std::copy_n(varint_buf.data(), adc_len, payload.data() + offset);
+  offset += adc_len;
 
   return offset;
 }
@@ -75,8 +75,8 @@ pw::Result<std::size_t> BuildTelemetryPayload(
 }  // namespace
 
 int main() {
-  // Configure pin PB5 (built-in LED on Arduino Uno/Nano) as output
-  DDRB |= (1 << DDB5);
+  // Configure pin PB7 (built-in LED on Arduino Mega 2560 / ATmega2560) as output
+  DDRB |= (1 << DDB7);
   InitAdc();
 
   avr_port::AvrUartStream serial_stream(115200);
@@ -95,7 +95,7 @@ int main() {
       if (pw::hdlc::WriteUIFrame(
               kTelemetryHdlcAddress, payload_span, serial_stream)
               .ok()) {
-        PORTB ^= (1 << PORTB5);  // Toggle LED on successful transmission
+        PORTB ^= (1 << PORTB7);  // Toggle LED on successful transmission
       }
     }
     _delay_ms(500);

@@ -29,22 +29,29 @@ build --host_cxxopt=-std=c++20
 
 # Select the single supported AVR MCU when building firmware targets.
 build:avr --platforms=//:atmega2560
-# Use avr-libstdc++'s C++20 <bit> implementation on AVR. This lets
-# stdcompat select std::endian instead of its oversized enum polyfill, which
-# cannot be represented by AVR's 16-bit int. C++20 does not change the ABI.
+# Centralized AVR freestanding compilation policy across root and @pigweed TUs.
+# C++20 enables avr-libstdcpp's native <bit> (std::endian) without polyfills.
+build:avr --copt=-DF_CPU=16000000UL
+build:avr --copt=-Os
+build:avr --copt=-ffunction-sections
+build:avr --copt=-fdata-sections
+build:avr --copt=-Wno-conversion
 build:avr --cxxopt=-std=gnu++20
+build:avr --cxxopt=-fno-exceptions
+build:avr --cxxopt=-fno-rtti
+build:avr --cxxopt=-fno-threadsafe-statics
+build:avr --cxxopt=-fno-use-cxa-atexit
 # Bound upstream RPC encoding buffers for the 8-bit AVR SRAM budget.
 build:avr --cxxopt=-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256
-# Match the CMake freestanding RPC configuration across all upstream deps.
+# Lockless freestanding RPC configuration across all upstream deps.
 build:avr --cxxopt=-DPW_RPC_DYNAMIC_ALLOCATION=0
-# Select the AVR assertion/check backend for the MCU; both facades use the
-# same implementation, and default_link_extra_lib pulls it into final ELFs.
+# Select the AVR assertion/check, log, chrono, and SHA-256 backends.
 build:avr --@pigweed//pw_assert:backend=//pw_assert_avr:pw_assert_avr
 build:avr --@pigweed//pw_assert:check_backend=//pw_assert_avr:pw_assert_avr
 build:avr --@pigweed//pw_assert:backend_impl=//pw_assert_avr:pw_assert_avr
 build:avr --@pigweed//pw_assert:check_backend_impl=//pw_assert_avr:pw_assert_avr
-# Select the native AVR logger for both the facade and its linked implementation.
 build:avr --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
 build:avr --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
 build:avr --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_avr:pw_chrono_avr_system_clock
 build:avr --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_avr:pw_chrono_avr_system_timer
+build:avr --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_avr

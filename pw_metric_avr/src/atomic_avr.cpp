@@ -196,6 +196,26 @@ PW_AVR_DEFINE_ATOMIC_OPS(4, uint32_t)
 
 #undef PW_AVR_DEFINE_ATOMIC_OPS
 
+bool __attribute__((weak))
+__atomic_test_and_set(volatile void* ptr, int memorder) {
+  (void)memorder;
+  bool prev = false;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    volatile uint8_t* p = static_cast<volatile uint8_t*>(ptr);
+    prev = (*p != 0U);
+    *p = 1U;
+  }
+  return prev;
+}
+
+void __attribute__((weak))
+__atomic_clear(volatile void* ptr, int memorder) {
+  (void)memorder;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    *static_cast<volatile uint8_t*>(ptr) = 0U;
+  }
+}
+
 }  // extern "C"
 
 #endif
