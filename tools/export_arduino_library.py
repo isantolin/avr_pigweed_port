@@ -181,7 +181,10 @@ def package_inputs(entries, output):
             elif suffix == ".cc":
                 stage_rpc_source(entry, value, source_file, staged)
 
-        elif workspace == "avr_libstdcpp+":
+        elif workspace and (value.startswith("gcc15/include/") or value.startswith("gcc15/src/")):
+            # Source is fetched by the avr_libstdcpp Bzlmod module as a
+            # pinned repository rule; identify it by its source layout rather
+            # than depending on Bazel's generated canonical workspace name.
             if value.startswith("gcc15/include/"):
                 stage_file(staged, "PigweedAVR/" + value, source_file, 1, entry["short_path"])
             elif value.startswith("gcc15/src/") and suffix == ".cc":

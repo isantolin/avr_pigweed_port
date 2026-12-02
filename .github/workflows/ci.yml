@@ -29,9 +29,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
-      - name: Initialize AVR C++ standard library submodule
-        run: |
-          git submodule update --init --recursive --depth 1 third_party/avr-libstdcpp
 
       # The repository's pinned .bazelversion selects Bazel 9.3.3.
       - name: Setup Bazel

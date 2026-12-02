@@ -1,6 +1,6 @@
 # Pigweed port for 8-bit AVR
 
-A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. Firmware, RPC/transfer probes, the module test runner, and Flash/static-SRAM reports are Bazel targets. Arduino export staging, Arduino CLI consumer compilation, and compiler stack-usage reports remain outside the Bazel graph; see [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
+A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. Firmware, RPC/transfer probes, the module test runner, Flash/static-SRAM reports, and Arduino library export staging are Bazel targets. Arduino CLI consumer compilation and compiler stack-usage reports remain outside the Bazel graph; see [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
 
 The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw_rpc_avr` dispatcher has been removed; there is no parallel or fallback RPC implementation.
 
@@ -11,7 +11,7 @@ The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw
 - **Transfer:** upstream `pw_transfer::TransferService` and `pw_transfer::Client`, adapted for cooperative bare-metal execution.
 - **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule. CI currently reports Flash and static SRAM; compiler-measured stack-usage reports remain to be integrated into Bazel.
 - **Simulation:** a `pw_emu` launcher/connector backed by `simavr` and a PTY UART.
-- **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed is pinned and patched by Bzlmod `git_override`; only `avr-libstdcpp` remains a submodule. ATmega2560 is the only supported target.
+- **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed and `avr-libstdcpp` are pinned and fetched through Bzlmod. The repository has no Git submodules. ATmega2560 is the only supported target.
 
 The Pigweed revision used by the current RPC/transfer work is:
 
@@ -19,8 +19,10 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 ## AVR standard library integration
 
-The port consumes the pinned `avr-libstdcpp` GCC 15 C++20 headers through the
-`@avr_libstdcpp//:avr_libstdcpp` Bzlmod target (`gcc15/include`) and compiles
+The port consumes `avr-libstdcpp` at commit
+`e4355030ec32212570ae1a3d21a267a2265fdd5e`, fetched by the local Bzlmod module
+and exposed through the stable `@avr_libstdcpp//:avr_libstdcpp` target
+(`gcc15/include`). It compiles
 its freestanding support sources (`functexcept.cc`, `hash_bytes.cc`, `math.cc`).
 The AVR compile/link probe (`//:avr_stdlib_probe_mega2560`) exercises `<bit>`
 (`std::endian`), `std::array`, `std::optional`, `std::string_view`,
@@ -82,11 +84,7 @@ ATmega2560 firmware build and the simavr runtime probes below.
 
 ## Build for the minimum supported application target (ATmega2560)
 
-Initialize the independent AVR standard-library source:
-
-```sh
-git submodule update --init --recursive third_party/avr-libstdcpp
-```
+Bzlmod resolves the pinned Pigweed and AVR C++ standard-library sources directly; no submodule initialization or source preparation is required.
 
 Build and run all firmware, host tests, memory reports, and hermetic SimAVR probes with Bazel:
 
@@ -168,17 +166,17 @@ The probe exercises read/write transfers, cancellation, recovery after a dropped
 
 ## Arduino library export
 
-The exporter packages upstream RPC client/server sources and cooperative transfer/protocol components from the exact external repository resolved by Bzlmod. Prepare the dependency path and run it with:
+The Arduino library is exported by the Bazel tree-artifact target from the declared transitive C/C++ source closure and Bazel-generated protobuf bindings. The action consumes the single Bzlmod-resolved Pigweed repository and the pinned AVR C++ standard-library repository; it does not invoke `protoc`, mutate a checkout, or rely on an environment-provided source path.
+
+Build the export with:
 
 ```sh
-bazel mod deps --lockfile_mode=error
-export PIGWEED_ROOT="$(bazel info output_base)/external/pigweed+"
-python3 tools/export_arduino_library.py
+bazel build --config=avr //:arduino_library_export
 ```
 
-The exporter reads the Bzlmod-resolved source tree; there is no Pigweed submodule, patch bootstrap or checkout mutation. CI builds the transfer PWPB and raw-RPC generation targets with Bazel. The current exporter still invokes `protoc` directly while assembling its staging tree; replacing that temporary path with declared Bazel outputs remains a separate pure-Bazel blocker. Host-only and non-Mega exports may omit those generated bindings. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
+The result contains two libraries: `PigweedAVR` and the separate `Nanopb` runtime. `PigweedAVR.h` exposes the cooperative transfer API only for the supported ATmega2560 target.
 
-The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use the pinned GCC 15 C++20 AVR toolchain with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc15/include -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. Applications that use Nanopb must provide those `pb_*` runtime sources separately, avoiding duplicate runtime symbols in `PigweedAVR`.
+The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use the pinned GCC 15 C++20 AVR toolchain with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc15/include -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export packages the pinned Nanopb C runtime as its own `Nanopb` Arduino library, separate from `PigweedAVR` to avoid duplicate runtime symbols.
 
 ## `pw_emu` + simavr
 

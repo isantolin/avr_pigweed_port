@@ -7,3 +7,19 @@ bazel_dep(name = "rules_cc", version = "0.2.28")
 # BUILD.bazel uses the AVR toolchain platform constraint. Bzlmod modules do
 # not inherit apparent repository mappings from their parent module.
 bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")
+
+# Resolve the source-only upstream project as an immutable Bazel repository.
+# The upstream repository does not ship a MODULE.bazel, so it is exposed from
+# this owning module and consumed through the stable @avr_libstdcpp target.
+git_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:git.bzl",
+    "git_repository",
+)
+
+git_repository(
+    name = "avr_libstdcpp_source",
+    remote = "https://github.com/modm-io/avr-libstdcpp.git",
+    commit = "e4355030ec32212570ae1a3d21a267a2265fdd5e",
+    shallow_since = "2026-09-29T19:09:50Z",
+    build_file = "//:avr_libstdcpp.BUILD",
+)
