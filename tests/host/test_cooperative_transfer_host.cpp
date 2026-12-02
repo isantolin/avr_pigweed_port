@@ -34,7 +34,7 @@ class MemoryReadHandler final : public pw::transfer::ReadOnlyHandler {
 int main() {
   constexpr std::array<std::byte, 4> kPayload = {
       std::byte{0x01}, std::byte{0x02}, std::byte{0x03}, std::byte{0x04}};
-  MemoryReadHandler handler(0x42U, kPayload);
+  MemoryReadHandler handler(0x42U, kPayload);\n  MemoryReadHandler replacement_handler(0x43U, kPayload);
 
   std::array<std::byte, 64> chunk_a{};
   std::array<std::byte, 64> encode_a{};
@@ -63,6 +63,17 @@ int main() {
   assert(reg.Attach(handler, service_a, thread_a));
   assert(reg.IsAttachedTo(service_a));
   assert(thread_a.PendingEventsForTest() == 0U);
+
+  // Replacing the handler on the same service unregisters the old handler.
+  assert(reg.Attach(replacement_handler, service_a, thread_a));
+  assert(reg.IsAttachedTo(service_a));
+  reg.Detach(handler);  // A stale owner must not detach the replacement.
+  assert(reg.IsAttachedTo(service_a));
+  assert(reg.DetachFrom(replacement_handler, service_a));
+  assert(!reg.IsAttached());
+
+  // Restore the original handler for the remaining service-switch checks.
+  assert(reg.Attach(handler, service_a, thread_a));
 
   // DetachFrom with a different service does nothing.
   assert(!reg.DetachFrom(handler, service_b));
