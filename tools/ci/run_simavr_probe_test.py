@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from pw_emu.core import Connector
+from pw_emu.core import Connector, Error
 from pw_emu.frontend import Emulator
 from pw_emu_avr import SimavrConnector
 
@@ -33,6 +33,12 @@ def parse_args() -> argparse.Namespace:
         help="Substring required in UART0 output",
     )
     parser.add_argument(
+        "--failure-marker",
+        action="append",
+        default=[],
+        help="Marker indicating that the firmware completed with a failure",
+    )
+    parser.add_argument(
         "--timeout",
         type=float,
         default=float(os.environ.get("AVR_PROBE_TIMEOUT_SEC", "60")),
@@ -44,13 +50,18 @@ def parse_args() -> argparse.Namespace:
 def read_until(
     stream: object,
     marker: bytes,
+    failure_markers: list[bytes],
     timeout: float,
     connector: SimavrConnector,
 ) -> bytes:
-    """Read UART until its pass marker, timeout, or simulator exit."""
+    """Read UART until a marker, timeout, or the simulator exits."""
     output = bytearray()
     deadline = time.monotonic() + timeout
-    while marker not in output and time.monotonic() < deadline:
+    while (
+        marker not in output
+        and not any(failure in output for failure in failure_markers)
+        and time.monotonic() < deadline
+    ):
         try:
             chunk = stream.read(256)  # type: ignore[attr-defined]
         except (OSError, TimeoutError):
@@ -58,6 +69,7 @@ def read_until(
         if chunk:
             output.extend(chunk)
         elif not connector.running():
+            # The PTY has been drained for this read and the simulator is gone.
             break
         else:
             time.sleep(0.01)
@@ -115,6 +127,71 @@ def publish_stack_watermark_report(report: dict[str, object]) -> None:
         print(f"[simavr stack watermark] report={output_path}")
 
 
+def capture_failure_snapshot(connector: SimavrConnector) -> dict[str, object]:
+    """Capture live state, or persisted final state if SimAVR already exited."""
+    snapshot: dict[str, object] = {}
+    is_running = connector.running()
+    snapshot["simavr_running"] = is_running
+
+    # The runner persists diagnostics before exiting on cpu_Done/cpu_Crashed.
+    # Read them first so a completed simulator still yields a useful PC/SP.
+    diagnostics = connector.get_diagnostics()
+    if diagnostics is not None:
+        snapshot["diagnostics"] = diagnostics
+
+    if not is_running:
+        snapshot["simavr_exited_before_probe_timeout"] = True
+        return snapshot
+
+    try:
+        connector.pause()
+    except (Error, OSError) as exc:  # Preserve the original test failure.
+        snapshot["pause_error"] = str(exc)
+
+    try:
+        snapshot["cpu"] = connector.status()
+    except (Error, OSError) as exc:
+        snapshot["status_error"] = str(exc)
+
+    # ATmega2560 data-space addresses from the device register map.
+    # Read registers without consuming UDR0 RX data.
+    for name, address in (
+        ("UCSR0A", 0xC0),
+        ("UCSR0B", 0xC1),
+        ("UCSR0C", 0xC2),
+        ("UBRR0L", 0xC4),
+        ("UBRR0H", 0xC5),
+    ):
+        try:
+            snapshot[name] = connector.get_property("/sram", str(address))
+        except (Error, OSError) as exc:
+            snapshot[f"{name}_error"] = str(exc)
+
+    status_a = snapshot.get("UCSR0A")
+    if isinstance(status_a, int):
+        snapshot["UDRE0"] = bool(status_a & (1 << 5))
+        snapshot["TXC0"] = bool(status_a & (1 << 6))
+    status_b = snapshot.get("UCSR0B")
+    if isinstance(status_b, int):
+        snapshot["TXEN0"] = bool(status_b & (1 << 3))
+
+    for name in (
+        "id",
+        "type",
+        "xon",
+        "tx_bytes",
+        "tx_queued",
+        "rx_bytes",
+        "rx_queued",
+    ):
+        try:
+            snapshot[f"uart0_{name}"] = connector.get_property("/uart/uart0", name)
+        except (Error, OSError) as exc:
+            snapshot[f"uart0_{name}_error"] = str(exc)
+
+    return snapshot
+
+
 def main() -> int:
     args = parse_args()
     config = Path(args.config).resolve()
@@ -131,6 +208,18 @@ def main() -> int:
 
     output = bytearray()
     connector: SimavrConnector | None = None
+    failure_snapshot: dict[str, object] | None = None
+    failure_markers = [
+        marker.encode("utf-8")
+        for marker in (
+            args.failure_marker
+            + [
+                item
+                for item in os.environ.get("AVR_FAILURE_MARKERS", "").split(",")
+                if item
+            ]
+        )
+    ]
     with tempfile.TemporaryDirectory(prefix="avr_probe_") as tmp:
         emu = Emulator(Path(tmp) / "emu", config)
         started = False
@@ -150,10 +239,13 @@ def main() -> int:
                     read_until(
                         uart,
                         args.expected_marker.encode("utf-8"),
+                        failure_markers,
                         args.timeout,
                         connector,
                     )
                 )
+                if args.expected_marker.encode("utf-8") not in output:
+                    failure_snapshot = capture_failure_snapshot(connector)
         except Exception as exc:
             print(f"ERROR: pw_emu SimAVR execution failed: {exc}", file=sys.stderr)
             return 1
@@ -161,7 +253,22 @@ def main() -> int:
             if started:
                 emu.stop()
 
+        if failure_snapshot is not None:
+            print(
+                "[simavr failure snapshot] "
+                + json.dumps(failure_snapshot, sort_keys=True),
+                file=sys.stderr,
+            )
+
         uart_text = output.decode("utf-8", errors="replace")
+        failed_marker = next(
+            (
+                marker.decode("utf-8")
+                for marker in failure_markers
+                if marker in output
+            ),
+            None,
+        )
         sys.stdout.write(uart_text)
         if not uart_text.endswith("\n"):
             sys.stdout.write("\n")
@@ -182,10 +289,16 @@ def main() -> int:
         if report["crashed"]:
             print("ERROR: AVR firmware crashed during simulation", file=sys.stderr)
             return 1
+        if failed_marker is not None:
+            print(
+                f"ERROR: AVR firmware emitted failure marker {failed_marker!r}",
+                file=sys.stderr,
+            )
+            return 1
         if args.expected_marker not in uart_text:
             print(
                 f"ERROR: expected marker {args.expected_marker!r} not found "
-                "in UART0 output",
+                "in UART0 output before timeout",
                 file=sys.stderr,
             )
             return 1

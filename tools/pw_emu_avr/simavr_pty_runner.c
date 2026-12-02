@@ -76,6 +76,12 @@ typedef struct {
   uint64_t tx_bytes;
   uint64_t rx_bytes;
   uint64_t rx_dropped;
+  uint8_t tx_last;
+  uint8_t tx_sample[64];
+  size_t tx_sample_count;
+  uint8_t tx_tail_sample[32];
+  size_t tx_tail_sample_next;
+  size_t tx_tail_sample_count;
 } uart_channel_t;
 
 typedef struct {
@@ -609,6 +615,38 @@ static void append_stack_stats_json(strbuf_t *sb, const avr_t *avr) {
     sb_printf(sb, "\"min_sp\":null,");
   }
   sb_printf(sb, "\"ramend\":%u,", (unsigned)avr->ramend);
+  sb_printf(sb, "\"final_pc\":%lu,", (unsigned long)avr->pc);
+  sb_printf(sb, "\"final_sp\":%u,", (unsigned)read_sp(avr));
+  sb_printf(sb, "\"final_sreg\":%u,", (unsigned)avr->data[R_SREG]);
+  sb_printf(sb, "\"final_cycle\":%llu,", (unsigned long long)avr->cycle);
+  sb_printf(sb, "\"cpu_state\":%u,", (unsigned)avr->state);
+  sb_printf(sb, "\"uart_count\":%u,", (unsigned)g_uart_count);
+  if (g_uart_count > 0U) {
+    const uart_channel_t *uart0 = &g_uarts[0];
+    sb_printf(sb, "\"uart0_tx_bytes\":%llu,", (unsigned long long)uart0->tx_bytes);
+    sb_printf(sb, "\"uart0_tx_queued\":%u,", (unsigned)((uart0->tx_head + UART_QUEUE_CAPACITY - uart0->tx_tail) % UART_QUEUE_CAPACITY));
+    sb_printf(sb, "\"uart0_backend\":%u,", (unsigned)uart0->backend);
+    sb_printf(sb, "\"uart0_active_fd\":%d,", uart0->backend == CHAN_TYPE_PTY ? uart0->pty_master : uart0->tcp_client_fd);
+    sb_printf(sb, "\"uart0_last_tx\":%u,", (unsigned)uart0->tx_last);
+    sb_printf(sb, "\"uart0_tx_sample_hex\":");
+    sb_hex_bytes(sb, uart0->tx_sample, uart0->tx_sample_count);
+    sb_printf(sb, ",\"uart0_tx_tail_sample_hex\":\"");
+    const size_t tail_start =
+        uart0->tx_tail_sample_count == sizeof(uart0->tx_tail_sample)
+            ? uart0->tx_tail_sample_next
+            : 0U;
+    for (size_t i = 0; i < uart0->tx_tail_sample_count; ++i) {
+      const size_t index =
+          (tail_start + i) % sizeof(uart0->tx_tail_sample);
+      sb_printf(sb, "%02x", (unsigned)uart0->tx_tail_sample[index]);
+    }
+    sb_printf(sb, "\",");
+    sb_printf(sb, "\"uart0_ucsra\":%u,", (unsigned)avr->data[0xC0]);
+    sb_printf(sb, "\"uart0_ucsrb\":%u,", (unsigned)avr->data[0xC1]);
+    sb_printf(sb, "\"uart0_ucsrc\":%u,", (unsigned)avr->data[0xC2]);
+    sb_printf(sb, "\"uart0_ubrrl\":%u,", (unsigned)avr->data[0xC4]);
+    sb_printf(sb, "\"uart0_ubrrh\":%u,", (unsigned)avr->data[0xC5]);
+  }
   sb_printf(sb, "\"peak_pc\":%lu,", (unsigned long)g_diag.min_sp_pc);
   sb_printf(sb, "\"address_size\":%u,", (unsigned)avr->address_size);
   sb_printf(sb, "\"peak_stack_hex\":");
@@ -714,6 +752,16 @@ static void uart_tx_cb(struct avr_irq_t *irq, uint32_t value, void *opaque) {
   }
   ch->tx_queue[ch->tx_head] = (uint8_t)value;
   ch->tx_head = next;
+  ch->tx_last = (uint8_t)value;
+  if (ch->tx_sample_count < sizeof(ch->tx_sample)) {
+    ch->tx_sample[ch->tx_sample_count++] = (uint8_t)value;
+  }
+  ch->tx_tail_sample[ch->tx_tail_sample_next] = (uint8_t)value;
+  ch->tx_tail_sample_next =
+      (ch->tx_tail_sample_next + 1U) % sizeof(ch->tx_tail_sample);
+  if (ch->tx_tail_sample_count < sizeof(ch->tx_tail_sample)) {
+    ++ch->tx_tail_sample_count;
+  }
   ++ch->tx_bytes;
 }
 
