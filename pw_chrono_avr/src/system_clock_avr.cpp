@@ -26,7 +26,7 @@ volatile uint32_t g_system_clock_millis = 0;
 volatile uint32_t g_system_clock_epoch_high = 0;
 #endif
 
-#if defined(ARDUINO)
+#if defined(ARDUINO) && defined(PW_CHRONO_AVR_TEST)
 volatile uint64_t g_arduino_clock_offset_ms = 0;
 uint32_t g_last_arduino_millis = 0;
 uint32_t g_arduino_epoch_high = 0;
@@ -62,6 +62,7 @@ void pw_chrono_avr_InitTimer0(void) {
 #endif
 }
 
+#if defined(PW_CHRONO_AVR_TEST)
 void pw_chrono_avr_StepMillis(uint32_t ms) {
   PW_CHRONO_AVR_ATOMIC_BLOCK {
 #if defined(ARDUINO)
@@ -77,6 +78,8 @@ void pw_chrono_avr_StepMillis(uint32_t ms) {
   }
 }
 
+#endif
+
 uint64_t pw_chrono_avr_GetMillis64(void) {
   uint64_t current_ms = 0;
 #if defined(ARDUINO)
@@ -90,9 +93,11 @@ uint64_t pw_chrono_avr_GetMillis64(void) {
       ++g_arduino_epoch_high;
     }
     g_last_arduino_millis = raw_millis;
-    current_ms =
-        ((static_cast<uint64_t>(g_arduino_epoch_high) << 32) | raw_millis) +
-        g_arduino_clock_offset_ms;
+    current_ms = ((static_cast<uint64_t>(g_arduino_epoch_high) << 32) | raw_millis)
+#if defined(PW_CHRONO_AVR_TEST)
+                  + g_arduino_clock_offset_ms
+#endif
+        ;
   }
 #else
   PW_CHRONO_AVR_ATOMIC_BLOCK {
