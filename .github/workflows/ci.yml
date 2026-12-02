@@ -240,7 +240,7 @@ jobs:
             echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
             exit 1
           fi
-          BAZEL_BIN="$(bazel info bazel-bin)"
+          BAZEL_BIN="$(bazel info --config=avr bazel-bin)"
           export_root="$BAZEL_BIN/arduino_library_export"
           for component in PigweedAVR/src Nanopb/src; do
             if [ ! -d "$export_root/$component" ]; then
