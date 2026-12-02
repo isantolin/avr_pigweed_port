@@ -29,6 +29,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
+      - name: Validate pinned Pigweed patch syntax
+        run: |
+          for patch in patches/*.patch; do
+            git apply --numstat "$patch" >/dev/null
+          done
 
       # The repository's pinned .bazelversion selects Bazel 9.3.3.
       - name: Setup Bazel
