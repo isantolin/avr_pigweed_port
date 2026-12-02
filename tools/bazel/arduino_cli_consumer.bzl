@@ -1,5 +1,3 @@
-load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
-
 """Bazel rules for pinned Arduino CLI consumer compilation."""
 
 def _arduino_cli_binary_impl(ctx):
@@ -46,15 +44,8 @@ def _arduino_cli_consumer_checks_impl(ctx):
     args.add("--export-root", export_tree.path)
     args.add("--core-manifest", core_manifest.path)
     cc_toolchain = ctx.toolchains["@bazel_tools//tools/cpp:toolchain_type"].cc
-    feature_configuration = cc_common.configure_features(
-        ctx = ctx,
-        cc_toolchain = cc_toolchain,
-    )
-    avr_gxx = cc_common.get_tool_for_action(
-        feature_configuration = feature_configuration,
-        action_name = ACTION_NAMES.cpp_compile,
-    )
-    args.add("--avr-gxx", avr_gxx)
+    avr_gxx = ctx.file._avr_gxx
+    args.add("--avr-gxx", avr_gxx.path)
     args.add("--avr-size", ctx.file._avr_size.path)
     args.add("--output", output.path)
     for file in ctx.files.sketches:
@@ -66,6 +57,7 @@ def _arduino_cli_consumer_checks_impl(ctx):
         export_tree,
         core_manifest,
         ctx.file._avr_size,
+        avr_gxx,
     ] + ctx.files.core + ctx.files.sketches + ctx.files.probes + cc_toolchain.all_files.to_list()
     ctx.actions.run(
         executable = ctx.executable._runner,
@@ -73,6 +65,7 @@ def _arduino_cli_consumer_checks_impl(ctx):
             ctx.attr._runner[DefaultInfo].files_to_run,
             ctx.attr._cli[DefaultInfo].files_to_run,
             ctx.file._avr_size,
+            avr_gxx,
         ] + cc_toolchain.all_files.to_list(),
         inputs = depset(inputs),
         outputs = [output],
@@ -109,6 +102,11 @@ arduino_cli_consumer_checks = rule(
         ),
         "_avr_size": attr.label(
             default = Label("@avr_gcc_host_tools//:bin/avr-size"),
+            allow_single_file = True,
+            cfg = "exec",
+        ),
+        "_avr_gxx": attr.label(
+            default = Label("@avr_gcc_host_tools//:bin/avr-g++"),
             allow_single_file = True,
             cfg = "exec",
         ),
