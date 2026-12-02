@@ -30,6 +30,7 @@ git_override(
         "//patches:0001-avr-pw-transfer-and-protobuf.patch",
         "//patches:0002-avr-bzlmod-repository-mapping.patch",
         "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
+        "//patches:0004-avr-pw-string-vsnprintf.patch",
     ],
     patch_strip = 1,
 )
