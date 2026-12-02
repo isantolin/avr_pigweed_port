@@ -35,7 +35,7 @@ git_override(
         "//patches:0000-avr-libstdcpp-headers.patch",
         "//patches:0001-avr-pw-transfer-and-protobuf.patch",
         "//patches:0002-avr-module-and-vsnprintf.patch",
-        "//patches:0003-avr-pw-transfer-bazel-targets.patch",
+        "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
     ],
     patch_strip = 1,
 )
