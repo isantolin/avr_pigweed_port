@@ -45,7 +45,7 @@ _pigweed_repository = repository_rule(
             default = [
                 Label("//patches:0000-avr-libstdcpp-headers.patch"),
                 Label("//patches:0001-avr-pw-transfer-and-protobuf.patch"),
-                Label("//patches:0002-avr-module-and-vsnprintf.patch"),
+                Label("//patches:0002-avr-vsnprintf.patch"),
                 Label("//patches:0003b-avr-pw-transfer-bazel-targets.patch"),
             ],
         ),
