@@ -1,18 +1,43 @@
 #include <Arduino.h>
 
-// ArduinoCore-ESP32 owns app_main(), initializes ESP-IDF/FreeRTOS and
-// launches setup()/loop() on the configured Arduino task.
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "pw_bytes/span.h"
+#include "pw_status/status.h"
+#include "pw_varint/varint.h"
+
+namespace {
+
+pw::Status EmitTelemetry(uint32_t uptime_ms) {
+  std::array<std::byte, pw::varint::kMaxVarint32SizeBytes> payload{};
+  const size_t encoded_size =
+      pw::varint::Encode(uptime_ms, pw::ByteSpan(payload.data(), payload.size()));
+  if (encoded_size == 0U) {
+    return pw::Status::ResourceExhausted();
+  }
+  Serial.write(reinterpret_cast<const uint8_t*>(payload.data()), encoded_size);
+  return pw::OkStatus();
+}
+
+}  // namespace
+
+// The upstream Arduino core owns startup, clock initialization and the main
+// event loop. This sketch exercises Pigweed varint/status on the real MCU.
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   Serial.begin(115200);
-  Serial.println("Pigweed ESP32-S3 firmware ready");
+  Serial.println("Pigweed firmware ready");
 }
 
 void loop() {
   static bool led_state = false;
   led_state = !led_state;
   digitalWrite(LED_BUILTIN, led_state ? HIGH : LOW);
-  Serial.printf("ESP32-S3 heartbeat at %lu ms\\n",
-                static_cast<unsigned long>(millis()));
+  const pw::Status status = EmitTelemetry(millis());
+  if (!status.ok()) {
+    Serial.println("Pigweed telemetry encoding failed");
+  }
   delay(1000);
 }
