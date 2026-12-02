@@ -100,7 +100,7 @@ watermark as separate measurements.
 
 Keep one current status table; remove superseded incremental notes. Every
 completion claim must name a Bazel label and a passing CI step. The hardware
-Bridge integration remains a separate product-integration gate.
+Downstream ATmega2560 UART/HDLC application integration remains a separate product-integration gate.
 
 ## Completion gate
 

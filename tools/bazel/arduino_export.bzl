@@ -1,5 +1,7 @@
 """Collect the declared Pigweed C/C++ source closure for an Arduino export."""
 
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+
 _ArduinoExportSourcesInfo = provider(fields = ["files"])
 
 _ALLOWED_SOURCE_SUFFIXES = [
