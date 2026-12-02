@@ -426,6 +426,7 @@ arduino_export_manifest(
         "//tests:test_runner.cpp",
         "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
         "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
+        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
         "//tests:arduino_vector_export_probe.cpp",
         "//tools:ci/arduino_export_probe.cpp",
     ],
