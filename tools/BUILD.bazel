@@ -1,3 +1,5 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
@@ -6,3 +8,11 @@ exports_files([
     "ci/run_simavr_probe_test.py",
     "ci/avr_elf_report.py",
 ])
+
+
+py_binary(
+    name = "arduino_export_action",
+    srcs = ["export_arduino_library.py"],
+    main = "export_arduino_library.py",
+    python_version = "PY3",
+)

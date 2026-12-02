@@ -1,486 +1,66 @@
 #!/usr/bin/env python3
-# File: tools/export_arduino_library.py
-"""Packages Pigweed AVR port into a standalone Arduino IDE / Arduino CLI library."""
+"""Package an Arduino library from a Bazel-declared, pinned source closure."""
 
+import argparse
 import json
-import os
 import re
 import shutil
-import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-PIGWEED_ROOT = os.environ.get("PIGWEED_ROOT")
-PW_ROOT = Path(PIGWEED_ROOT).resolve() if PIGWEED_ROOT else None
-
-
-def copy_bazel_generated_proto_outputs(output_dir: Path) -> Path:
-    """Copy PWPB/raw-RPC headers produced by declared Bazel proto targets.
-
-    Protocol generation belongs to the pinned @pigweed Bazel dependency graph.
-    This exporter only stages those declared outputs; it never invokes protoc or
-    Pigweed code-generation plugins itself.
-    """
-    manifest_value = os.environ.get(
-        "BAZEL_EXPORT_MANIFEST",
-        str(REPO_ROOT / "bazel-bin" / "arduino_export_manifest.json"),
-    )
-    manifest_path = Path(manifest_value).resolve()
-    if not manifest_path.is_file():
-        raise FileNotFoundError(
-            "Bazel Arduino export manifest is missing: "
-            f"{manifest_path}. Build //:arduino_export_manifest first."
-        )
-
-    records = json.loads(manifest_path.read_text(encoding="utf-8"))
-    required_outputs = (
-        (
-            "/pw_rpc/internal/packet.pwpb.h",
-            Path("pw_rpc/internal/packet.pwpb.h"),
-        ),
-        (
-            "/pw_transfer/transfer.pwpb.h",
-            Path("pw_transfer/transfer.pwpb.h"),
-        ),
-        (
-            "/pw_transfer/transfer.raw_rpc.pb.h",
-            Path("pw_transfer/transfer.raw_rpc.pb.h"),
-        ),
-        (
-            "/pw_metric_proto/metric_service.pwpb.h",
-            Path("pw_metric_proto/metric_service.pwpb.h"),
-        ),
-        (
-            "/pw_metric_proto/metric_service.raw_rpc.pb.h",
-            Path("pw_metric_proto/metric_service.raw_rpc.pb.h"),
-        ),
-    )
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    packet_header = None
-    for suffix, relative_destination in required_outputs:
-        candidates = sorted(
-            (
-                record
-                for record in records
-                if record.get("path", "").endswith(suffix)
-                and record.get("workspace") == "pigweed+"
-                and "bazel-out/" in record.get("path", "")
-                and "_virtual_includes/" not in record.get("path", "")
-            ),
-            key=lambda record: record["path"],
-        )
-        if not candidates:
-            raise FileNotFoundError(
-                "Bazel export manifest has no declared Pigweed generated output "
-                f"ending in {suffix}"
-            )
-
-        source = (REPO_ROOT / candidates[0]["path"]).resolve()
-        if not source.is_file():
-            raise FileNotFoundError(
-                f"Declared Bazel-generated Pigweed output does not exist: {source}"
-            )
-
-        destination = output_dir / relative_destination
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
-        if relative_destination == Path("pw_rpc/internal/packet.pwpb.h"):
-            packet_header = destination
-
-    assert packet_header is not None
-    return packet_header
-
-
-def export_library(dest_dir: Path):
-    if PW_ROOT is None or not PW_ROOT.is_dir():
-        raise RuntimeError(
-            "PIGWEED_ROOT must point to the @pigweed repository resolved by Bzlmod "
-            "(for Bazel 9, `$(bazel info output_base)/external/pigweed+`)."
-        )
-    # Export is read-only with respect to the Bzlmod-resolved Pigweed repository.
-
-    formatter_source = PW_ROOT / "pw_string" / "format.cc"
-    if not formatter_source.is_file() or "::vsnprintf(" not in formatter_source.read_text(
-        encoding="utf-8"
-    ):
-        raise RuntimeError(
-            "The Bzlmod-resolved Pigweed tree is missing the AVR formatting patch. "
-            "Check the root git_override patch list before exporting."
-        )
-
-    print(f"[*] Exporting Pigweed AVR Arduino Library to: {dest_dir}")
-    if dest_dir.exists():
-        shutil.rmtree(dest_dir)
-    dest_dir.mkdir(parents=True, exist_ok=True)
-
-    src_dir = dest_dir / "src"
-    src_dir.mkdir(parents=True, exist_ok=True)
-
-    # 1. Copy library.properties
-    shutil.copy2(REPO_ROOT / "library.properties", dest_dir / "library.properties")
-
-    # 2. Copy root header and minimal runtime stubs
-    for f in [
-        "PigweedAVR.h",
-        "arduino_stream.h",
-        "cxx_abi_stubs.cpp",
-    ]:
-        shutil.copy2(REPO_ROOT / "src" / f, src_dir / f)
-
-    # 3. Copy custom AVR backends
-    backends = [
-        "pw_assert_avr",
-        "pw_chrono_avr",
-        "pw_log_avr",
-        "pw_metric_avr",
-        "pw_spi_avr",
-        "pw_digital_io_avr",
-        "pw_analog_avr",
-        "pw_transfer_avr",
-    ]
-    for backend in backends:
-        b_path = REPO_ROOT / backend
-        if (b_path / "public").exists():
-            shutil.copytree(b_path / "public", src_dir, dirs_exist_ok=True)
-        if (b_path / "public_overrides").exists():
-            shutil.copytree(b_path / "public_overrides", src_dir, dirs_exist_ok=True)
-        if (b_path / "src").exists():
-            for src_file in (b_path / "src").glob("*.cpp"):
-                if any(token in src_file.stem.lower() for token in ("test", "example", "fuzzer", "perf", "fake", "mock")):
-                    continue
-                shutil.copy2(src_file, src_dir / src_file.name)
-
-    # 4. Copy Pigweed modules public headers and implementation sources
-    modules = [
-        "pw_status",
-        "pw_result",
-        "pw_span",
-        "pw_bytes",
-        "pw_varint",
-        "pw_containers",
-        "pw_stream",
-        "pw_checksum",
-        "pw_hdlc",
-        "pw_function",
-        "pw_string",
-        "pw_base64",
-        "pw_tokenizer",
-        "pw_chrono",
-        "pw_sync",
-        "pw_preprocessor",
-        "pw_numeric",
-        "pw_enum",
-        "pw_memory",
-        "pw_polyfill",
-        "pw_protobuf",
-        "pw_assert",
-        "pw_rpc",
-        "pw_transfer",
-        "pw_log",
-        "pw_metric",
-        "pw_spi",
-        "pw_digital_io",
-        "pw_analog",
-        "pw_toolchain",
-    ]
-
-    for mod in modules:
-        mod_path = PW_ROOT / mod
-        pub_dirs = [mod_path / "public", mod_path / "cpp" / "public"]
-        for p in pub_dirs:
-            if p.exists():
-                shutil.copytree(p, src_dir, dirs_exist_ok=True)
-
-        if mod == "pw_sync":
-            continue
-
-        EXCLUDED_SOURCES = {
-            "pw_assert_examples.cc",
-            "pw_assert_fake_backend.cc",
-            "pw_polyfill_test.cc",
-            "pw_containers_test_helpers.cc",
-            "pw_tokenizer_generate_decoding_test_data.cc",
-            "pw_tokenizer_tokenize_c99_test_entry_point.cc",
-            "pw_tokenizer_csv.cc",
-            "pw_tokenizer_detokenize.cc",
-            "pw_tokenizer_detokenize_from_this_program.cc",
-            "pw_tokenizer_token_database.cc",
-            "pw_tokenizer_decode.cc",
-            "pw_containers_aa_tree.cc",
-            "pw_containers_aa_tree_item.cc",
-            "pw_containers_intrusive_map.cc",
-            "pw_stream_socket_stream.cc",
-            "pw_stream_std_file_stream.cc",
-            "pw_hdlc_hdlc_sys_io_system_server.cc",
-            "pw_hdlc_router.cc",
-            "pw_hdlc_wire_packet_parser.cc",
-            "pw_chrono_wrap_time_build_time.cc",
-            "pw_chrono_wrap_time_system_clock.cc",
-            "pw_chrono_system_clock.cc",
-            "pw_log_proto_utils.cc",
-            "metric_service_nanopb.cc",
-            "pw_digital_io_digital_io_service.cc",
-            "pw_spi_mock_initiator.cc",
-            "pw_crypto_aes_boringssl.cc",
-            "pw_crypto_aes_mbedtls.cc",
-            "pw_crypto_chacha20_boringssl.cc",
-            "pw_crypto_chacha20_mbedtls.cc",
-            "pw_crypto_ecdh_boringssl.cc",
-            "pw_crypto_ecdh_mbedtls.cc",
-            "pw_crypto_ecdsa_mbedtls.cc",
-            "pw_crypto_sha256_mbedtls.cc",
-            "pw_crypto_sha256_mock.cc",
-            "pw_ring_buffer_prefixed_entry_ring_buffer.cc",
-            "pw_string_string_builder.cc",
-            "pw_string_type_to_string.cc",
-            "pw_string_format.cc",
-            "pw_string_utf_codecs.cc",
-            "pw_bytes_byte_builder.cc",
-            "pw_bytes_alignment.cc",
-            "pw_containers_inline_var_len_entry_queue.cc",
-            "pw_containers_intrusive_queue.cc",
-            "pw_containers_var_len_entry.cc",
-            "pw_containers_var_len_entry_queue_iterator.cc",
-            "pw_transfer_atomic_file_transfer_handler.cc",
-            # The AVR integration uses fixed-lifetime stream handlers. Exclude the
-            # unused allocator-backed file-handler implementation to avoid a
-            # platform mutex dependency for an allocation API not used on AVR.
-            "pw_transfer_handler_allocator.cc",
-        }
-        excluded_source_stems = {Path(name).stem for name in EXCLUDED_SOURCES}
-
-        # Copy .cc sources for compilation
-        for cc_file in mod_path.glob("*.cc"):
-            if mod == "pw_rpc" and cc_file.name not in {
-                "call.cc",
-                "client.cc",
-                "client_call.cc",
-                "channel.cc",
-                "channel_list.cc",
-                "endpoint.cc",
-                "packet.cc",
-                "packet_meta.cc",
-                "server.cc",
-                "server_call.cc",
-                "service.cc",
-            }:
-                continue
-            target_name = f"{mod}_{cc_file.stem}.cpp"
-            if (
-                not cc_file.name.endswith(("_test.cc", "_fuzzer.cc", "_perf_test.cc"))
-                and not any(token in cc_file.stem.lower() for token in ("test", "example", "fuzzer", "perf", "fake", "mock"))
-                and cc_file.name not in EXCLUDED_SOURCES
-                and cc_file.stem not in excluded_source_stems
-                and Path(target_name).stem not in excluded_source_stems
-            ):
-                shutil.copy2(cc_file, src_dir / target_name)
-        for cc_file in (mod_path / "cpp").glob("*.cc"):
-            target_name = f"{mod}_{cc_file.stem}.cpp"
-            if (
-                not cc_file.name.endswith(("_test.cc", "_fuzzer.cc"))
-                and not any(token in cc_file.stem.lower() for token in ("test", "example", "fuzzer", "perf", "fake", "mock"))
-                and cc_file.name not in EXCLUDED_SOURCES
-                and cc_file.stem not in excluded_source_stems
-                and Path(target_name).stem not in excluded_source_stems
-            ):
-                shutil.copy2(cc_file, src_dir / target_name)
-
-    nanopb_rpc_path = PW_ROOT / "pw_rpc" / "nanopb"
-    shutil.copytree(nanopb_rpc_path / "public", src_dir, dirs_exist_ok=True)
-    for cc_file in nanopb_rpc_path.glob("*.cc"):
-        if cc_file.name in {"common.cc", "method.cc", "server_reader_writer.cc"}:
-            shutil.copy2(cc_file, src_dir / f"pw_rpc_nanopb_{cc_file.stem}.cpp")
-    raw_rpc_path = PW_ROOT / "pw_rpc" / "raw"
-    shutil.copytree(raw_rpc_path / "public", src_dir, dirs_exist_ok=True)
-    shutil.copy2(raw_rpc_path / "method.cc", src_dir / "pw_rpc_raw_method.cpp")
-
-    # Export the upstream bare-metal mutex backend selected for the AVR
-    # (os:none) target. pw_sync:no_lock is only the NoLock utility header; it
-    # is not a mutex backend and does not provide mutex_native.h.
-    sync_backend_root = PW_ROOT / "pw_sync_baremetal"
-    sync_public = sync_backend_root / "public"
-    sync_overrides = sync_backend_root / "public_overrides" / "pw_sync_backend"
-    required_sync_headers = (
-        sync_public / "pw_sync_baremetal" / "mutex_native.h",
-        sync_public / "pw_sync_baremetal" / "mutex_inline.h",
-        sync_overrides / "mutex_native.h",
-        sync_overrides / "mutex_inline.h",
-    )
-    missing_sync_headers = [path for path in required_sync_headers if not path.is_file()]
-    if missing_sync_headers:
-        raise FileNotFoundError(
-            "Pinned upstream pw_sync_baremetal mutex backend is incomplete: "
-            + ", ".join(str(path) for path in missing_sync_headers)
-        )
-    shutil.copytree(sync_public, src_dir, dirs_exist_ok=True)
-    shutil.copytree(
-        sync_backend_root / "public_overrides",
-        src_dir,
-        dirs_exist_ok=True,
-    )
-
-    # These are the RPC translation units compiled by the Arduino export
-    # probes. Validate the exported artifacts themselves, not just the source
-    # selection above, so a missing or overwritten translation unit is clear.
-    required_rpc_sources = (
-        "pw_rpc_call.cpp",
-        "pw_rpc_client.cpp",
-        "pw_rpc_raw_method.cpp",
-        "pw_metric_metric_service_pwpb.cpp",
-    )
-    for source_name in required_rpc_sources:
-        source_path = src_dir / source_name
-        if not source_path.is_file():
-            raise FileNotFoundError(
-                f"Required upstream RPC translation unit was not exported: {source_path}"
-            )
-    # Upstream module headers are copied after the first backend pass above.
-    # Re-apply the selected AVR backend headers last so Pigweed's generic
-    # pw_assert_backend templates cannot overwrite the AVR ABI/macros.
-    for backend in (
-        "pw_assert_avr",
-        "pw_chrono_avr",
-        "pw_log_avr",
-        "pw_metric_avr",
-        "pw_spi_avr",
-        "pw_digital_io_avr",
-        "pw_analog_avr",
-    ):
-        backend_public = REPO_ROOT / backend / "public"
-        if backend_public.is_dir():
-            shutil.copytree(backend_public, src_dir, dirs_exist_ok=True)
-        backend_overrides = REPO_ROOT / backend / "public_overrides"
-        if backend_overrides.is_dir():
-            shutil.copytree(backend_overrides, src_dir, dirs_exist_ok=True)
-
-    # Strip any test/example translation units copied indirectly from public
-    # module trees; Arduino CLI compiles every source in the library.
-    for source_path in src_dir.rglob("*"):
-        if source_path.is_file() and source_path.suffix in {".cc", ".cpp"}:
-            if any(token in source_path.stem.lower() for token in ("test", "example", "fuzzer", "perf", "fake", "mock")):
-                source_path.unlink()
-
-    copy_bazel_generated_proto_outputs(src_dir)
-
-    # The PWPB/raw-RPC bindings are copied from declared Bazel outputs above.
-    # The cooperative source implementation must be the exact patched pinned
-    # upstream Pigweed revision resolved by Bzlmod.
-    transfer_thread_header = (
-        PW_ROOT / "pw_transfer" / "public" / "pw_transfer" / "transfer_thread.h"
-    )
-    transfer_thread_source = PW_ROOT / "pw_transfer" / "transfer_thread.cc"
-    if (
-        not transfer_thread_header.is_file()
-        or "Poll(size_t budget" not in transfer_thread_header.read_text(encoding="utf-8")
-        or not transfer_thread_source.is_file()
-        or "TransferThread::Poll(size_t budget)" not in transfer_thread_source.read_text(encoding="utf-8")
-    ):
-        raise RuntimeError(
-            "pw_transfer cooperative source patch is missing from the Bzlmod-resolved "
-            "@pigweed repository. Check the root git_override patch list."
-        )
-
-    # The AVR port exposes the upstream stream-backed handlers; the
-    # allocator-backed file-handler API is not part of this firmware surface.
-    (src_dir / "pw_transfer" / "handler_allocator.h").unlink(missing_ok=True)
-
-    # Fuchsia stdcompat and fit dependencies (required by pw_function)
-    for fuchsia_lib in ["stdcompat", "fit"]:
-        fuchsia_include = (
-            PW_ROOT
-            / "third_party"
-            / "fuchsia"
-            / "repo"
-            / "sdk"
-            / "lib"
-            / fuchsia_lib
-            / "include"
-        )
-        if fuchsia_include.exists():
-            shutil.copytree(fuchsia_include, src_dir, dirs_exist_ok=True)
-
-    # Copy the small compiled avr-libstdcpp support sources as Arduino
-    # translation units. Do not export runtime/new.cpp or runtime/atomic.cpp:
-    # the AVR port is heap-free and pw_metric_avr owns atomic shims.
-    stdcpp_sources = REPO_ROOT / "third_party" / "avr-libstdcpp" / "src"
-    for source_file in sorted(stdcpp_sources.glob("*.cc")):
-        shutil.copy2(
-            source_file,
-            src_dir / f"avr_libstdcpp_{source_file.stem}.cpp",
-        )
-
-    # Copy avr-libstdcpp versioned trees; do not dump unversioned STL headers
-    # into PigweedAVR/src where they would shadow host/32-bit toolchains or
-    # conflict with the selected gcc<ver>/include directory.
-    for gcc_ver in ["gcc10", "gcc12", "gcc13", "gcc15", "gcc16"]:
-        gcc_path = REPO_ROOT / "third_party" / "avr-libstdcpp" / gcc_ver
-        if gcc_path.exists():
-            shutil.copytree(gcc_path, dest_dir / gcc_ver, dirs_exist_ok=True)
-
-    # 5. Create an upstream pw_rpc + HDLC server example.
-    # Applications register their generated Pigweed services on this server.
-    examples_dir = dest_dir / "examples" / "YunRpc"
-    examples_dir.mkdir(parents=True, exist_ok=True)
-
-    example_ino = """// ATmega2560-class Arduino: upstream Pigweed pw_rpc over HDLC/UART.
-#include <Arduino.h>
-#include <PigweedAVR.h>
-#include "avr_uart_stream.h"
-#include "pw_hdlc/rpc_channel.h"
-#include "pw_rpc/server.h"
-
-namespace {
-constexpr uint64_t kHdlcAddress = 1;
-constexpr uint32_t kRpcChannelId = 1;
-
-avr_port::AvrUartStream uart(115200, avr_port::UartPort::kUsart1);
-pw::hdlc::RpcChannelOutput output(uart, kHdlcAddress, "yun-rpc");
-pw::rpc::Channel channels[] = {
-    pw::rpc::Channel::Create<kRpcChannelId>(&output)};
-pw::rpc::Server server(pw::span<pw::rpc::Channel>(channels, 1));
-std::byte decoder_storage[128]{};
-pw::hdlc::Decoder decoder{pw::ByteSpan(decoder_storage)};
-
-void PollUart() {
-  while (Serial1.available() > 0) {
-    const std::byte value{static_cast<uint8_t>(Serial1.read())};
-    auto frame = decoder.Process(value);
-    if (!frame.ok()) continue;
-    if (frame->address() != kHdlcAddress) continue;
-    (void)server.ProcessPacket(frame->data());
-  }
+MODULES = {
+    "pw_status", "pw_result", "pw_span", "pw_bytes", "pw_varint",
+    "pw_containers", "pw_stream", "pw_checksum", "pw_hdlc", "pw_function",
+    "pw_string", "pw_base64", "pw_tokenizer", "pw_chrono", "pw_sync",
+    "pw_preprocessor", "pw_numeric", "pw_enum", "pw_memory", "pw_polyfill",
+    "pw_protobuf", "pw_assert", "pw_rpc", "pw_transfer", "pw_log",
+    "pw_metric", "pw_spi", "pw_digital_io", "pw_analog", "pw_toolchain",
 }
-}  // namespace
-
-void setup() {
-  Serial1.begin(115200);
-  // Register generated pw_rpc services here, before processing packets.
+EXCLUDED = {
+    "pw_assert_examples.cc", "pw_assert_fake_backend.cc", "pw_polyfill_test.cc",
+    "pw_containers_test_helpers.cc", "pw_tokenizer_generate_decoding_test_data.cc",
+    "pw_tokenizer_tokenize_c99_test_entry_point.cc", "pw_tokenizer_csv.cc",
+    "pw_tokenizer_detokenize.cc", "pw_tokenizer_detokenize_from_this_program.cc",
+    "pw_tokenizer_token_database.cc", "pw_tokenizer_decode.cc",
+    "pw_containers_aa_tree.cc", "pw_containers_aa_tree_item.cc",
+    "pw_containers_intrusive_map.cc", "pw_stream_socket_stream.cc",
+    "pw_stream_std_file_stream.cc", "pw_hdlc_hdlc_sys_io_system_server.cc",
+    "pw_hdlc_router.cc", "pw_hdlc_wire_packet_parser.cc",
+    "pw_chrono_wrap_time_build_time.cc", "pw_chrono_wrap_time_system_clock.cc",
+    "pw_chrono_system_clock.cc", "pw_log_proto_utils.cc", "metric_service_nanopb.cc",
+    "pw_digital_io_digital_io_service.cc", "pw_spi_mock_initiator.cc",
+    "pw_crypto_aes_boringssl.cc", "pw_crypto_aes_mbedtls.cc",
+    "pw_crypto_chacha20_boringssl.cc", "pw_crypto_chacha20_mbedtls.cc",
+    "pw_crypto_ecdh_boringssl.cc", "pw_crypto_ecdh_mbedtls.cc",
+    "pw_crypto_ecdsa_mbedtls.cc", "pw_crypto_sha256_mbedtls.cc",
+    "pw_crypto_sha256_mock.cc", "pw_ring_buffer_prefixed_entry_ring_buffer.cc",
+    "pw_string_string_builder.cc", "pw_string_type_to_string.cc",
+    "pw_string_format.cc", "pw_string_utf_codecs.cc", "pw_bytes_byte_builder.cc",
+    "pw_bytes_alignment.cc", "pw_containers_inline_var_len_entry_queue.cc",
+    "pw_containers_intrusive_queue.cc", "pw_containers_var_len_entry.cc",
+    "pw_containers_var_len_entry_queue_iterator.cc",
+    "pw_transfer_atomic_file_transfer_handler.cc", "pw_transfer_handler_allocator.cc",
 }
-
-void loop() {
-  PollUart();
+RPC_ROOT = {
+    "call.cc", "client.cc", "client_call.cc", "channel.cc", "channel_list.cc",
+    "endpoint.cc", "packet.cc", "packet_meta.cc", "server.cc", "server_call.cc",
+    "service.cc",
 }
-"""
-    (examples_dir / "YunRpc.ino").write_text(example_ino)
-
-    audit_export_no_hosted_stl(dest_dir)
-
-    print(
-        f"[+] Successfully exported Arduino Library ({len(list(src_dir.glob('*')))} components)."
-    )
-
-
-# Static/fixed-capacity containers are valid on AVR. In particular,
-# std::array and Pigweed's bounded pw::Vector must not be rejected here.
-# Dynamic standard containers remain forbidden in production-owned sources.
-_PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("#include <vector>", re.compile(r"#\s*include\s*<vector>")),
-    ("#include <string>", re.compile(r"#\s*include\s*<string>")),
-    ("#include <deque>", re.compile(r"#\s*include\s*<deque>")),
-    ("#include <list>", re.compile(r"#\s*include\s*<list>")),
-    ("#include <map>", re.compile(r"#\s*include\s*<map>")),
-    ("#include <set>", re.compile(r"#\s*include\s*<set>")),
+BACKENDS = {
+    "pw_assert_avr", "pw_chrono_avr", "pw_log_avr", "pw_metric_avr",
+    "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr",
+}
+OWNED = {
+    "src/PigweedAVR.h", "src/arduino_stream.h", "src/avr_uart_stream.h",
+    "src/cxx_abi_stubs.cpp",
+    "tests/arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
+    "tests/arduino_metric_export_probe/arduino_metric_export_probe.ino",
+    "tests/arduino_vector_export_probe.cpp", "tests/pw_rpc_upstream_probe.cpp",
+    "tests/pw_transfer_production_api_probe.cpp",
+    "tests/pw_transfer_upstream_probe.cpp", "tools/ci/arduino_export_probe.cpp",
+}
+DYNAMIC = (
+    ("<vector>", re.compile(r"#\s*include\s*<vector>")),
+    ("<string>", re.compile(r"#\s*include\s*<string>")),
     ("std::vector", re.compile(r"\bstd::vector\b")),
     ("std::string", re.compile(r"\bstd::string\b")),
     ("std::deque", re.compile(r"\bstd::deque\b")),
@@ -493,68 +73,268 @@ _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = 
     ("std::shared_ptr", re.compile(r"\bstd::shared_ptr\b")),
     ("std::function", re.compile(r"\bstd::function\b")),
 )
-
-_HOSTED_STL_INCLUDE_RE = re.compile(
-    r"#\s*include\s*<("
-    r"vector|string|iostream|sstream|fstream|thread|condition_variable|"
-    r"future|map|set|unordered_map|unordered_set|list|deque|queue|stack|"
-    r"stdexcept|regex"
-    r")>"
+HOSTED = re.compile(
+    r"#\s*include\s*<(vector|string|iostream|sstream|fstream|thread|"
+    r"condition_variable|future|map|set|unordered_map|unordered_set|list|"
+    r"deque|queue|stack|stdexcept|regex)>"
 )
 
 
-def _strip_cpp_comments(text: str) -> str:
+def uncomment(text):
     text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     return re.sub(r"//[^\n]*", "", text)
 
 
-def audit_export_no_hosted_stl(dest_dir: Path) -> None:
-    """Reject heap-backed standard containers and hosted runtime headers.
+def source(entry):
+    path = Path(entry["path"])
+    if not path.is_file():
+        raise FileNotFoundError("Missing declared input: " + entry["path"])
+    return path
 
-    Freestanding/fixed-capacity facilities such as std::array and Pigweed's
-    bounded pw::Vector are supported and intentionally allowed.
-    """
-    violations: list[str] = []
 
-    port_owned_files = (
-        REPO_ROOT / "src" / "PigweedAVR.h",
-        REPO_ROOT / "src" / "main.cpp",
-        REPO_ROOT / "src" / "arduino_stream.h",
-        REPO_ROOT / "src" / "avr_uart_stream.h",
-        REPO_ROOT / "tests" / "arduino_transfer_export_probe" / "arduino_transfer_export_probe.ino",
-        REPO_ROOT / "tests" / "arduino_metric_export_probe" / "arduino_metric_export_probe.ino",
-        REPO_ROOT / "tests" / "pw_rpc_upstream_probe.cpp",
-        REPO_ROOT / "tests" / "pw_transfer_upstream_probe.cpp",
-        REPO_ROOT / "tools" / "ci" / "arduino_export_probe.cpp",
-        dest_dir / "examples" / "YunRpc" / "YunRpc.ino",
-    )
-    for path in port_owned_files:
-        if not path.is_file():
-            continue
-        cleaned = _strip_cpp_comments(path.read_text(encoding="utf-8", errors="ignore"))
-        for lineno, line in enumerate(cleaned.splitlines(), start=1):
-            for label, pattern in _PORT_FORBIDDEN_DYNAMIC_STL_PATTERNS:
-                if pattern.search(line):
-                    violations.append(f"{path}:{lineno}: forbidden AVR port token '{label}'")
+def relative(entry):
+    workspace = entry["workspace"]
+    value = entry["short_path"].replace("\\", "/")
+    if workspace:
+        prefix = "../" + workspace + "/"
+        if not value.startswith(prefix):
+            raise ValueError("Unexpected external short_path: " + value)
+        value = value[len(prefix):]
+    return value
 
-    src_dir = dest_dir / "src"
-    for cpp_file in sorted(src_dir.glob("*.cpp")):
-        cleaned = _strip_cpp_comments(cpp_file.read_text(encoding="utf-8", errors="ignore"))
-        for lineno, line in enumerate(cleaned.splitlines(), start=1):
-            match = _HOSTED_STL_INCLUDE_RE.search(line)
-            if match:
-                violations.append(
-                    f"{cpp_file.name}:{lineno}: forbidden hosted STL header <{match.group(1)}>"
+
+def header_path(entry, value):
+    if entry["path"].startswith("bazel-out/"):
+        package = entry.get("package", "")
+        return value[len(package) + 1:] if package and value.startswith(package + "/") else value
+    if "_virtual_includes/" in value:
+        suffix = value.split("_virtual_includes/", 1)[1].split("/", 1)
+        return suffix[1] if len(suffix) == 2 else None
+    for marker in ("/public_overrides/", "/public/", "/cpp/public/"):
+        if marker in "/" + value:
+            return value.split(marker, 1)[1]
+    if value.startswith("third_party/fuchsia/") and "/include/" in value:
+        return value.split("/include/", 1)[1]
+    return None
+
+
+def stage_file(staged, name, source_file, priority, owner):
+    name = name.replace("\\", "/").lstrip("/")
+    if not name or name.startswith("../") or "/../" in name:
+        raise ValueError("Unsafe output path: " + name)
+    old = staged.get(name)
+    if old:
+        old_priority, old_source, old_owner = old
+        if priority < old_priority:
+            return
+        if priority == old_priority:
+            if old_source.read_bytes() != source_file.read_bytes():
+                raise ValueError("Output collision at " + name + ": " + old_owner + " / " + owner)
+            return
+    staged[name] = (priority, source_file, owner)
+
+
+def stage_rpc_source(entry, value, source_file, staged):
+    parts = value.split("/")
+    if len(parts) < 2 or not value.endswith(".cc"):
+        return
+    module, filename = parts[0], parts[-1]
+    stem = Path(filename).stem.lower()
+    if module not in MODULES or module == "pw_sync" or filename in EXCLUDED:
+        return
+    if filename.endswith(("_test.cc", "_fuzzer.cc", "_perf_test.cc")):
+        return
+    if any(term in stem for term in ("test", "example", "fuzzer", "perf", "fake", "mock")):
+        return
+    if module == "pw_rpc":
+        if len(parts) == 2 and filename in RPC_ROOT:
+            output = "pw_rpc_" + Path(filename).stem + ".cpp"
+        elif len(parts) == 3 and parts[1] == "nanopb" and filename in {
+            "common.cc", "method.cc", "server_reader_writer.cc"
+        }:
+            output = "pw_rpc_nanopb_" + Path(filename).stem + ".cpp"
+        elif len(parts) == 3 and parts[1] == "raw" and filename == "method.cc":
+            output = "pw_rpc_raw_method.cpp"
+        else:
+            return
+    else:
+        output = module + "_" + Path(filename).stem + ".cpp"
+    stage_file(staged, "PigweedAVR/src/" + output, source_file, 1, entry["short_path"])
+
+
+def package_inputs(entries, output):
+    staged = {}
+    for entry in entries:
+        source_file = source(entry)
+        workspace = entry["workspace"]
+        value = relative(entry)
+        suffix = source_file.suffix.lower()
+
+        if workspace == "pigweed+":
+            if suffix in {".h", ".hh", ".hpp", ".inc"}:
+                include = header_path(entry, value)
+                if include:
+                    stage_file(staged, "PigweedAVR/src/" + include, source_file, 1, entry["short_path"])
+            elif suffix == ".cc":
+                stage_rpc_source(entry, value, source_file, staged)
+
+        elif workspace == "avr_libstdcpp+":
+            if value.startswith("gcc15/include/"):
+                stage_file(staged, "PigweedAVR/" + value, source_file, 1, entry["short_path"])
+            elif value.startswith("gcc15/src/") and suffix == ".cc":
+                stage_file(
+                    staged, "PigweedAVR/src/avr_libstdcpp_" + source_file.stem + ".cpp",
+                    source_file, 1, entry["short_path"]
                 )
 
-    if violations:
-        raise RuntimeError(
-            "AVR Arduino export STL policy audit failed:\n" + "\n".join(violations)
-        )
+        elif workspace == "nanopb+" and suffix in {".h", ".c"}:
+            stage_file(staged, "Nanopb/src/" + source_file.name, source_file, 1, entry["short_path"])
+
+        elif workspace == "":
+            if value == "library.properties":
+                stage_file(staged, "PigweedAVR/library.properties", source_file, 40, entry["short_path"])
+                continue
+            first = value.partition("/")[0]
+            if first in BACKENDS:
+                if "/_virtual_includes/" in "/" + value:
+                    continue
+                if "/public_overrides/" in "/" + value:
+                    include = value.split("/public_overrides/", 1)[1]
+                    stage_file(staged, "PigweedAVR/src/" + include, source_file, 30, entry["short_path"])
+                elif "/public/" in "/" + value:
+                    include = value.split("/public/", 1)[1]
+                    stage_file(staged, "PigweedAVR/src/" + include, source_file, 30, entry["short_path"])
+                elif "/src/" in "/" + value and suffix in {".c", ".cc", ".cpp"}:
+                    stage_file(staged, "PigweedAVR/src/" + source_file.name, source_file, 30, entry["short_path"])
+                continue
+            if value.startswith("src/"):
+                name = value.split("/", 1)[1]
+                if name in {"PigweedAVR.h", "arduino_stream.h", "avr_uart_stream.h", "cxx_abi_stubs.cpp"}:
+                    stage_file(staged, "PigweedAVR/src/" + name, source_file, 40, entry["short_path"])
+
+    if "PigweedAVR/library.properties" not in staged:
+        raise FileNotFoundError("Manifest omitted library.properties")
+
+    for name, (_, source_file, _) in sorted(staged.items()):
+        destination = output / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source_file, destination)
+
+    nanopb = output / "Nanopb"
+    nanopb.mkdir(parents=True, exist_ok=True)
+    (nanopb / "library.properties").write_text(
+        "name=Nanopb\nversion=0.4.9.3\nauthor=nanopb\nmaintainer=nanopb\n"
+        "sentence=Zero-copy Protocol Buffers runtime\n"
+        "paragraph=Pinned Nanopb runtime used by Pigweed pw_rpc nanopb bindings.\n"
+        "category=Communication\narchitectures=*\nincludes=pb.h\n",
+        encoding="utf-8",
+    )
+    example_dir = output / "PigweedAVR" / "examples" / "Atmega2560Rpc"
+    example_dir.mkdir(parents=True, exist_ok=True)
+    (example_dir / "Atmega2560Rpc.ino").write_text(
+        """// ATmega2560 application: upstream Pigweed pw_rpc over HDLC/UART.
+#include <Arduino.h>
+#include <PigweedAVR.h>
+#include "avr_uart_stream.h"
+#include "pw_hdlc/rpc_channel.h"
+#include "pw_rpc/server.h"
+
+namespace {
+constexpr uint64_t kHdlcAddress = 1;
+constexpr uint32_t kRpcChannelId = 1;
+avr_port::AvrUartStream uart(115200, avr_port::UartPort::kUsart1);
+pw::hdlc::RpcChannel output(uart, kHdlcAddress, "avr-rpc");
+pw::rpc::Channel channels[] = {pw::rpc::Channel::Create<kRpcChannelId>(&output)};
+pw::rpc::Server server(pw::span<pw::rpc::Channel>(channels, 1));
+std::byte decoder_storage[128]{};
+pw::hdlc::Decoder decoder{pw::ByteSpan(decoder_storage)};
+void PollUart() {
+  while (Serial1.available() > 0) {
+    const std::byte value{static_cast<uint8_t>(Serial1.read())};
+    auto frame = decoder.Process(value);
+    if (!frame.ok() || frame->address() != kHdlcAddress) continue;
+    (void)server.ProcessPacket(frame->data());
+  }
+}
+}  // namespace
+void setup() { Serial1.begin(115200); }
+void loop() { PollUart(); }
+""",
+        encoding="utf-8",
+    )
+
+
+def audit(output, entries):
+    errors = []
+    for entry in entries:
+        if entry["workspace"] == "" and entry["short_path"] in OWNED:
+            text = uncomment(source(entry).read_text(encoding="utf-8", errors="ignore"))
+            for number, line in enumerate(text.splitlines(), 1):
+                for label, pattern in DYNAMIC:
+                    if pattern.search(line):
+                        errors.append(entry["short_path"] + ":" + str(number) + ": " + label)
+    src = output / "PigweedAVR" / "src"
+    for path in sorted(src.rglob("*.cpp")):
+        text = uncomment(path.read_text(encoding="utf-8", errors="ignore"))
+        for number, line in enumerate(text.splitlines(), 1):
+            match = HOSTED.search(line)
+            if match:
+                errors.append(str(path.relative_to(src)) + ":" + str(number) + ": hosted <" + match.group(1) + ">")
+    if errors:
+        raise RuntimeError("AVR STL audit failed:\n" + "\n".join(errors))
+
+
+def validate(output):
+    root = output / "PigweedAVR"
+    src = root / "src"
+    required = (
+        "library.properties", "src/PigweedAVR.h", "src/arduino_stream.h",
+        "src/avr_uart_stream.h", "src/cxx_abi_stubs.cpp",
+        "src/pw_rpc/internal/packet.pwpb.h", "src/pw_rpc/server.h",
+        "src/pw_rpc/client.h", "src/pw_rpc_client.cpp", "src/pw_rpc_client_call.cpp",
+        "src/pw_containers/vector.h", "src/pw_protobuf/encoder.h",
+        "src/pw_transfer/transfer_thread.h", "src/pw_transfer/transfer.pwpb.h",
+        "src/pw_transfer/transfer.raw_rpc.pb.h",
+        "src/pw_transfer/cooperative_handler_registration.h",
+        "src/pw_sync_backend/mutex_native.h", "src/assert_avr.cpp", "src/atomic_avr.cpp",
+        "src/pw_metric/metric.h", "src/pw_metric/global.h",
+        "src/pw_metric/metric_service_pwpb.h",
+        "src/pw_metric_proto/metric_service.pwpb.h",
+        "src/pw_metric_proto/metric_service.raw_rpc.pb.h",
+        "src/pw_metric_metric.cpp", "src/pw_metric_metric_walker.cpp",
+        "src/pw_metric_metric_service_pwpb.cpp", "src/pw_transfer_transfer_thread.cpp",
+        "gcc15/include/array", "src/avr_libstdcpp_functexcept.cpp",
+        "src/avr_libstdcpp_math.cpp",
+    )
+    missing = [item for item in required if not (root / item).is_file()]
+    if missing:
+        raise FileNotFoundError("Missing Arduino export components:\n" + "\n".join(missing))
+    header = src / "pw_transfer" / "transfer_thread.h"
+    if "PW_TRANSFER_COOPERATIVE 1" not in header.read_text(encoding="utf-8"):
+        raise RuntimeError("Cooperative Transfer patch is absent from exported transfer_thread.h")
+    if (src / "array").exists():
+        raise RuntimeError("Unversioned STL header found in PigweedAVR/src")
+    cc_files = sorted(src.rglob("*.cc"))
+    if cc_files:
+        raise RuntimeError("Arduino export contains .cc files: " + ", ".join(map(str, cc_files)))
+    if not (output / "Nanopb" / "src" / "pb.h").is_file():
+        raise FileNotFoundError("Nanopb runtime is missing from declared Bazel inputs")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--destination", required=True, type=Path)
+    args = parser.parse_args()
+    entries = json.loads(args.manifest.read_text(encoding="utf-8"))
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("Expected a non-empty Bazel Arduino source manifest")
+    args.destination.mkdir(parents=True, exist_ok=True)
+    package_inputs(entries, args.destination)
+    validate(args.destination)
+    audit(args.destination, entries)
+    print("Packaged " + str(len(entries)) + " Bazel-declared inputs")
 
 
 if __name__ == "__main__":
-    out = (
-        Path(sys.argv[1]) if len(sys.argv) > 1 else (REPO_ROOT / "dist" / "PigweedAVR")
-    )
-    export_library(out)
+    main()

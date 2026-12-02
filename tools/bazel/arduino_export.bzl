@@ -147,3 +147,39 @@ arduino_export_manifest = rule(
         ),
     },
 )
+
+
+def _arduino_library_export_impl(ctx):
+    manifest_target = ctx.attr.manifest
+    if _ArduinoExportSourcesInfo not in manifest_target:
+        fail("Manifest target {} does not expose its declared source closure".format(manifest_target.label))
+
+    manifest = ctx.file.manifest
+    output = ctx.actions.declare_directory(ctx.label.name)
+    arguments = ctx.actions.args()
+    arguments.add("--manifest", manifest.path)
+    arguments.add("--destination", output.path)
+
+    ctx.actions.run(
+        executable = ctx.executable._exporter,
+        inputs = depset([manifest], transitive = [manifest_target[_ArduinoExportSourcesInfo].files]),
+        tools = [ctx.attr._exporter[DefaultInfo].files_to_run],
+        outputs = [output],
+        arguments = [arguments],
+        mnemonic = "ArduinoLibraryExport",
+        progress_message = "Packaging declared Pigweed and AVR inputs for Arduino",
+        use_default_shell_env = False,
+    )
+    return [DefaultInfo(files = depset([output]))]
+
+arduino_library_export = rule(
+    implementation = _arduino_library_export_impl,
+    attrs = {
+        "manifest": attr.label(mandatory = True, allow_single_file = True),
+        "_exporter": attr.label(
+            default = Label("//tools:arduino_export_action"),
+            executable = True,
+            cfg = "exec",
+        ),
+    },
+)

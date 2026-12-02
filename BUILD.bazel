@@ -3,7 +3,7 @@ load("@pigweed//pw_build:python.bzl", "pw_py_test")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
-load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest")
+load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest", "arduino_library_export")
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -425,4 +425,9 @@ arduino_export_manifest(
         "//tests:arduino_vector_export_probe.cpp",
         "//tools:ci/arduino_export_probe.cpp",
     ],
+)
+
+arduino_library_export(
+    name = "arduino_library_export",
+    manifest = ":arduino_export_manifest",
 )
