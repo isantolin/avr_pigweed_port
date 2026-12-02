@@ -8,23 +8,9 @@ exports_files([
     "samd21_firmware_main.c",
 ])
 
-_ARM_PREFIX = "../../external/arm_none_eabi_gcc/bin/arm-none-eabi-"
-_XTENSA_PREFIX = "../../external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-"
-
-mcu_cc_toolchain_config(
-    name = "samd21_config",
-    identifier = "arm-none-eabi-gcc-13.2-samd21",
-    tool_prefix = _ARM_PREFIX,
-    target_system = "arm-none-eabi",
-    target_cpu = "cortex-m0plus",
-    c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
-    compile_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
-    link_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-Wl,--gc-sections"],
-)
-
 cc_toolchain(
     name = "samd21_cc_toolchain",
-    toolchain_config = ":samd21_config",
+    toolchain_config = "//:samd21_config",
     all_files = "@arm_none_eabi_gcc//:all_files",
     ar_files = "@arm_none_eabi_gcc//:all_files",
     compiler_files = "@arm_none_eabi_gcc//:all_files",
@@ -56,7 +42,7 @@ mcu_cc_toolchain_config(
 
 cc_toolchain(
     name = "esp32s3_cc_toolchain",
-    toolchain_config = ":esp32s3_config",
+    toolchain_config = "//:esp32s3_config",
     all_files = "@xtensa_esp_elf_gcc//:all_files",
     ar_files = "@xtensa_esp_elf_gcc//:all_files",
     compiler_files = "@xtensa_esp_elf_gcc//:all_files",
