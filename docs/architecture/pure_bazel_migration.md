@@ -15,12 +15,12 @@ port-local duplicate implementations.
 
 ## Verified baseline — 2026-12-02
 
-The latest fully validated baseline is CI run #1086 (`46797737404`) on commit
-`35e3648af98bacfc4700250fe181ac158362df62`: both
+The latest fully validated baseline is CI run #1089 (`46798962079`) on commit
+`c9d42c1881ddf32f5c0c59a249163528d9e4ea93`: both
 `PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS` passed. The AVR
 standard-library symlink, strict lockfile check, host tests, `pw_emu`, firmware,
-RPC/Transfer SimAVR probes, Flash/SRAM reports, and Arduino export/consumer
-compilation all passed the corresponding CI steps.
+RPC/Transfer SimAVR probes, Flash/SRAM reports, Arduino export/consumer
+compilation, and runtime stack-watermark artifact all passed.
 
 | Area | Evidence | Status |
 |---|---|---|
@@ -28,13 +28,13 @@ compilation all passed the corresponding CI steps.
 | Bzlmod | `MODULE.bazel`, committed lockfile and pinned Bazel | Implemented |
 | AVR C++20 STL | GCC 15 standard-library probe | Implemented |
 | libstdc++ source layout | Local Bzlmod module points through a relative link to the pinned submodule's `gcc15` tree; no generated copy step; isolated AVR probe passes | Validated |
-| Firmware, RPC, transfer and module runner | Bazel AVR binaries with SimAVR PASS markers | Validated in both CRC configurations (CI #1086) |
-| `pw_emu` and host integration | Bazel Python/C++ targets | Validated in 4BITS job (CI #1086) |
-| Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1086) |
+| Firmware, RPC, transfer and module runner | Bazel AVR binaries with SimAVR PASS markers | Validated in both CRC configurations (CI #1089) |
+| `pw_emu` and host integration | Bazel Python/C++ targets | Validated in 4BITS job (CI #1089) |
+| Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1089) |
 | Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
 | Pigweed patch preparation | Patch script still changes the pinned submodule before Bazel resolution | Not Bazel-owned |
-| Runtime stack watermark | SimAVR instruction-sampled `min_sp` is exported as Bazel test output per RPC, Transfer and module-runner probe | Implemented in test driver; CI validation pending |
+| Runtime stack watermark | `simavr-stack-watermarks` artifact contains RPC 1,278 B, Transfer 1,023 B and module-runner 671 B observed high-water reports | Validated in 4BITS SimAVR job (CI #1089); observed paths only |
 | Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
 | Physical Bridge validation | Hardware UART/HDLC and full Bridge application | Separate integration gate |
 
@@ -80,7 +80,7 @@ unversioned board packages during the test.
 
 ### 4. Add compiler stack-usage reports
 
-The SimAVR test driver now exports observed per-run stack high-water reports as Bazel test outputs. These measurements cover only executed simulation paths and must not be presented as static bounds. Keep the current Flash/static-SRAM reports. Add a Bazel-owned AVR compile path
+The SimAVR test driver exports observed per-run stack high-water reports as Bazel test outputs. CI #1089 measured 1,278 B for RPC, 1,023 B for Transfer and 671 B for the module runner. These values cover only executed simulation paths and must not be presented as static bounds. Keep the current Flash/static-SRAM reports. Add a Bazel-owned AVR compile path
 that emits GCC `.su` files as declared outputs, then process them into
 per-function reports and conservative call-path/stack-budget reports for the
 firmware and test runner.
