@@ -1,4 +1,5 @@
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@pigweed//pw_unit_test:pw_cc_test.bzl", "pw_cc_test")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -97,7 +98,7 @@ cc_test(
     ],
 )
 
-cc_test(
+pw_cc_test(
     name = "cooperative_transfer_host_test",
     srcs = ["test_cooperative_transfer_host.cpp"],
     copts = [
