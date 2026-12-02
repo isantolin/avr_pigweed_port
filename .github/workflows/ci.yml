@@ -29,9 +29,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
-      - name: Initialize submodules (shallow)
+      - name: Initialize AVR C++ standard library submodule
         run: |
-          git submodule update --init --recursive --depth 1
+          git submodule update --init --recursive --depth 1 third_party/avr-libstdcpp
 
       # Keep this pin synchronized with the Bridge repository; .bazelversion selects Bazel 9.3.3.
       - name: Setup Bazel
@@ -50,10 +50,19 @@ jobs:
           bazel build --config=avr //:avr_stdlib_probe_mega2560
           test -s bazel-bin/avr_stdlib_probe_mega2560.elf
 
-      # Apply the reviewed patches before Bazel snapshots @pigweed.
-      - name: Verify Pigweed AVR patch idempotence and reviewed patch file
+      # Bzlmod fetches the pinned Pigweed git commit and applies the reviewed
+      # source/module patches before any target can consume @pigweed.
+      - name: Resolve the single pinned Pigweed repository through Bzlmod
         run: |
-          bash tools/ci/check_pigweed_patches.sh
+          bazel mod deps --lockfile_mode=update
+          output_base="$(bazel info output_base)"
+          pigweed_root="$output_base/external/pigweed+"
+          test -s "$pigweed_root/pw_transfer/context.cc"
+          test -s "$pigweed_root/pw_string/format.cc"
+          echo "PIGWEED_ROOT=$pigweed_root" >> "$GITHUB_ENV"
+          echo "Resolved Pigweed source: $pigweed_root"
+          grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
+          grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
 
       - name: Build and test host backends and cooperative transfer on host
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'

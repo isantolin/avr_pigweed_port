@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PW_ROOT = REPO_ROOT / "third_party" / "pigweed"
+PW_ROOT = Path(os.environ.get("PIGWEED_ROOT", REPO_ROOT / "third_party" / "pigweed")).resolve()
 
 
 def generate_pw_rpc_packet_header(output_dir: Path) -> Path:

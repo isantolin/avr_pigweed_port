@@ -24,11 +24,19 @@ register_toolchains(
     dev_dependency = True,
 )
 
-# The port and its consumers must resolve one identical upstream Pigweed tree.
-# The top-level bridge module owns the override when consuming this repository.
-local_path_override(
+# Resolve one immutable upstream Pigweed tree through Bzlmod. All AVR
+# adaptations are reviewed patches applied to this repository during resolution;
+# no pre-patched submodule or second Pigweed checkout participates in the build.
+git_override(
     module_name = "pigweed",
-    path = "third_party/pigweed",
+    remote = "https://pigweed.googlesource.com/pigweed/pigweed.git",
+    commit = "247492d08e49dc912bc60e855b57c542a84257df",
+    patches = [
+        "//patches:0000-avr-libstdcpp-headers.patch",
+        "//patches:0001-avr-pw-transfer-and-protobuf.patch",
+        "//patches:0002-avr-module-and-vsnprintf.patch",
+    ],
+    patch_strip = 1,
 )
 
 # Expose the pinned AVR libstdc++ as a Bzlmod dependency to Pigweed itself.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Emit a reproducible Bazel-oriented source audit for the pinned Pigweed gitlink.
 set -euo pipefail
-PW_ROOT="${GITHUB_WORKSPACE:-$(pwd)}/third_party/pigweed"
+PW_ROOT="${PIGWEED_ROOT:-${GITHUB_WORKSPACE:-$(pwd)}/third_party/pigweed}"
 OUT="${GITHUB_WORKSPACE:-$(pwd)}/build/pw-upstream-audit.txt"
 mkdir -p "$(dirname "$OUT")"
 {
