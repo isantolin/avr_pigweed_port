@@ -524,7 +524,10 @@ int main() {
   // The cooperative event is dispatched by Poll. Keep the thread pointer
   // valid while the first callback re-enters EnqueueResourceEvent so the
   // in-flight resource-status guard can reject the nested lookup.
-  if (!transfer_thread.Poll(0).ok()) MarkFailure(success, failure_code, 2);
+  // A zero budget leaves the queued resource lookup pending.
+  if (transfer_thread.Poll(0) != pw::Status::Unavailable()) {
+    MarkFailure(success, failure_code, 2);
+  }
   g_resource_status_thread = nullptr;
 
   if (!duplicate_rejected) MarkFailure(success, failure_code, 31);
