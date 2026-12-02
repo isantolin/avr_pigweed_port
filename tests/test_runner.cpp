@@ -48,6 +48,8 @@ namespace uart {
 
 void Init() {
   avr_port::ConfigureAvrUsart0(115200UL, /*enable_rx=*/false);
+  // Let the USART peripheral settle before the first UDRE0 poll.
+  _delay_us(10);
 }
 
 void Putc(char c) {
