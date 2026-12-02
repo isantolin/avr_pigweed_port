@@ -542,3 +542,20 @@ platform(
         "@pigweed//pw_rpc:yield_mode_busy_loop",
     ],
 )
+
+# Execute the exact pinned cross-compilers in Bazel actions. This validates
+# archive extraction, executable permissions and compiler startup without
+# claiming that the complete MCU SDK/linker/runtime integration is ready.
+genrule(
+    name = "samd21_toolchain_smoke",
+    srcs = ["@arm_none_eabi_gcc//:bin/arm-none-eabi-gcc"],
+    outs = ["samd21_toolchain_version.txt"],
+    cmd = "$(location @arm_none_eabi_gcc//:bin/arm-none-eabi-gcc) --version > $@",
+)
+
+genrule(
+    name = "esp32s3_toolchain_smoke",
+    srcs = ["@xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-gcc"],
+    outs = ["esp32s3_toolchain_version.txt"],
+    cmd = "$(location @xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-gcc) --version > $@",
+)
