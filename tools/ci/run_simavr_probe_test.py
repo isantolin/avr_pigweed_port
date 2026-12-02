@@ -87,7 +87,7 @@ def publish_stack_watermark_report(report: dict[str, object]) -> None:
     if output_root:
         output_path = Path(output_root) / "simavr_stack_watermark.json"
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(rendered + "\\n", encoding="utf-8")
+        output_path.write_text(rendered + "\n", encoding="utf-8")
         print(f"[simavr stack watermark] report={output_path}")
 
 

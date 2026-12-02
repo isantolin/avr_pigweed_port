@@ -86,9 +86,10 @@ per-function reports and conservative call-path/stack-budget reports for the
 firmware and test runner.
 
 Do not label the largest individual frame as maximum runtime stack. Where
-indirect callbacks prevent a static bound, report the limitation and add a
-runtime stack-watermark test if supported. Document stack, static SRAM and
-runtime watermark as separate measurements.
+indirect callbacks prevent a static bound, report the limitation and retain
+the SimAVR runtime high-water tests. These tests observe only executed paths;
+they are not static worst-case bounds. Keep stack, static SRAM and runtime
+watermark as separate measurements.
 
 ### 5. Make CI reproducible and non-mutating
 
