@@ -501,8 +501,8 @@ avr_stack_usage_report(
     ],
 )
 
-# Explicit multi-architecture target platforms. These describe hardware only;
-# compiler toolchains and firmware rules are added as each SDK is made hermetic.
+# Explicit multi-architecture target platforms. Registered compiler toolchains
+# select the cross compilers; board firmware rules follow as each SDK is hermetic.
 platform(
     name = "samd21",
     constraint_values = [
