@@ -394,6 +394,7 @@ genrule(
     tools = [":avr_elf_report"],
     outs = ["test_runner_mega2560_memory.txt"],
     cmd = "$(location :avr_elf_report) --sram=8192 --limit=8192 --output=$@ $(locations :test_runner_mega2560)",
+    testonly = True,
 )
 
  
