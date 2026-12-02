@@ -1,9 +1,12 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -1,1 +1,80 @@
- package(default_visibility = ["//visibility:public"])
-+
+@@ -337,4 +337,79 @@
+ copy_to_bin(
+     name = "js_protos",
+     srcs = ["transfer.proto"],
+ )
+
 +# Bare-metal AVR implementation of the same upstream Transfer sources. This
 +# target is in the canonical Pigweed repository so no repository rule copies
 +# or re-exports a second source tree.
@@ -17,7 +20,6 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    "transfer.cc",
 +    "transfer_thread.cc",
 +]
-+
 +_AVR_COOPERATIVE_DEPS = [
 +    "//pw_assert:assert",
 +    "//pw_assert:check",
@@ -46,7 +48,6 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    "@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"],
 +    "//conditions:default": [],
 +})
-+
 +cc_library(
 +    name = "pw_transfer_avr",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
@@ -62,7 +63,6 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    ],
 +    deps = _AVR_COOPERATIVE_DEPS,
 +)
-+
 +# This target exposes bounded-queue injection only for host and emulated
 +# integration tests; firmware consumers use :pw_transfer_avr.
 +cc_library(
@@ -81,7 +81,6 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    ],
 +    deps = _AVR_COOPERATIVE_DEPS,
 +)
-+
 diff --git a/pw_transfer/public/pw_transfer/cooperative_handler_registration.h b/pw_transfer/public/pw_transfer/cooperative_handler_registration.h
 new file mode 100644
 --- /dev/null
