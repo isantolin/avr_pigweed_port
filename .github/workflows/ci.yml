@@ -190,12 +190,6 @@ jobs:
             dist/PigweedAVR/src/avr_libstdcpp_functexcept.cpp
             dist/PigweedAVR/src/avr_libstdcpp_math.cpp
           )
-          for rpc_source in pw_rpc_call.cpp pw_rpc_client.cpp pw_rpc_raw_method.cpp pw_metric_metric_service_pwpb.cpp; do
-            if ! grep -q "^#define PW_RPC_USE_GLOBAL_MUTEX 0$" "dist/PigweedAVR/src/$rpc_source"; then
-              echo "::error::Missing lockless AVR RPC configuration in $rpc_source"
-              exit 1
-            fi
-          done
           for required_file in "${required_files[@]}"; do
             if [ ! -s "$required_file" ]; then
               echo "::error::Missing or empty Arduino export component: $required_file"
@@ -241,9 +235,15 @@ jobs:
           test -d "$AVR_STDCPP_INC"
           # Validate C++20 compilation with native <bit> (std::endian) and zero manual feature-macro shims.
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++20 \
+            -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 \
+            -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 \
+            -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32 \
             -fsyntax-only -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tools/ci/arduino_export_probe.cpp
           avr-g++ -mmcu=atmega2560 -DF_CPU=16000000UL -std=gnu++20 \
+            -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 \
+            -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 \
+            -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32 \
             -fsyntax-only \
             -I"$AVR_STDCPP_INC" -Idist/PigweedAVR/src \
             tests/arduino_vector_export_probe.cpp
@@ -268,7 +268,7 @@ jobs:
           arduino-cli compile \
             --fqbn arduino:avr:mega \
             --build-property "compiler.path=${AVR_TOOLCHAIN_DIR}/" \
-            --build-property "compiler.cpp.extra_flags=-std=gnu++20 -I${AVR_STDCPP_INC}" \
+            --build-property "compiler.cpp.extra_flags=-std=gnu++20 -I${AVR_STDCPP_INC} -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32" \
             --libraries "$HOME/Arduino/libraries" \
             --verbose \
             --build-path build/arduino-transfer-export-probe \

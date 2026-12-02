@@ -1,13 +1,6 @@
 // File: src/PigweedAVR.h
 #pragma once
 
-// AVR RPC runs on the cooperative single-threaded event loop. Match the
-// ATmega2560 Bazel platform's upstream Pigweed no-global-mutex configuration;
-// do not pull in an unavailable/unsafe bare-metal mutex backend.
-#ifndef PW_RPC_USE_GLOBAL_MUTEX
-#define PW_RPC_USE_GLOBAL_MUTEX 0
-#endif
-
 #ifndef PW_TRANSFER_COOPERATIVE
 #define PW_TRANSFER_COOPERATIVE 1
 #endif
@@ -44,12 +37,9 @@
 #include "pw_span/span.h"
 #include "pw_bytes/span.h"
 
-namespace pw {
-using byte = std::byte;
-}
 #include "pw_varint/varint.h"
-// pw::Vector is supported by the Port's C++17 avr-libstdcpp toolchain. Include
-// it explicitly in applications that use the fixed-capacity container.
+// pw::Vector is Pigweed's bounded container, not a std::vector replacement.
+// Include it explicitly when an application needs the upstream fixed-capacity API.
 #include "pw_function/function.h"
 
 // 2. Framing and Data Streaming

@@ -9,8 +9,8 @@ class NullWriter final : public pw::stream::NonSeekableWriter {
   pw::Status DoWrite(pw::ConstByteSpan) override { return pw::OkStatus(); }
 };
 
-pw::byte chunk_storage[128]{};
-pw::byte encode_storage[256]{};
+std::byte chunk_storage[128]{};
+std::byte encode_storage[256]{};
 pw::transfer::Thread<1, 1> transfer_thread{
     pw::ByteSpan(chunk_storage), pw::ByteSpan(encode_storage)};
 

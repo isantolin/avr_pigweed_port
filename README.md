@@ -135,8 +135,10 @@ timer service).
 AVR cannot run Pigweed's blocking transfer-thread loop. The port applies an idempotent patch to the exact pinned Pigweed source and exposes a bounded cooperative poll API:
 
 ```cpp
-pw::byte chunk_storage[64]{};
-pw::byte encode_storage[128]{};
+#include <cstddef>
+
+std::byte chunk_storage[64]{};
+std::byte encode_storage[128]{};
 
 pw::transfer::Thread<1, 1> transfer_thread{
     pw::ByteSpan(chunk_storage), pw::ByteSpan(encode_storage)};
@@ -177,7 +179,7 @@ The patch check prepares the exact pinned Pigweed checkout and verifies that
 operation is idempotent. The exporter itself is read-only with respect to the
 submodule. CI builds the transfer PWPB and raw-RPC generation targets with Bazel. The current exporter still invokes `protoc` directly while assembling its staging tree; replacing that temporary path with declared Bazel outputs remains part of the pure-Bazel migration. Host-only and non-Mega exports may omit those generated bindings. `PigweedAVR.h` exposes the transfer API only when compiling for ATmega2560.
 
-The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use a modern `avr-g++` (>= 11) with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc<ver>/include` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
+The exported umbrella header is `PigweedAVR.h`. It exposes upstream RPC on supported Arduino targets and adds cooperative transfer headers/configuration only for ATmega2560. Freestanding, fixed-capacity STL facilities such as `std::array`, algorithms, type traits, and move utilities are supported and may be used in production; heap-backed containers such as `std::vector` and `std::string` remain excluded from production paths unless a separately reviewed allocator/heap policy is introduced. Pigweed's `pw::Vector` remains available as an independent bounded container and is not a substitute for `std::vector`. Arduino CLI AVR builds must use the pinned GCC 15 C++20 AVR toolchain with `-std=gnu++20` and pass `-I<libraries>/PigweedAVR/gcc15/include -DPW_RPC_USE_GLOBAL_MUTEX=0 -DPW_RPC_DYNAMIC_ALLOCATION=0 -DPW_TRANSFER_COOPERATIVE=1 -DPW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2 -DPW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32` in `compiler.cpp.extra_flags` so `avr-libstdcpp`'s freestanding C++20 headers (`<bit>`, `<new>`, `<array>`) take precedence over the Arduino AVR core's legacy C++11 `cores/arduino/new` while allowing Arduino CLI to discover and compile `PigweedAVR/src/*.cpp`. The export does not bundle the Nanopb C runtime: applications that use `pw_rpc.nanopb` must provide Nanopb 0.4.9.3 separately. The Arduino Bridge installer supplies those `pb_*` sources in its application library, avoiding duplicate runtime symbols in `PigweedAVR`.
 
 ## `pw_emu` + simavr
 

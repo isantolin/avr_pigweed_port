@@ -450,7 +450,7 @@ bool TestPwAssert() {
   return true;
 }
 
-// 12. Test C++17 ABI (Polymorphism and static guard runtime)
+// 12. Test C++20 ABI (Polymorphism and static guard runtime)
 bool TestCxxAbi() {
   // Test polymorphism via base class reference
   std::array<std::byte, 16> buf{};

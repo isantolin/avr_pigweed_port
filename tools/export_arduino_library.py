@@ -444,23 +444,6 @@ def export_library(dest_dir: Path):
         dirs_exist_ok=True,
     )
 
-    # Arduino compiles every exported translation unit independently. Several
-    # upstream RPC sources include pw_sync/mutex.h directly, so defining the
-    # lockless single-threaded AVR mode only in PigweedAVR.h (or the generated
-    # metric service) is too late for those translation units. Prefix every
-    # exported source before its first include; the guard preserves explicit
-    # build-system overrides while defaulting the AVR library to no global RPC
-    # mutex, matching the Bazel ATmega2560 platform.
-    rpc_config = (
-        "#ifndef PW_RPC_USE_GLOBAL_MUTEX\n"
-        "#define PW_RPC_USE_GLOBAL_MUTEX 0\n"
-        "#endif\n"
-    )
-    for source_path in sorted(src_dir.rglob("*.cpp")):
-        source = source_path.read_text(encoding="utf-8")
-        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source.splitlines():
-            source_path.write_text(rpc_config + source, encoding="utf-8")
-
     # These are the RPC translation units compiled by the Arduino export
     # probes. Validate the exported artifacts themselves, not just the source
     # selection above, so a missing or overwritten translation unit is clear.
@@ -476,13 +459,6 @@ def export_library(dest_dir: Path):
             raise FileNotFoundError(
                 f"Required upstream RPC translation unit was not exported: {source_path}"
             )
-        if "#define PW_RPC_USE_GLOBAL_MUTEX 0" not in source_path.read_text(
-            encoding="utf-8"
-        ).splitlines():
-            raise RuntimeError(
-                f"Failed to apply lockless AVR RPC configuration to {source_path}"
-            )
-
     # Upstream module headers are copied after the first backend pass above.
     # Re-apply the selected AVR backend headers last so Pigweed's generic
     # pw_assert_backend templates cannot overwrite the AVR ABI/macros.
@@ -587,12 +563,12 @@ pw::hdlc::RpcChannelOutput output(uart, kHdlcAddress, "yun-rpc");
 pw::rpc::Channel channels[] = {
     pw::rpc::Channel::Create<kRpcChannelId>(&output)};
 pw::rpc::Server server(pw::span<pw::rpc::Channel>(channels, 1));
-pw::byte decoder_storage[128]{};
+std::byte decoder_storage[128]{};
 pw::hdlc::Decoder decoder{pw::ByteSpan(decoder_storage)};
 
 void PollUart() {
   while (Serial1.available() > 0) {
-    const pw::byte value{static_cast<uint8_t>(Serial1.read())};
+    const std::byte value{static_cast<uint8_t>(Serial1.read())};
     auto frame = decoder.Process(value);
     if (!frame.ok()) continue;
     if (frame->address() != kHdlcAddress) continue;
