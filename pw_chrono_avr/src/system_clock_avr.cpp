@@ -10,18 +10,29 @@
 #include <avr/io.h>
 #endif
 
+#if defined(__AVR__)
 #include <util/atomic.h>
+#define PW_CHRONO_AVR_ATOMIC_BLOCK ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+#else
+// Host deterministic tests exercise the same Arduino millis() rollover logic
+// without AVR interrupt registers.
+#define PW_CHRONO_AVR_ATOMIC_BLOCK for (bool _pw_once = true; _pw_once; _pw_once = false)
+#endif
 
 namespace {
 
+#if !defined(ARDUINO)
 volatile uint32_t g_system_clock_millis = 0;
 volatile uint32_t g_system_clock_epoch_high = 0;
+#endif
 
 #if defined(ARDUINO)
-volatile uint64_t g_arduino_clock_offset_ms = 0;
 uint32_t g_last_arduino_millis = 0;
 uint32_t g_arduino_epoch_high = 0;
 bool g_arduino_clock_initialized = false;
+#if defined(PW_CHRONO_AVR_TEST)
+volatile uint64_t g_arduino_clock_offset_ms = 0;
+#endif
 #endif
 
 }  // namespace
@@ -53,10 +64,11 @@ void pw_chrono_avr_InitTimer0(void) {
 #endif
 }
 
+#if defined(PW_CHRONO_AVR_TEST)
 void pw_chrono_avr_StepMillis(uint32_t ms) {
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
 #if defined(ARDUINO)
-    g_arduino_clock_offset_ms += ms;
+    g_arduino_clock_offset_ms = g_arduino_clock_offset_ms + ms;
 #else
     const uint64_t current =
         (static_cast<uint64_t>(g_system_clock_epoch_high) << 32) |
@@ -68,10 +80,12 @@ void pw_chrono_avr_StepMillis(uint32_t ms) {
   }
 }
 
+#endif
+
 uint64_t pw_chrono_avr_GetMillis64(void) {
   uint64_t current_ms = 0;
 #if defined(ARDUINO)
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
     const uint32_t raw_millis = static_cast<uint32_t>(millis());
     if (!g_arduino_clock_initialized) {
       g_last_arduino_millis = raw_millis;
@@ -81,12 +95,14 @@ uint64_t pw_chrono_avr_GetMillis64(void) {
       ++g_arduino_epoch_high;
     }
     g_last_arduino_millis = raw_millis;
-    current_ms =
-        ((static_cast<uint64_t>(g_arduino_epoch_high) << 32) | raw_millis) +
-        g_arduino_clock_offset_ms;
+    current_ms = ((static_cast<uint64_t>(g_arduino_epoch_high) << 32) | raw_millis)
+#if defined(PW_CHRONO_AVR_TEST)
+                  + g_arduino_clock_offset_ms
+#endif
+        ;
   }
 #else
-  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+  PW_CHRONO_AVR_ATOMIC_BLOCK {
     current_ms =
         (static_cast<uint64_t>(g_system_clock_epoch_high) << 32) |
         g_system_clock_millis;
@@ -108,3 +124,5 @@ int64_t GetSystemClockTickCount() {
 }
 
 }  // namespace pw::chrono::backend
+
+#undef PW_CHRONO_AVR_ATOMIC_BLOCK

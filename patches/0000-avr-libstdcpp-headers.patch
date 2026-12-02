@@ -62,3 +62,18 @@ diff --git a/pw_chrono/BUILD.bazel b/pw_chrono/BUILD.bazel
 +        "//conditions:default": [],
 +    }),
  )
+
+diff --git a/pw_unit_test/BUILD.bazel b/pw_unit_test/BUILD.bazel
+--- a/pw_unit_test/BUILD.bazel
++++ b/pw_unit_test/BUILD.bazel
+@@ -172,5 +172,9 @@
+ cc_library(
+     name = "event_handler",
+     hdrs = ["public/pw_unit_test/event_handler.h"],
+-    strip_include_prefix = "public",
++    strip_include_prefix = "public",
++    deps = select({
++        "@avr//avr/platform:atmega2560": ["@avr_libstdcpp//:avr_libstdcpp"],
++        "//conditions:default": [],
++    }),
+ )

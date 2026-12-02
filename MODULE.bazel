@@ -5,7 +5,7 @@ module(
 
 bazel_dep(name = "pigweed", version = "0.0.1")
 bazel_dep(name = "rules_cc", version = "0.2.28")
-bazel_dep(name = "rules_python", version = "1.6.3")
+bazel_dep(name = "rules_python", version = "2.4.6")
 bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")
 bazel_dep(name = "avr_libstdcpp", version = "0.1.0")
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -24,11 +24,20 @@ register_toolchains(
     dev_dependency = True,
 )
 
-# The port and its consumers must resolve one identical upstream Pigweed tree.
-# The top-level bridge module owns the override when consuming this repository.
-local_path_override(
+# Resolve one immutable upstream Pigweed tree through Bzlmod. All AVR
+# adaptations are reviewed patches applied to this repository during resolution;
+# no pre-patched submodule or second Pigweed checkout participates in the build.
+git_override(
     module_name = "pigweed",
-    path = "third_party/pigweed",
+    remote = "https://pigweed.googlesource.com/pigweed/pigweed.git",
+    commit = "247492d08e49dc912bc60e855b57c542a84257df",
+    patches = [
+        "//patches:0000-avr-libstdcpp-headers.patch",
+        "//patches:0001-avr-pw-transfer-and-protobuf.patch",
+        "//patches:0002-avr-module-and-vsnprintf.patch",
+        "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
+    ],
+    patch_strip = 1,
 )
 
 # Expose the pinned AVR libstdc++ as a Bzlmod dependency to Pigweed itself.
@@ -49,35 +58,35 @@ use_repo(
     "avr_gcc_linux_x86",
     "avr_gcc_linux_arm64",
     "avr_gcc_darwin_arm64",
-    "avr_gcc_host_tools"
+    "avr_gcc_host_tools",
 )
 register_toolchains("@avr//cc/toolchain:all")
 
 # Pin SimAVR source and build only its ATmega2560 core with Bazel.
 # The upstream core registry is patched to this port's single supported MCU.
-# Bazel packages for Pigweed modules whose pinned upstream revision only
-# exposes CMake targets. Keep their implementation and public headers sourced
-# directly from the pinned Pigweed checkout.
-new_local_repository = use_repo_rule(
-    "@bazel_tools//tools/build_defs/repo:local.bzl",
-    "new_local_repository",
-)
-
-new_local_repository(
-    name = "pigweed_pw_crypto",
-    path = "third_party/pigweed/pw_crypto",
-    build_file = "//tools/bazel:pw_crypto.BUILD",
-)
-
-new_local_repository(
-    name = "pigweed_pw_ring_buffer",
-    path = "third_party/pigweed/pw_ring_buffer",
-    build_file = "//tools/bazel:pw_ring_buffer.BUILD",
-)
-
 git_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:git.bzl",
     "git_repository",
+)
+
+# Pin Arduino CLI and ArduinoCore-avr as declared Bazel repositories.
+http_archive = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:http.bzl",
+    "http_archive",
+)
+http_archive(
+    name = "arduino_cli",
+    urls = [
+        "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz",
+    ],
+    sha256 = "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250",
+    build_file = "//tools/bazel:arduino_cli.BUILD",
+)
+git_repository(
+    name = "arduino_avr_core",
+    remote = "https://github.com/arduino/ArduinoCore-avr.git",
+    commit = "86df345b3cf46754a5db38fb983ec2808ce31303",
+    build_file = "//tools/bazel:arduino_avr_core.BUILD",
 )
 
 git_repository(
@@ -89,9 +98,3 @@ git_repository(
     build_file = "//tools/bazel:simavr.BUILD",
 )
 
-
-# Export the patched upstream pw_transfer implementation with its cooperative
-# AVR backend. The repository rule copies the already-patched pinned Pigweed
-# sources; it does not apply a second patch or duplicate implementation.
-avr_transfer = use_repo_rule("//tools/bazel:pw_transfer.bzl", "avr_pigweed_transfer")
-avr_transfer(name = "avr_pw_transfer")

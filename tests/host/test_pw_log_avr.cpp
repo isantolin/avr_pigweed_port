@@ -1,8 +1,8 @@
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 
 #include "pw_log_avr/log_avr.h"
+#include "pw_unit_test/framework.h"
 
 namespace {
 
@@ -37,38 +37,37 @@ void ReplacingSink(uint8_t, const uint8_t*, size_t) {
 
 }  // namespace
 
-int main() {
+TEST(PwLogAvr, LevelFilteringAndSinkReplacement) {
   const uint8_t payload[] = {0x12U, 0x34U};
 
   pw_log_avr_SetLogSink(&CaptureLog);
   pw_log_avr_SetMinLevel(0U);
-  assert(pw_log_avr_GetMinLevel() == 0U);
+  EXPECT_TRUE(pw_log_avr_GetMinLevel() == 0U);
   ResetCapture();
   pw_log_avr_HandleLog(0U, payload, sizeof(payload));
   pw_log_avr_HandleLog(4U, payload, sizeof(payload));
-  assert(g_log_count == 2U);
-  assert(g_levels[0] == 0U);
-  assert(g_levels[1] == 4U);
+  EXPECT_TRUE(g_log_count == 2U);
+  EXPECT_TRUE(g_levels[0] == 0U);
+  EXPECT_TRUE(g_levels[1] == 4U);
 
   pw_log_avr_SetMinLevel(2U);
-  assert(pw_log_avr_GetMinLevel() == 2U);
+  EXPECT_TRUE(pw_log_avr_GetMinLevel() == 2U);
   ResetCapture();
   pw_log_avr_HandleLog(1U, payload, sizeof(payload));
   pw_log_avr_HandleLog(2U, payload, sizeof(payload));
   pw_log_avr_HandleLog(4U, payload, sizeof(payload));
-  assert(g_log_count == 2U);
-  assert(g_levels[0] == 2U);
-  assert(g_levels[1] == 4U);
+  EXPECT_TRUE(g_log_count == 2U);
+  EXPECT_TRUE(g_levels[0] == 2U);
+  EXPECT_TRUE(g_levels[1] == 4U);
 
   pw_log_avr_SetLogSink(&ReplacingSink);
   ResetCapture();
   pw_log_avr_HandleLog(2U, payload, sizeof(payload));
-  assert(g_log_count == 0U);
+  EXPECT_TRUE(g_log_count == 0U);
   pw_log_avr_HandleLog(3U, payload, sizeof(payload));
-  assert(g_log_count == 1U);
+  EXPECT_TRUE(g_log_count == 1U);
 
   pw_log_avr_SetLogSink(nullptr);
   pw_log_avr_HandleLog(4U, payload, sizeof(payload));
   pw_log_avr_SetMinLevel(0U);
-  return 0;
 }

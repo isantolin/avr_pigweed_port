@@ -1,4 +1,6 @@
 common --enable_bzlmod
+# Fail immediately instead of rewriting the committed dependency graph.
+common --lockfile_mode=error
 # Required upstream Pigweed Bzlmod flags.
 common --incompatible_default_to_explicit_init_py
 common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
@@ -27,24 +29,39 @@ build --host_per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implic
 build --per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implicit-fallthrough
 build --host_cxxopt=-std=c++20
 
-# Select the single supported AVR MCU when building firmware targets.
-build:avr --platforms=//:atmega2560
-# Use avr-libstdc++'s C++20 <bit> implementation on AVR. This lets
-# stdcompat select std::endian instead of its oversized enum polyfill, which
-# cannot be represented by AVR's 16-bit int. C++20 does not change the ABI.
-build:avr --cxxopt=-std=gnu++20
+# Shared AVR compiler, freestanding and Pigweed backend configuration.
+# Kept separate from the target platform so host-side SimAVR tests can use the
+# AVR firmware transition without turning the Python test runner into an AVR target.
+build:avr_target --copt=-DF_CPU=16000000UL
+build:avr_target --copt=-Os
+build:avr_target --copt=-ffunction-sections
+build:avr_target --copt=-fdata-sections
+build:avr_target --copt=-Wno-conversion
+build:avr_target --cxxopt=-std=gnu++20
+build:avr_target --cxxopt=-fno-exceptions
+build:avr_target --cxxopt=-fno-rtti
+build:avr_target --cxxopt=-fno-threadsafe-statics
+build:avr_target --cxxopt=-fno-use-cxa-atexit
 # Bound upstream RPC encoding buffers for the 8-bit AVR SRAM budget.
-build:avr --cxxopt=-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256
-# Match the CMake freestanding RPC configuration across all upstream deps.
-build:avr --cxxopt=-DPW_RPC_DYNAMIC_ALLOCATION=0
-# Select the AVR assertion/check backend for the MCU; both facades use the
-# same implementation, and default_link_extra_lib pulls it into final ELFs.
-build:avr --@pigweed//pw_assert:backend=//pw_assert_avr:pw_assert_avr
-build:avr --@pigweed//pw_assert:check_backend=//pw_assert_avr:pw_assert_avr
-build:avr --@pigweed//pw_assert:backend_impl=//pw_assert_avr:pw_assert_avr
-build:avr --@pigweed//pw_assert:check_backend_impl=//pw_assert_avr:pw_assert_avr
-# Select the native AVR logger for both the facade and its linked implementation.
-build:avr --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
-build:avr --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
-build:avr --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_avr:pw_chrono_avr_system_clock
-build:avr --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_avr:pw_chrono_avr_system_timer
+build:avr_target --cxxopt=-DPW_RPC_ENCODING_BUFFER_SIZE_BYTES=256
+# Lockless freestanding RPC configuration across all upstream deps.
+build:avr_target --cxxopt=-DPW_RPC_DYNAMIC_ALLOCATION=0
+# Use Pigweed's allocation-bounded light unit-test backend on the AVR test runner.
+build:avr_target --@pigweed//pw_unit_test:backend=@pigweed//pw_unit_test:light
+build:avr_target --cxxopt=-DPW_UNIT_TEST_CONFIG_MEMORY_POOL_SIZE=128
+# Select the AVR assertion/check, log, chrono, and SHA-256 backends.
+build:avr_target --@pigweed//pw_assert:backend=//pw_assert_avr:pw_assert_avr
+build:avr_target --@pigweed//pw_assert:check_backend=//pw_assert_avr:pw_assert_avr
+build:avr_target --@pigweed//pw_assert:backend_impl=//pw_assert_avr:pw_assert_avr
+build:avr_target --@pigweed//pw_assert:check_backend_impl=//pw_assert_avr:pw_assert_avr
+build:avr_target --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
+build:avr_target --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
+build:avr_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_avr:pw_chrono_avr_system_clock
+build:avr_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_avr:pw_chrono_avr_system_timer
+build:avr_target --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_avr
+
+# Select the single supported AVR MCU when directly building firmware targets.
+# Host tests that consume AVR firmware use the avr_target options above while
+# their Python/host runner remains on the normal Linux platform.
+build:avr --platforms=//:atmega2560
+build:avr --config=avr_target

@@ -8,6 +8,7 @@
 #include <utility>
 #include <stddef.h>
 #include <cstring>
+#include <string_view>
 
 #include "avr_uart_stream.h"
 #include "pw_status/status.h"
@@ -38,6 +39,8 @@
 #include "pw_log/log.h"
 #include "pw_log_avr/log_avr.h"
 #include "pw_metric/metric.h"
+#include "pw_unit_test/framework.h"
+#include "pw_unit_test/event_handler.h"
 
 namespace {
 
@@ -61,24 +64,10 @@ void Puts_P(const char* pstr) {
   }
 }
 
-void PutInt(int32_t val) {
-  if (val < 0) {
-    Putc('-');
-    val = -val;
-  }
-  std::array<char, 12> buf{};
-  int idx = 0;
-  if (val == 0) {
-    buf[idx++] = '0';
-  } else {
-    while (val > 0) {
-      buf[idx++] = static_cast<char>('0' + (val % 10));
-      val /= 10;
-    }
-  }
-  while (idx > 0) {
-    Putc(buf[--idx]);
-  }
+void PutHexByte(uint8_t value) {
+  constexpr char kHexDigits[] = "0123456789ABCDEF";
+  Putc(kHexDigits[(value >> 4) & 0x0F]);
+  Putc(kHexDigits[value & 0x0F]);
 }
 
 void FlushAndHalt() {
@@ -88,38 +77,71 @@ void FlushAndHalt() {
   sleep_cpu();
 }
 
-void Finish(int total, int passed) {
-  Puts_P(PSTR("\r\n[==========] Total tests: "));
-  PutInt(total);
-  Puts_P(PSTR(", Passed: "));
-  PutInt(passed);
-  Puts_P(PSTR(", Failed: "));
-  PutInt(total - passed);
-  Puts_P(PSTR("\r\n"));
-  if (total == passed) {
-    Puts_P(PSTR("[  PASSED  ] 100% OF PORTED PIGWEED MODULES VERIFIED OK!\r\n"));
-  } else {
-    Puts_P(PSTR("[  FAILED  ] SOME TESTS FAILED!\r\n"));
-  }
-  FlushAndHalt();
-}
-
 }  // namespace uart
 
-int g_total_tests = 0;
-int g_passed_tests = 0;
+void WriteTestOutput(std::string_view message, bool newline) {
+  for (char c : message) {
+    uart::Putc(c);
+  }
+  if (newline) {
+    uart::Putc('\r');
+    uart::Putc('\n');
+  }
+}
 
-#define RUN_TEST(name) \
-  do { \
-    ++g_total_tests; \
-    uart::Puts_P(PSTR("[ RUN      ] " #name "\r\n")); \
-    if (name()) { \
-      ++g_passed_tests; \
-      uart::Puts_P(PSTR("[       OK ] " #name "\r\n")); \
-    } else { \
-      uart::Puts_P(PSTR("[  FAILED  ] " #name "\r\n")); \
-    } \
-  } while (0)
+class AvrTestEventHandler final : public pw::unit_test::EventHandler {
+ public:
+  void TestProgramStart(const pw::unit_test::ProgramSummary&) override {}
+  void EnvironmentsSetUpEnd() override {}
+  void TestSuiteStart(const pw::unit_test::TestSuite&) override {}
+  void TestSuiteEnd(const pw::unit_test::TestSuite&) override {}
+  void EnvironmentsTearDownEnd() override {}
+  void TestProgramEnd(const pw::unit_test::ProgramSummary&) override {}
+
+  void RunAllTestsStart() override {
+    WriteTestOutput("[==========] Running all tests.", true);
+  }
+
+  void RunAllTestsEnd(
+      const pw::unit_test::RunTestsSummary&) override {
+    WriteTestOutput("[==========] Done running all tests.", true);
+  }
+
+  void TestCaseStart(const pw::unit_test::TestCase& test_case) override {
+    WriteTestOutput("[ RUN      ] ", false);
+    WriteTestOutput(test_case.suite_name, false);
+    WriteTestOutput(".", false);
+    WriteTestOutput(test_case.test_name, true);
+  }
+
+  void TestCaseEnd(const pw::unit_test::TestCase& test_case,
+                   pw::unit_test::TestResult result) override {
+    WriteTestOutput(result == pw::unit_test::TestResult::kSuccess
+                        ? "[       OK ] "
+                        : result == pw::unit_test::TestResult::kSkipped
+                              ? "[  SKIPPED ] "
+                              : "[  FAILED  ] ",
+                    false);
+    WriteTestOutput(test_case.suite_name, false);
+    WriteTestOutput(".", false);
+    WriteTestOutput(test_case.test_name, true);
+  }
+
+  void TestCaseExpect(const pw::unit_test::TestCase&,
+                      const pw::unit_test::TestExpectation& expectation) override {
+    if (!expectation.success) {
+      WriteTestOutput("[ EXPECTATION FAILED ] ", false);
+      WriteTestOutput(expectation.expression, true);
+    }
+  }
+
+  void TestCaseDisabled(const pw::unit_test::TestCase& test_case) override {
+    WriteTestOutput("[ DISABLED  ] ", false);
+    WriteTestOutput(test_case.suite_name, false);
+    WriteTestOutput(".", false);
+    WriteTestOutput(test_case.test_name, true);
+  }
+};
 
 // 1. Test pw_status
 bool TestPwStatus() {
@@ -450,7 +472,7 @@ bool TestPwAssert() {
   return true;
 }
 
-// 12. Test C++17 ABI (Polymorphism and static guard runtime)
+// 12. Test C++20 ABI (Polymorphism and static guard runtime)
 bool TestCxxAbi() {
   // Test polymorphism via base class reference
   std::array<std::byte, 16> buf{};
@@ -574,7 +596,7 @@ bool TestPwBase64() {
       std::memcmp(decoded.data(), plain, 7) != 0) {
     uart::Puts_P(PSTR("Base64: C decoder mismatch: "));
     for (size_t i = 0; i < c_decoded_len && i < decoded.size(); ++i) {
-      uart::PutInt(std::to_integer<uint8_t>(decoded[i]));
+      uart::PutHexByte(std::to_integer<uint8_t>(decoded[i]));
       uart::Putc(' ');
     }
     uart::Puts_P(PSTR("\r\n"));
@@ -591,7 +613,7 @@ bool TestPwBase64() {
   if (std::memcmp(decoded.data(), plain, 7) != 0) {
     uart::Puts_P(PSTR("Base64: C++ decoded payload mismatch: "));
     for (size_t i = 0; i < decoded_len; ++i) {
-      uart::PutInt(std::to_integer<uint8_t>(decoded[i]));
+      uart::PutHexByte(std::to_integer<uint8_t>(decoded[i]));
       uart::Putc(' ');
     }
     uart::Puts_P(PSTR("\r\n"));
@@ -851,7 +873,105 @@ bool TestAvrUartBaudConfig() {
   return true;
 }
 
+
 }  // namespace
+
+TEST(PigweedAvr, Status) {
+  EXPECT_TRUE(TestPwStatus());
+}
+
+TEST(PigweedAvr, Result) {
+  EXPECT_TRUE(TestPwResult());
+}
+
+TEST(PigweedAvr, Span) {
+  EXPECT_TRUE(TestPwSpan());
+}
+
+TEST(PigweedAvr, Bytes) {
+  EXPECT_TRUE(TestPwBytes());
+}
+
+TEST(PigweedAvr, Varint) {
+  EXPECT_TRUE(TestPwVarint());
+}
+
+TEST(PigweedAvr, Vector) {
+  EXPECT_TRUE(TestPwContainersVector());
+}
+
+TEST(PigweedAvr, VectorNonTrivial) {
+  EXPECT_TRUE(TestPwVectorNonTrivial());
+}
+
+TEST(PigweedAvr, Stream) {
+  EXPECT_TRUE(TestPwStream());
+}
+
+TEST(PigweedAvr, Crc32) {
+  EXPECT_TRUE(TestPwCrc32());
+}
+
+TEST(PigweedAvr, Crc16) {
+  EXPECT_TRUE(TestPwCrc16());
+}
+
+TEST(PigweedAvr, HdlcRoundtrip) {
+  EXPECT_TRUE(TestPwHdlcRoundtrip());
+}
+
+TEST(PigweedAvr, Assert) {
+  EXPECT_TRUE(TestPwAssert());
+}
+
+TEST(PigweedAvr, CxxAbi) {
+  EXPECT_TRUE(TestCxxAbi());
+}
+
+TEST(PigweedAvr, CryptoSha256) {
+  EXPECT_TRUE(TestPwCryptoSha256());
+}
+
+TEST(PigweedAvr, RingBuffer) {
+  EXPECT_TRUE(TestPwRingBuffer());
+}
+
+TEST(PigweedAvr, Function) {
+  EXPECT_TRUE(TestPwFunction());
+}
+
+TEST(PigweedAvr, String) {
+  EXPECT_TRUE(TestPwString());
+}
+
+TEST(PigweedAvr, Base64) {
+  EXPECT_TRUE(TestPwBase64());
+}
+
+TEST(PigweedAvr, Tokenizer) {
+  EXPECT_TRUE(TestPwTokenizer());
+}
+
+TEST(PigweedAvr, Chrono) {
+  EXPECT_TRUE(TestPwChrono());
+}
+
+TEST(PigweedAvr, Log) {
+  EXPECT_TRUE(TestPwLog());
+}
+
+TEST(PigweedAvr, SystemTimer) {
+  EXPECT_TRUE(TestPwSystemTimer());
+}
+
+TEST(PigweedAvr, Metric) {
+  EXPECT_TRUE(TestPwMetric());
+}
+
+TEST(PigweedAvr, AvrUartBaudConfig) {
+  EXPECT_TRUE(TestAvrUartBaudConfig());
+}
+
 
 int main() {
   uart::Init();
@@ -859,31 +979,14 @@ int main() {
   uart::Puts_P(PSTR("  PIGWEED AVR 8-BIT FULL PORT TEST SUITE  \r\n"));
   uart::Puts_P(PSTR("========================================\r\n"));
 
-  RUN_TEST(TestPwStatus);
-  RUN_TEST(TestPwResult);
-  RUN_TEST(TestPwSpan);
-  RUN_TEST(TestPwBytes);
-  RUN_TEST(TestPwVarint);
-  RUN_TEST(TestPwContainersVector);
-  RUN_TEST(TestPwVectorNonTrivial);
-  RUN_TEST(TestPwStream);
-  RUN_TEST(TestPwCrc32);
-  RUN_TEST(TestPwCrc16);
-  RUN_TEST(TestPwHdlcRoundtrip);
-  RUN_TEST(TestPwAssert);
-  RUN_TEST(TestCxxAbi);
-  RUN_TEST(TestPwCryptoSha256);
-  RUN_TEST(TestPwRingBuffer);
-  RUN_TEST(TestPwFunction);
-  RUN_TEST(TestPwString);
-  RUN_TEST(TestPwBase64);
-  RUN_TEST(TestPwTokenizer);
-  RUN_TEST(TestPwChrono);
-  RUN_TEST(TestPwLog);
-  RUN_TEST(TestPwSystemTimer);
-  RUN_TEST(TestPwMetric);
-  RUN_TEST(TestAvrUartBaudConfig);
-
-  uart::Finish(g_total_tests, g_passed_tests);
-  return 0;
+  AvrTestEventHandler event_handler;
+  pw::unit_test::RegisterEventHandler(&event_handler);
+  const int result = RUN_ALL_TESTS();
+  if (result == 0) {
+    uart::Puts_P(PSTR("[  PASSED  ] 100% OF PORTED PIGWEED MODULES VERIFIED OK!\r\n"));
+  } else {
+    uart::Puts_P(PSTR("[  FAILED  ] SOME TESTS FAILED!\r\n"));
+  }
+  uart::FlushAndHalt();
+  return result;
 }

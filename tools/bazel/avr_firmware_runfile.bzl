@@ -1,5 +1,7 @@
 """Select the ELF output of an AVR firmware target for host-side runfiles."""
 
+load("@avr//avr:defs.bzl", "AvrFirmwareInfo")
+
 def _avr_platform_transition_impl(_settings, _attr):
     return {
         "//command_line_option:platforms": ["//:atmega2560"],
@@ -20,13 +22,11 @@ def _avr_firmware_runfile_impl(ctx):
             fail("expected exactly one ATmega2560 firmware target, got {}".format(len(firmware)))
         firmware = firmware[0]
 
-    # toolchains_avr's avr_firmware rule declares its outputs as [ELF, HEX].
-    # Keep only the ELF in the host test's runfiles without depending on the
-    # rule's custom provider implementation.
-    outputs = firmware.files.to_list()
-    if len(outputs) != 2:
-        fail("expected AVR firmware ELF and HEX outputs, got {}".format(len(outputs)))
-    return [DefaultInfo(files = depset([outputs[0]]))]
+    if AvrFirmwareInfo not in firmware:
+        fail("{} must provide AvrFirmwareInfo".format(ctx.attr.firmware.label))
+    # Consume the toolchain's declared ELF provider instead of relying on
+    # DefaultInfo output ordering or assuming a fixed number of firmware files.
+    return [DefaultInfo(files = depset([firmware[AvrFirmwareInfo].elf]))]
 
 avr_firmware_runfile = rule(
     implementation = _avr_firmware_runfile_impl,

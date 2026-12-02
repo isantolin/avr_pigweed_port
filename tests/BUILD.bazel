@@ -7,8 +7,12 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "pw_rpc_upstream_probe.cpp",
     "pw_transfer_upstream_probe.cpp",
+    "pw_transfer_production_api_probe.cpp",
     "avr_stdlib_probe.cpp",
     "test_runner.cpp",
+    "arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
+    "arduino_metric_export_probe/arduino_metric_export_probe.ino",
+    "arduino_vector_export_probe.cpp",
 ])
 
 # Generate the raw RPC service directly from the canonical .proto schema.

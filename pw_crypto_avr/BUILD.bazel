@@ -8,11 +8,13 @@ cc_library(
     hdrs = glob(["public/**/*.h"]),
     includes = ["public"],
     deps = [
-        "@pigweed_pw_crypto//:headers",
         "@pigweed//pw_bytes",
+        "@pigweed//pw_crypto:sha256.facade",
         "@pigweed//pw_log",
         "@pigweed//pw_status",
         "@pigweed//pw_stream",
-        "@avr_libstdcpp//:avr_libstdcpp",
-    ],
+    ] + select({
+        "@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"],
+        "//conditions:default": [],
+    }),
 )

@@ -196,6 +196,33 @@ PW_AVR_DEFINE_ATOMIC_OPS(4, uint32_t)
 
 #undef PW_AVR_DEFINE_ATOMIC_OPS
 
+// std::atomic_flag lowers to the generic (non-sized) libatomic entry points.
+// Compilers treat these names as builtins, so define them through asm labels.
+bool pw_avr_atomic_test_and_set(volatile void* ptr, int memorder)
+    __asm__("__atomic_test_and_set");
+void pw_avr_atomic_clear(volatile void* ptr, int memorder)
+    __asm__("__atomic_clear");
+
+bool __attribute__((weak))
+pw_avr_atomic_test_and_set(volatile void* ptr, int memorder) {
+  (void)memorder;
+  bool prev = false;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    volatile uint8_t* p = static_cast<volatile uint8_t*>(ptr);
+    prev = (*p != 0U);
+    *p = 1U;
+  }
+  return prev;
+}
+
+void __attribute__((weak))
+pw_avr_atomic_clear(volatile void* ptr, int memorder) {
+  (void)memorder;
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    *static_cast<volatile uint8_t*>(ptr) = 0U;
+  }
+}
+
 }  // extern "C"
 
 #endif

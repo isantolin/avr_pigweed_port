@@ -13,15 +13,13 @@ _AVR_INCLUDE_DIRS = [
 ]
 
 # Host and firmware consumers use the same cooperative timer implementation.
-# It deliberately excludes the hardware clock source so host tests can provide
-# their own deterministic SystemClock backend.
 cc_library(
     name = "pw_chrono_avr_system_timer",
     srcs = ["src/system_timer.cpp"],
     hdrs = _AVR_HEADERS,
     includes = _AVR_INCLUDE_DIRS,
     deps = [
-        "@pigweed//pw_chrono:system_clock",
+        "@pigweed//pw_chrono:system_clock.facade",
         "@pigweed//pw_chrono:system_timer.facade",
         "@pigweed//pw_function",
     ],
@@ -38,15 +36,37 @@ cc_library(
     ],
 )
 
-# Host regression target compiles the same cooperative timer implementation
-# used by AVR firmware, with the test's deterministic single-threaded clock.
+
+# Test-only deterministic clock advancement. Production consumers depend on
+# :pw_chrono_avr_system_clock and cannot compile or call StepMillis.
+cc_library(
+    name = "pw_chrono_avr_system_clock_test",
+    srcs = ["src/system_clock_avr.cpp"],
+    hdrs = _AVR_HEADERS,
+    includes = _AVR_INCLUDE_DIRS,
+    defines = ["PW_CHRONO_AVR_TEST"],
+    deps = [
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+)
+
+# Host regression sources compile the exact production clock + timer TUs against
+# Arduino millis() mocks.
 filegroup(
-    name = "system_timer_host_source",
+    name = "chrono_host_sources",
     srcs = [
-        "public/pw_chrono_avr/system_clock_avr.h",
-        "public/pw_chrono_avr/system_timer.h",
-        "public_overrides/pw_chrono_backend/system_timer_native.h",
-        "public_overrides/pw_chrono_backend/system_timer_inline.h",
+        "src/system_clock_avr.cpp",
         "src/system_timer.cpp",
+    ],
+)
+
+cc_library(
+    name = "chrono_host_headers",
+    hdrs = _AVR_HEADERS,
+    includes = _AVR_INCLUDE_DIRS,
+    deps = [
+        "@pigweed//pw_chrono:system_clock.facade",
+        "@pigweed//pw_chrono:system_timer.facade",
+        "@pigweed//pw_function",
     ],
 )

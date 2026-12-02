@@ -18,10 +18,8 @@ namespace avr_port {
 /// Stream adapter that bridges any Arduino Stream / HardwareSerial (Serial, Serial1, etc.)
 /// into Pigweed's pw::stream::NonSeekableReaderWriter interface.
 ///
-/// Benefits in Arduino Yún Bridge 2:
-/// - Adapts the selected Arduino Stream, including Mega 2560 hardware UARTs used for the MPU link.
-/// - Non-blocking I/O leveraging Arduino Core's interrupt-driven circular RX/TX ring buffers.
-/// - Immune to single-byte hardware FIFO overrun.
+/// Adapts the selected Arduino Stream or HardwareSerial instance without
+/// owning its UART configuration or interrupt-driven receive/transmit buffers.
 class ArduinoStream final : public pw::stream::NonSeekableReaderWriter {
  public:
   constexpr ArduinoStream() : stream_(nullptr) {}

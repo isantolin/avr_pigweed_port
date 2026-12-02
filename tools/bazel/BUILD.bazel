@@ -1,10 +1,12 @@
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
-    "pw_transfer.bzl",
-    "pw_crypto.BUILD",
-    "pw_ring_buffer.BUILD",
     "avr_firmware_runfile.bzl",
+    "arduino_export.bzl",
+    "arduino_cli_consumer.bzl",
+    "avr_stack_usage.bzl",
+    "arduino_cli.BUILD",
+    "arduino_avr_core.BUILD",
     "simavr.BUILD",
     "simavr_mega2560_core.patch",
 ])
