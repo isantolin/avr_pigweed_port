@@ -152,6 +152,6 @@ http_archive(
 
 # Platform-selected C/C++ cross toolchains for the supported 32-bit MCUs.
 register_toolchains(
-    "//tools/bazel:samd21_cc_toolchain_registration",
-    "//tools/bazel:esp32s3_cc_toolchain_registration",
+    "//:samd21_cc_toolchain_registration",
+    "//:esp32s3_cc_toolchain_registration",
 )
