@@ -2,14 +2,19 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_HEADERS = glob(["public_overrides/**/*.h"])
-_INCLUDES = ["public", "public_overrides"]
+_CLOCK_HEADERS = glob(["public_overrides/pw_chrono_backend/system_clock_config.h"])
+_CLOCK_INCLUDES = ["public_overrides"]
+_TIMER_HEADERS = glob([
+    "public/**/*.h",
+    "public_overrides_timer/**/*.h",
+])
+_TIMER_INCLUDES = ["public", "public_overrides_timer"]
 
 cc_library(
     name = "pw_chrono_cooperative_system_timer",
     srcs = ["src/system_timer.cpp"],
-    hdrs = _HEADERS + glob(["public/**/*.h"]),
-    includes = _INCLUDES,
+    hdrs = _TIMER_HEADERS,
+    includes = _TIMER_INCLUDES,
     deps = [
         "@pigweed//pw_chrono:system_clock.facade",
         "@pigweed//pw_chrono:system_timer.facade",
@@ -49,8 +54,8 @@ cc_library(
 cc_library(
     name = "pw_chrono_samd21_system_clock",
     srcs = ["src/system_clock_samd21.cpp"],
-    hdrs = _HEADERS,
-    includes = _INCLUDES,
+    hdrs = _CLOCK_HEADERS,
+    includes = _CLOCK_INCLUDES,
     deps = [
         "@arduino_samd_core//:samd21_arduino_core",
         "@pigweed//pw_chrono:system_clock.facade",
