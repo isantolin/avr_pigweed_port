@@ -27,7 +27,6 @@ def _add_target_sources(target, own_files, transitive):
 
     if _ArduinoExportSourcesInfo in target:
         transitive.append(target[_ArduinoExportSourcesInfo].files)
-        return
 
     # Include all declared output files, including generated protobuf sources
     # and headers exposed only through a target's DefaultInfo provider.
@@ -109,8 +108,11 @@ def _arduino_export_manifest_impl(ctx):
         if _is_export_source(file) or file.basename.endswith(".ino") or file.basename == "library.properties":
             files.append(file)
 
-    source_files = depset(files, transitive = transitive).to_list()
-    source_files = sorted(source_files, key = lambda file: (file.owner.workspace_name if file.owner else "", file.path))
+    source_files_depset = depset(files, transitive = transitive)
+    source_files = sorted(
+        source_files_depset.to_list(),
+        key = lambda file: (file.owner.workspace_name if file.owner else "", file.path),
+    )
 
     records = []
     for file in source_files:
@@ -125,8 +127,6 @@ def _arduino_export_manifest_impl(ctx):
 
     manifest = ctx.actions.declare_file(ctx.label.name + ".json")
     ctx.actions.write(manifest, json.encode(records) + "\n")
-        manifest = ctx.actions.declare_file(ctx.label.name + ".json")
-    ctx.actions.write(manifest, json.encode(records) + "\\n")
     return [
         DefaultInfo(files = depset([manifest])),
         _ArduinoExportSourcesInfo(files = source_files_depset),
