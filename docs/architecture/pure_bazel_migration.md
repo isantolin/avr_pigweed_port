@@ -1,130 +1,126 @@
 # Pure Bazel migration for the AVR Pigweed Port
 
-## Goal
+## Objective
 
-Bazel owns the complete build and validation lifecycle: dependency preparation,
-firmware and host compilation, protocol generation, simulation, Arduino
-packaging and consumer compilation, and resource reports. A clean checkout
-must not need CMake, Ninja, an apt-installed AVR compiler, direct protoc
-invocation, or source-mutating bootstrap steps.
+Bazel and Bzlmod own the complete software build and validation lifecycle:
+dependency resolution, AVR and host compilation, protocol generation, tests,
+SimAVR, Arduino packaging and consumer compilation, and resource reports.
+The supported MCU remains **ATmega2560 only**.
 
-This is a build-system migration. Preserve upstream Pigweed as the
-implementation of RPC, cooperative transfer, containers, chrono, crypto and
-the other selected modules. Do not reintroduce compatibility wrappers or
-port-local duplicate implementations.
+The port uses upstream Pigweed as the implementation of RPC, Transfer,
+containers, chrono, logging, metrics, and the other selected modules. AVR
+hardware backends are local only where hardware-specific behavior is required.
+There is no legacy RPC dispatcher, compatibility RPC path, local Pigweed
+checkout, CMake/Ninja build, or source-mutating bootstrap.
 
-## Verified baseline — 2026-12-02
+## Pinned dependency graph
 
-The current integration candidate is PR #44. The fully resolved
-`MODULE.bazel.lock` is committed on the PR branch and strict
-`bazel mod deps --lockfile_mode=error` completed successfully in both CRC
-matrix jobs in CI run `46867840951`. That run exposed a host-test source typo,
-which has since been corrected. The following run also verified the patched
-Pigweed Transfer targets before being superseded by the latest commit. The
-current CI run is validating the combined changes. No merge has been
-performed. The table below separates verified implementation from remaining
-validation blockers.
+- Pigweed: `247492d08e49dc912bc60e855b57c542a84257df`, resolved once by
+  `git_override` in `MODULE.bazel`.
+- AVR standard library: `avr-libstdcpp` commit
+  `e4355030ec32212570ae1a3d21a267a2265fdd5e`, exposed as
+  `@avr_libstdcpp//:avr_libstdcpp`.
+- AVR compiler, binutils and avr-libc: Bzlmod `toolchains_avr` 0.1.2,
+  GCC 15.2.0; selected through the ATmega2560 platform.
+- Arduino CLI: 1.6.0 archive with SHA-256 verification.
+- ArduinoCore-avr: pinned Git commit, version 1.8.8.
+- SimAVR: pinned Git commit, built with Bazel.
+- Nanopb and protobuf: pinned through Bzlmod.
 
-| Area | Evidence | Status |
-|---|---|---|
-| CMake removal | Root CMake files and old bootstrap script deleted | Implemented |
-| Bzlmod | Single `git_override` to Pigweed commit `247492d…`, four reviewed patches, no local Pigweed checkout; Bzlmod resolution and target queries pass | Validated in CI run 46806746776 |
-| AVR C++20 STL | GCC 15 standard-library probe | Implemented |
-| libstdc++ source layout | Local Bzlmod module points through a relative link to the pinned submodule's `gcc15` tree; no generated copy step; isolated AVR probe passes | Validated |
-| Firmware, RPC, transfer and module runner | Bazel AVR binaries, host cooperative tests, `pw_emu`, SimAVR PASS markers | Validated in both CRC configurations (CI 46806746776; 4BITS export stage interrupted) |
-| `pw_emu` and host integration | Bazel Python/C++ targets and direct `@pigweed//pw_transfer:pw_transfer_avr_test` | Validated in 4BITS job (CI 46806746776) |
-| Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1089) |
-| Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
-| Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
-| Pigweed resolution and Transfer consumption | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, with separate production and test targets directly in `@pigweed//pw_transfer` | Production API probe added; final CI validation pending |
-| Runtime stack watermark | `simavr-stack-watermarks` artifact generated from RPC, Transfer and module-runner probes | Validated in both CRC jobs in CI 46806746776; observed paths only |
-| Compiler stack usage | `//:avr_stack_usage_report` compiles the Arduino export, Arduino core/libraries and declared consumer sketches with GCC `.su` and `.ci` outputs | Implemented for export/consumer inputs; not yet the actual firmware and test-runner source sets |
-| Physical hardware validation | UART/HDLC interoperability on the supported target | Separate hardware release gate |
+The committed `MODULE.bazel.lock` is checked in strict mode. CI must use
+`--lockfile_mode=error`; it must not update or commit the lockfile.
 
-A passing Bazel compile or test is not evidence that the entire lifecycle is
-Bazel-owned. The remaining rows are explicit completion blockers.
+Pigweed AVR adaptations are four reviewed patches applied to that one upstream
+source tree during Bzlmod resolution. The Transfer BUILD patch adds
+`pw_transfer_avr` and the separate test-only `pw_transfer_avr_test` target
+inside Pigweed's canonical repository. Production consumers do not receive
+the test queue hooks.
 
-## Remaining work
+## Bazel targets and validation
 
-### 1. Make the patched Pigweed tree immutable and Bazel-resolved
+| Capability | Bazel target or mechanism |
+|---|---|
+| Production ATmega2560 firmware | `//:firmware_mega2560` |
+| Upstream RPC and HDLC probe | `//:pw_rpc_upstream_probe_mega2560` |
+| Cooperative Transfer probe | `//:pw_transfer_upstream_probe_mega2560` |
+| Production Transfer API probe | `//:pw_transfer_production_api_probe_mega2560` |
+| On-device module test runner | `//:test_runner_mega2560` |
+| Host backend and cooperative Transfer tests | `//tests/host:all`, using Pigweed `pw_unit_test` |
+| SimAVR runtime integration | `//:pw_rpc_upstream_probe_simavr_test`, `//:pw_transfer_upstream_probe_simavr_test`, `//:pw_transfer_production_api_probe_simavr_test`, `//:test_runner_simavr_test` |
+| Arduino export | `//:arduino_library_export` |
+| Arduino CLI consumer compilation | `//:arduino_cli_consumer_checks` |
+| Flash and static SRAM reports | `//:firmware_memory_report`, `//:test_runner_memory_report` |
+| Compiler-measured stack usage | `//:avr_stack_usage_report` |
 
-The root module now uses `git_override` for the exact upstream commit and applies all reviewed AVR patches as part of Bzlmod resolution. The cooperative production and test targets now live inside the patched `@pigweed//pw_transfer` package. There is no second generated Transfer repository or source-copy rule. The exporter and source audit receive the resolved external repository path.
+CI runs both `PW_CHECKSUM_CRC32_1BITS` and `PW_CHECKSUM_CRC32_4BITS`.
+The host unit tests use Pigweed's `pw_cc_test` / `pw_unit_test`; the AVR
+on-device test runner remains a separate bounded firmware test harness.
+The deterministic `pw_chrono_avr_StepMillis` hook is exposed only when
+`PW_CHRONO_AVR_TEST` is defined and is not part of production clock builds.
 
-Strict Bzlmod resolution is now validated with the committed immutable lockfile. Remaining verification is to pass all consumer builds and CRC matrix tests, then remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for any legacy consumer architecture.
+The static stack report compiles the declared AVR source and consumer sets
+with a separate `-Os`, non-LTO, no-inlining configuration. It reports measured
+compiler frames and known call paths; recursion, indirect calls and dynamic
+frames limit the bound. SimAVR stack watermarks are runtime observations, not
+static worst-case guarantees. Flash, static SRAM, compiler stack analysis and
+runtime watermarks must remain separate measurements.
 
-### 2. Move Arduino export into Bazel actions
+## STL integration
 
-Create a Bazel export target that consumes declared source files and generated
-artifacts. RPC, transfer and metrics bindings must come from the existing
-Bazel protocol-generation targets, not repeated `protoc` calls inside the
-Python exporter.
+The port uses the pinned upstream `avr-libstdcpp` C++20 headers and required
+support sources. The isolated AVR probe exercises `std::array`,
+`std::optional`, `std::string_view`, `std::exchange`, algorithms, type
+traits, numeric limits and the AVR libc formatting path.
 
-The action must declare inputs, generators/tools and its output directory
-(tree artifact). It must be deterministic and read-only with respect to source
-checkout. Retain the STL audit, source filters, backend headers, Nanopb policy
-and GCC-versioned standard-library layout.
+Production buffers remain fixed-capacity and statically allocated. The port
+does not substitute `pw::Vector` for `std::vector`, modify `namespace std`,
+or introduce heap-backed containers into firmware. The AVR atomic ABI backend
+is kept only where required by the compiler/runtime and Pigweed's metric
+implementation; it is not an alternate STL implementation.
 
-### 3. Bring Arduino CLI consumer builds under Bazel
+## Arduino packaging
 
-Pin Arduino CLI and the Arduino AVR core/tool packages. Declare their inputs
-and tools in Bazel, and model the RPC, Transfer and Metrics consumer probes as
-Bazel tests or actions. They must compile against the Bazel-produced export
-tree and the same GCC 15 C++20 freestanding headers as the firmware.
+`arduino_export_manifest` collects the declared C/C++ source and header
+closure, including generated Pigweed protobuf bindings. The Bazel
+`export_data` attribute declares the library metadata, public umbrella
+headers, Nanopb metadata and example sketch. The Python action only stages,
+renames `.cc` sources for Arduino CLI, validates the package and performs the
+freestanding STL audit; it does not generate source examples or metadata and
+does not invoke `protoc`.
 
-A shell script that launches an undeclared system `arduino-cli` is not
-sufficient. CI must not install a second AVR compiler using apt or fetch
-unversioned board packages during the test.
+The export contains two separate Arduino libraries: `PigweedAVR` and
+`Nanopb`. Consumer sketches and compile probes use the same pinned AVR
+toolchain and Bzlmod-resolved dependencies as the firmware build.
 
-### 4. Complete compiler stack-usage coverage
+The exporter still contains explicit packaging filters for selected Pigweed
+modules and unsupported/host-only translation units. These are package
+selection rules, not alternative implementations or build-system fallbacks;
+they should be reduced only when the Bazel dependency closure and consumer
+compilation prove the replacement safe.
 
-`//:avr_stack_usage_report` now compiles the Bazel-produced Arduino export,
-Arduino core/libraries and declared consumer sketches with the pinned AVR GCC
-and emits `.su` frame records plus `.ci` call graphs. Its call-path analysis
-must remain conservative: unresolved external/indirect calls and dynamic
-frames prevent a whole-program upper bound. Recursive/cyclic measured graphs
-now produce no numeric maximum path rather than a truncated, understated path.
+## Remaining validation boundary
 
-The remaining work is to feed the same analysis from the actual Bazel firmware
-and test-runner source sets, using the exact source/configuration manifests of
-the final targets. The present analysis is a separate `-Os`, non-LTO,
-no-inlining build and is not the final linked ELF. The SimAVR driver exports
-observed per-run stack high-water reports; CI #1089 measured 1,278 B for RPC,
-1,023 B for Transfer and 671 B for the module runner. Those values cover only
-executed simulation paths, not static bounds. Keep Flash, static SRAM,
-compiler frame/call-path data and runtime watermark as separate measurements.
+The software build graph is Bazel-owned. The remaining release validation is
+physical hardware testing: UART/HDLC interoperability with the downstream
+application, and device-level Flash, SRAM and stack measurements under the
+actual application workload.
 
-### 5. Make CI reproducible and non-mutating
+The AVR port does not claim to implement the MCU-to-daemon metrics transport
+or Gateway integration; those are cross-repository integration tasks. Host
+utilities such as ELF analysis remain host-side and are not firmware
+dependencies.
 
-- Enforce `--lockfile_mode=error` from the first Bazel command.
-- Do not commit a newly resolved lockfile from CI back into the PR branch.
-- Never destructively clean the Pigweed submodule as part of patch checks.
-- Replace apt/curl setup for build tools with pinned Bazel toolchains or
-  repository dependencies where available.
-- Run both CRC32 configurations and retain host, SimAVR, export and resource
-  gates.
+## Completion criteria
 
-### 6. Consolidate documentation and final validation
+The Pure Bazel software migration is complete when a clean checkout passes,
+with the committed strict lockfile and both CRC variants:
 
-Keep one current status table; remove superseded incremental notes. Every
-completion claim must name a Bazel label and a passing CI step. The hardware
-Downstream ATmega2560 UART/HDLC application integration remains a separate product-integration gate.
+1. Bzlmod dependency resolution and pinned-source audit.
+2. AVR C++20 STL probe, production firmware and all AVR probes.
+3. Host `pw_unit_test` and SimAVR integration suites.
+4. Arduino export and Arduino CLI consumer compilation.
+5. Flash, static SRAM and compiler stack-usage reports.
+6. Export-content and no-legacy-build-system audits.
 
-## Completion gate
-
-Pure Bazel is complete only when a clean checkout can, through Bazel alone:
-
-1. resolve pinned upstream and AVR dependencies;
-2. build firmware, probes, host tools and test runner;
-3. generate all protocol bindings;
-4. run host and all SimAVR tests;
-5. export the Arduino library;
-6. compile Arduino consumer probes with pinned tools;
-7. generate Flash, static-SRAM and compiler stack-usage reports;
-8. pass both CRC32 configurations with a strict, unchanged lockfile.
-
-No source-mutating preparation script, direct protoc invocation, apt-managed
-AVR compiler, undocumented generated-file side effect, or parallel build
-system may remain. The Pigweed source itself must be resolved exactly once through
-Bzlmod, and every consumer target must read that same resolved tree. ATmega2560 remains the only supported AVR target.
-
-Physical UART/HDLC interoperability by a downstream ATmega2560 application remains a separate hardware release gate.
+No merge is implied by a green CI run. ATmega2560 remains the only supported
+AVR target, and physical hardware interoperability remains a separate gate.
