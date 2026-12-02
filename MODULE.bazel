@@ -139,3 +139,15 @@ git_repository(
     commit = "bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c",
     build_file = "//tools/bazel:arduino_esp32_core.BUILD",
 )
+
+# ESP32-S3 IDF 6.1.1 prebuilt SDK libraries shipped for Arduino-ESP32 4.0.0.
+# This is the matching chip-specific SDK payload; do not substitute another
+# ESP32 family archive or a toolchain from a different release line.
+http_archive(
+    name = "esp32s3_sdk_libraries",
+    urls = [
+        "https://github.com/espressif/arduino-esp32/releases/download/4.0.0/esp32s3-libs-4.0.0.zip",
+    ],
+    sha256 = "a7b8bc581b75af1f671d9327f682357da9d8c728374fd296c41fd2e55236d0be",
+    build_file = "//tools/bazel:esp32s3_sdk_libraries.BUILD",
+)
