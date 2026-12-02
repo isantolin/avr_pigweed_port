@@ -1,9 +1,0 @@
-{
-    "bazel.executable": "/home/ignaciosantolin/.vscode-insiders/extensions/pigweed.pigweed-1.11.1/node_modules/@bazel/bazelisk/bazelisk-linux_amd64",
-    "bazel.buildifierExecutable": "/home/ignaciosantolin/.vscode-insiders/extensions/pigweed.pigweed-1.11.1/node_modules/@bazel/buildifier/buildifier-linux_amd64",
-    "clangd.path": "/home/ignaciosantolin/.cache/bazel/_bazel_ignaciosantolin/88f6d00eb3905322f7dab8a337c406b4/execroot/_main/bazel-out/k8-fastbuild/bin/external/pigweed+/pw_toolchain/host_clang/clangd",
-    "bazel.enableCodeLens": true,
-    "pigweed.disableBazelSettingsRecommendations": true,
-    "pigweed.disableInactiveFileCodeIntelligence": false,
-    "cmake.sourceDirectory": "/home/ignaciosantolin/avr_pigweed_port/third_party/pigweed"
-}
