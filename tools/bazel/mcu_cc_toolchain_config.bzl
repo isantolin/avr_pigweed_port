@@ -2,8 +2,7 @@ load("@rules_cc//cc:cc_toolchain_config_lib.bzl", "feature", "flag_group", "flag
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/toolchains:cc_toolchain_config_info.bzl", "CcToolchainConfigInfo")
 
-_COMPILE_ACTIONS = [
-    "c-compile",
+_CXX_COMPILE_ACTIONS = [
     "cpp-compile",
     "linkstamp-compile",
     "assemble",
@@ -13,6 +12,8 @@ _COMPILE_ACTIONS = [
     "cpp-module-codegen",
     "lto-backend",
 ]
+
+_C_COMPILE_ACTIONS = ["c-compile"]
 
 _LINK_ACTIONS = [
     "cpp-link-executable",
@@ -32,11 +33,19 @@ def _mcu_toolchain_config_impl(ctx):
         tool_path(name = "objdump", path = prefix + "objdump"),
         tool_path(name = "strip", path = prefix + "strip"),
     ]
-    compile_feature = feature(
-        name = "mcu_compile_flags",
+    c_feature = feature(
+        name = "mcu_c_flags",
         enabled = True,
         flag_sets = [flag_set(
-            actions = _COMPILE_ACTIONS,
+            actions = _C_COMPILE_ACTIONS,
+            flag_groups = [flag_group(flags = ctx.attr.c_flags)],
+        )],
+    )
+    cxx_feature = feature(
+        name = "mcu_cxx_flags",
+        enabled = True,
+        flag_sets = [flag_set(
+            actions = _CXX_COMPILE_ACTIONS,
             flag_groups = [flag_group(flags = ctx.attr.compile_flags)],
         )],
     )
@@ -59,7 +68,7 @@ def _mcu_toolchain_config_impl(ctx):
         abi_version = "unknown",
         abi_libc_version = "unknown",
         tool_paths = tools,
-        features = [compile_feature, link_feature],
+        features = [c_feature, cxx_feature, link_feature],
     )
 
 mcu_cc_toolchain_config = rule(
@@ -71,6 +80,7 @@ mcu_cc_toolchain_config = rule(
         "target_cpu": attr.string(mandatory = True),
         "compiler": attr.string(default = "gcc"),
         "compile_flags": attr.string_list(),
+        "c_flags": attr.string_list(),
         "link_flags": attr.string_list(),
     },
     provides = [CcToolchainConfigInfo],
