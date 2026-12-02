@@ -72,7 +72,7 @@ void FlushAndHalt() {
 }
 
 }  // namespace uart
- 
+
 void WriteTestOutput(const std::string_view& message, bool newline) {
   for (char c : message) {
     uart::Putc(c);
@@ -82,7 +82,6 @@ void WriteTestOutput(const std::string_view& message, bool newline) {
     uart::Putc('\n');
   }
 }
-
 
 // 1. Test pw_status
 bool TestPwStatus() {
@@ -815,6 +814,8 @@ bool TestAvrUartBaudConfig() {
 }
 
 
+}  // namespace
+
 TEST(PigweedAvr, Status) {
   EXPECT_TRUE(TestPwStatus());
 }
@@ -911,7 +912,6 @@ TEST(PigweedAvr, AvrUartBaudConfig) {
   EXPECT_TRUE(TestAvrUartBaudConfig());
 }
 
-}  // namespace
 
 int main() {
   uart::Init();
