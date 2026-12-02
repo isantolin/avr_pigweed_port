@@ -655,7 +655,10 @@ genrule(
 # and the matching ESP-IDF 6.1.1 ESP32-S3 SDK libraries.
 cc_binary(
     name = "esp32s3_firmware_nano_esp32",
-    srcs = ["//tools/bazel:esp32s3_firmware_main.cpp"],
+    srcs = [
+        "//tools/bazel:esp32s3_firmware_main.cpp",
+        "@arduino_esp32_core//:arduino_main",
+    ],
     deps = [
         "@arduino_esp32_core//:esp32s3_arduino_core",
         "@pigweed//pw_bytes",
