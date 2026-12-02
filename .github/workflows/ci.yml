@@ -236,7 +236,7 @@ jobs:
           BAZEL_EXPORT_MANIFEST: bazel-bin/arduino_export_manifest.json
         run: |
           python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py
-          if grep -nE 'subprocess|protoc-gen-|_out=|shutil\\.which\\(["\\x27]protoc' tools/export_arduino_library.py; then
+          if grep -nE 'subprocess|protoc-gen-|_out=|shutil\\.which' tools/export_arduino_library.py; then
             echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
             exit 1
           fi

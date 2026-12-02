@@ -363,9 +363,9 @@ def export_library(dest_dir: Path):
 
     copy_bazel_generated_proto_outputs(src_dir)
 
-    # The export step generates the pw_transfer protocol bindings into its staging
-    # tree. The cooperative source implementation itself must already be the
-    # exact patched pinned upstream Pigweed revision.
+    # The PWPB/raw-RPC bindings are copied from declared Bazel outputs above.
+    # The cooperative source implementation must be the exact patched pinned
+    # upstream Pigweed revision resolved by Bzlmod.
     transfer_thread_header = (
         PW_ROOT / "pw_transfer" / "public" / "pw_transfer" / "transfer_thread.h"
     )
