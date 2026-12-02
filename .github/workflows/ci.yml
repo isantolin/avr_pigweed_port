@@ -60,8 +60,10 @@ jobs:
             @arduino_esp32_core//:core_headers \
             @esp32s3_sdk_libraries//:all_files
           bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
-          bazel build --platforms=//:samd21 //:samd21_firmware_mkrwifi1010
+          bazel build --platforms=//:samd21 //:samd21_firmware_mkrwifi1010_artifacts
           test -s bazel-bin/samd21_firmware_mkrwifi1010
+          test -s bazel-bin/samd21_firmware_mkrwifi1010.hex
+          grep -q exception_table bazel-bin/samd21_firmware_mkrwifi1010.symbols.txt
           bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe //:esp32s3_firmware_nano_esp32
           test -s bazel-bin/esp32s3_firmware_nano_esp32
           output_base="$(bazel info output_base)"
