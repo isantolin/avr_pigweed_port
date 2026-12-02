@@ -1,3 +1,5 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
 package(default_visibility = ["//visibility:public"])
 
 # Arduino Nano ESP32 uses the NORA module variant. Keep the variant explicit:
