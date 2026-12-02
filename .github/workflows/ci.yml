@@ -62,7 +62,8 @@ jobs:
           bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
           bazel build --platforms=//:samd21 //:samd21_firmware_mkrwifi1010
           test -s bazel-bin/samd21_firmware_mkrwifi1010
-          bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe
+          bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe //:esp32s3_firmware_nano_esp32
+          test -s bazel-bin/esp32s3_firmware_nano_esp32
           output_base="$(bazel info output_base)"
           mapfile -t pigweed_roots < <(
             find -L "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
