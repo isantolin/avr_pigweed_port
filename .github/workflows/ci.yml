@@ -55,6 +55,13 @@ jobs:
           echo "Resolved Pigweed source: $pigweed_root"
           grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
+          test -s "$pigweed_root/pw_transfer/public/pw_transfer/cooperative_handler_registration.h"
+          grep -q 'name = "pw_transfer_avr"' "$pigweed_root/pw_transfer/BUILD.bazel"
+          grep -q 'name = "pw_transfer_avr_test"' "$pigweed_root/pw_transfer/BUILD.bazel"
+          test ! -e tools/bazel/pw_transfer.bzl
+          test ! -e third_party/pigweed
+          bazel query @pigweed//pw_transfer:pw_transfer_avr
+          bazel query @pigweed//pw_transfer:pw_transfer_avr_test
 
       - name: Archive Bzlmod lockfile after resolving Pigweed extensions
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
