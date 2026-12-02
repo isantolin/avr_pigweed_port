@@ -89,6 +89,10 @@ jobs:
           test ! -e tools/bazel/pw_transfer.bzl
           test ! -e third_party/pigweed
 
+      - name: Test Arduino export metadata for external Bzlmod workspaces
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: bazel test //tools:arduino_export_manifest_test --test_output=errors
+
       - name: Archive verified committed Bzlmod lockfile
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         uses: actions/upload-artifact@v7.0.2
