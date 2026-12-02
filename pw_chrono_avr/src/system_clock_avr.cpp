@@ -26,11 +26,13 @@ volatile uint32_t g_system_clock_millis = 0;
 volatile uint32_t g_system_clock_epoch_high = 0;
 #endif
 
-#if defined(ARDUINO) && defined(PW_CHRONO_AVR_TEST)
-volatile uint64_t g_arduino_clock_offset_ms = 0;
+#if defined(ARDUINO)
 uint32_t g_last_arduino_millis = 0;
 uint32_t g_arduino_epoch_high = 0;
 bool g_arduino_clock_initialized = false;
+#if defined(PW_CHRONO_AVR_TEST)
+volatile uint64_t g_arduino_clock_offset_ms = 0;
+#endif
 #endif
 
 }  // namespace
