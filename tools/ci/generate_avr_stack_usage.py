@@ -413,7 +413,11 @@ def main():
             "- Function .su records: %d" % len(stack_records),
             "- Call-graph functions: %d" % analysis["function_count"],
             "- Call edges: %d" % analysis["edge_count"],
-            "- Maximum known call path: %d bytes" % analysis["maximum_known_path_bytes"],
+            "- Maximum known call path: %s" % (
+                "unavailable (recursive/cyclic graph)"
+                if analysis["maximum_known_path_bytes"] is None
+                else "%d bytes" % analysis["maximum_known_path_bytes"]
+            ),
             "- Complete call-graph upper bound: %s" % ("yes" if analysis["complete_call_graph_upper_bound"] else "no"),
             "",
             "## Maximum known path",
@@ -442,8 +446,12 @@ def main():
         ])
         (output / "stack_usage.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(
-            "AVR stack analysis: %d translation units, %d bytes maximum known path, complete=%s"
-            % (len(translation_units), analysis["maximum_known_path_bytes"], analysis["complete_call_graph_upper_bound"]),
+            "AVR stack analysis: %d translation units, %s maximum known path, complete=%s"
+            % (
+                len(translation_units),
+                "unavailable" if analysis["maximum_known_path_bytes"] is None else str(analysis["maximum_known_path_bytes"]) + " bytes",
+                analysis["complete_call_graph_upper_bound"],
+            ),
             file=sys.stderr,
             flush=True,
         )
