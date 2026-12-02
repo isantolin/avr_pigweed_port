@@ -222,14 +222,16 @@ def generate_pw_rpc_packet_header(output_dir: Path) -> Path:
 
 
 def export_library(dest_dir: Path):
-    # Arduino packaging is separate from the Bazel firmware/probe builds; ensure
-    # the exact pinned upstream Pigweed source has the reviewed AVR patch applied.
-    patch_script = REPO_ROOT / "tools" / "ci" / "apply_pigweed_patches.py"
-    subprocess.run(
-        [sys.executable, str(patch_script)],
-        check=True,
-        cwd=REPO_ROOT,
-    )
+    # Export is read-only with respect to the pinned Pigweed checkout. Patch
+    # application belongs to the build/bootstrap layer, never to packaging.
+    formatter_source = PW_ROOT / "pw_string" / "format.cc"
+    if not formatter_source.is_file() or "::vsnprintf(" not in formatter_source.read_text(
+        encoding="utf-8"
+    ):
+        raise RuntimeError(
+            "Pinned Pigweed AVR compatibility patch is not present. "
+            "Apply the reviewed patch through the repository setup before exporting."
+        )
 
     print(f"[*] Exporting Pigweed AVR Arduino Library to: {dest_dir}")
     if dest_dir.exists():

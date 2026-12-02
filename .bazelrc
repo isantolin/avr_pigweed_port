@@ -1,4 +1,6 @@
 common --enable_bzlmod
+# Fail immediately instead of rewriting the committed dependency graph.
+common --lockfile_mode=error
 # Required upstream Pigweed Bzlmod flags.
 common --incompatible_default_to_explicit_init_py
 common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1

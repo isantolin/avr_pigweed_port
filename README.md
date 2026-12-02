@@ -9,7 +9,7 @@ The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw
 - **Transport:** upstream `pw_hdlc` over a bounded UART `pw::stream` adapter.
 - **RPC:** upstream `pw::rpc::Server`, `pw::rpc::Client`, and raw streaming APIs.
 - **Transfer:** upstream `pw_transfer::TransferService` and `pw_transfer::Client`, adapted for cooperative bare-metal execution.
-- **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule; CI emits compiler-measured stack-usage metadata for it.
+- **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule. CI currently reports Flash and static SRAM; compiler-measured stack-usage reports remain to be integrated into Bazel.
 - **Simulation:** a `pw_emu` launcher/connector backed by `simavr` and a PTY UART.
 - **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed and AVR standard-library support are pinned submodules. ATmega2560 is the only supported target.
 
@@ -32,7 +32,7 @@ Fixed-capacity production buffers use `std::array` in the firmware,
 SHA-256 context/schedule, cooperative `pw_transfer` queue, and assert
 formatting path. These changes retain static storage; no heap-backed
 containers are introduced. The SHA-256 constant table remains in AVR
-`PROGMEM`, and CI reports stack usage and ATmega2560 Flash/SRAM consumption.
+`PROGMEM`, and CI reports ATmega2560 Flash/SRAM consumption. Stack usage is not yet a Bazel-generated report.
 
 The exported `pw::Vector` remains Pigweed's bounded container; it is not
 confused with or substituted for `std::vector`. The export audit permits

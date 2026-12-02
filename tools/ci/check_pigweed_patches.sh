@@ -7,9 +7,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PW_ROOT="${ROOT}/third_party/pigweed"
 APPLY="${ROOT}/tools/ci/apply_pigweed_patches.py"
 
-# Reset pigweed to clean upstream state
-git -C "${PW_ROOT}" checkout -- .
-git -C "${PW_ROOT}" clean -fdx
+# Never discard files or edits from the developer's Pigweed checkout. The
+# patch script checks the pinned commit and detects already-applied hunks.
 
 # First application
 python3 "${APPLY}"
