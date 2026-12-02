@@ -5,8 +5,6 @@ load("@rules_cc//cc/toolchains:cc_toolchain_config_info.bzl", "CcToolchainConfig
 _CXX_COMPILE_ACTIONS = [
     "cpp-compile",
     "linkstamp-compile",
-    "assemble",
-    "preprocess-assemble",
     "cpp-header-parsing",
     "cpp-module-compile",
     "cpp-module-codegen",
