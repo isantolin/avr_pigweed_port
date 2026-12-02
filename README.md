@@ -206,26 +206,29 @@ Full application-level UART/HDLC interoperability and final-device memory/stack 
 
 ## SAMD21 and ESP32-S3 migration (in progress)
 
-The multi-architecture branch introduces explicit Bazel hardware platforms for
+The multi-architecture branch defines explicit Bazel hardware platforms for
 `//:samd21` (ATSAMD21G18A / Cortex-M0+) and `//:esp32s3` (Xtensa LX7), while
-retaining `//:atmega2560` as the existing supported AVR target.
+retaining `//:atmega2560` as the supported AVR target.
 
-The cross-compiler and board-SDK inputs are now pinned and fetched by Bazel:
+Pinned Bazel inputs include:
 
-- SAMD21 Arduino core: `arduino/ArduinoCore-samd` commit `6cecaad43b1ecab694b9f53048e7fa0f7a8ce84e`, including the MKR WiFi 1010 variant, startup sources, and GCC linker scripts.
+- SAMD21 Arduino core: `arduino/ArduinoCore-samd` commit `6cecaad43b1ecab694b9f53048e7fa0f7a8ce84e`, including the MKR WiFi 1010 variant, CMSIS startup sources and linker scripts.
+- Arduino hardware-independent API: `arduino/ArduinoCore-API` commit `0f4e57ea193a00163ae59f0f0ff478feae7eb5db`.
 - ESP32-S3 Arduino core: `espressif/arduino-esp32` 4.0.0 commit `bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c`.
 - ESP32-S3 prebuilt ESP-IDF 6.1.1 SDK libraries: `esp32s3-libs-4.0.0.zip`, pinned by SHA-256.
+- SAMD21: Arm GNU Toolchain 13.2.Rel1, pinned by SHA-256.
+- ESP32-S3: Espressif `xtensa-esp-elf` 15.2.0_20251204, pinned by vendor SHA-256.
 
-- SAMD21: Arm GNU Toolchain 13.2.Rel1 (`arm-none-eabi`, GCC 13.2), with
-  SHA-256 verification.
-- ESP32-S3: Espressif `xtensa-esp-elf` 15.2.0_20251204, with the vendor-published
-  SHA-256 verification.
+The branch now declares board-level C++ firmware targets and image-generation
+targets: `//:samd21_firmware_mkrwifi1010_artifacts` and
+`//:esp32s3_nano_esp32_flash_image`. These targets are not considered
+validated until the corresponding Bazel CI actions pass on the branch head.
+They currently exercise the Arduino framework and a small set of Pigweed
+facilities; they do not yet constitute complete Pigweed RPC/HDLC/Transfer
+hardware backends for either MCU.
 
-`//:samd21_toolchain_smoke` and `//:esp32s3_toolchain_smoke` execute the
-respective compiler from Bazel actions. These are dependency/tool-execution
-checks only. The two architectures are **not yet supported firmware targets**:
-the registered Bazel C/C++ toolchain configurations and compile-only probes
-now exist. The complete board SDK/runtime closure, startup/linker integration,
-architecture-specific Pigweed backends, and real firmware link tests remain
-to be implemented and validated. No Arduino CLI or CMake build is accepted as
-a substitute for those Bazel targets.
+The SAMD21 and ESP32-S3 targets must not be advertised as production-supported
+until the full board runtime, architecture-specific Pigweed backends,
+cross-platform RPC/HDLC integration, test coverage, and clean-cache Bazel
+builds are validated. No Arduino CLI or CMake build is accepted as a
+substitute for those Bazel targets.
