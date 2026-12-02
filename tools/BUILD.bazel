@@ -1,4 +1,4 @@
-load("@rules_python//python:defs.bzl", "py_binary")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("//tools/bazel:arduino_cli_consumer.bzl", "arduino_cli_binary")
 
 package(default_visibility = ["//visibility:public"])
@@ -35,5 +35,15 @@ py_binary(
     name = "arduino_export_action",
     srcs = ["export_arduino_library.py"],
     main = "export_arduino_library.py",
+    python_version = "PY3",
+)
+
+py_test(
+    name = "avr_stack_usage_analysis_test",
+    srcs = [
+        "ci/generate_avr_stack_usage.py",
+        "ci/test_generate_avr_stack_usage.py",
+    ],
+    main = "ci/test_generate_avr_stack_usage.py",
     python_version = "PY3",
 )
