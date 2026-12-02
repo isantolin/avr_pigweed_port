@@ -132,6 +132,7 @@ jobs:
             @pigweed//pw_transfer:transfer_raw_rpc
           bazel build --config=avr --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} \
             //:firmware_mega2560 \
+            //:flash_firmware_mega2560 \
             //:test_runner_mega2560 \
             //:pw_rpc_upstream_probe_mega2560 \
             //:pw_transfer_upstream_probe_mega2560 \
