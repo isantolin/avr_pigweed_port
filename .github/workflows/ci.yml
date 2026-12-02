@@ -51,29 +51,6 @@ jobs:
           bazel mod deps --lockfile_mode=error
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
-          bazel build \
-            @arduino_samd_core//:core_sources \
-            @arduino_samd_core//:core_headers \
-            @arduino_samd_core//:startup_sources \
-            @arduino_samd_core//:mkrwifi1010_linker_scripts \
-            @arduino_esp32_core//:core_sources \
-            @arduino_esp32_core//:core_headers \
-            @esp32s3_sdk_libraries//:all_files
-          bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
-          bazel build --platforms=//:samd21 //:samd21_firmware_mkrwifi1010_artifacts
-          test -s bazel-bin/samd21_firmware_mkrwifi1010
-          test -s bazel-bin/samd21_firmware_mkrwifi1010.hex
-          grep -q exception_table bazel-bin/samd21_firmware_mkrwifi1010.symbols.txt
-          bazel build --platforms=//:esp32s3 \
-            //:esp32s3_bazel_cxx_toolchain_probe \
-            //:esp32s3_nano_esp32_flash_image
-          test -s bazel-bin/esp32s3_firmware_nano_esp32
-          test -s bazel-bin/esp32s3_firmware_nano_esp32.bin
-          test -s bazel-bin/esp32s3_nano_bootloader.bin
-          test -s bazel-bin/esp32s3_nano_partitions.bin
-          test -s bazel-bin/esp32s3_nano_esp32_flash.bin
-          test "$(stat -c%s bazel-bin/esp32s3_nano_esp32_flash.bin)" -eq 16777216
-          bazel run //:esp32s3_esptool -- --chip esp32s3 image-info bazel-bin/esp32s3_firmware_nano_esp32.bin
           output_base="$(bazel info output_base)"
           mapfile -t pigweed_roots < <(
             find -L "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
@@ -101,6 +78,38 @@ jobs:
           grep -q 'name = "pw_transfer_avr_test"' "$pigweed_root/pw_transfer/BUILD.bazel"
           test ! -e tools/bazel/pw_transfer.bzl
           test ! -e third_party/pigweed
+
+
+      - name: Build and validate SAMD21 and Nano ESP32 firmware
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel build \
+            @arduino_samd_core//:core_sources \
+            @arduino_samd_core//:core_headers \
+            @arduino_samd_core//:startup_sources \
+            @arduino_samd_core//:mkrwifi1010_linker_scripts \
+            @arduino_esp32_core//:core_sources \
+            @arduino_esp32_core//:core_headers \
+            @esp32s3_sdk_libraries//:all_files
+          bazel build --platforms=//:samd21 \
+            //:samd21_bazel_cxx_toolchain_probe \
+            //:samd21_firmware_mkrwifi1010_artifacts
+          test -s bazel-bin/samd21_firmware_mkrwifi1010
+          test -s bazel-bin/samd21_firmware_mkrwifi1010.hex
+          grep -q exception_table bazel-bin/samd21_firmware_mkrwifi1010.symbols.txt
+          bazel build --platforms=//:esp32s3 \
+            //:esp32s3_bazel_cxx_toolchain_probe \
+            //:esp32s3_nano_esp32_flash_image
+          test -s bazel-bin/esp32s3_firmware_nano_esp32
+          test -s bazel-bin/esp32s3_firmware_nano_esp32.bin
+          test "$(stat -c%s bazel-bin/esp32s3_firmware_nano_esp32.bin)" -le 3145728
+          test -s bazel-bin/esp32s3_nano_bootloader.bin
+          test "$(stat -c%s bazel-bin/esp32s3_nano_bootloader.bin)" -lt 32768
+          test -s bazel-bin/esp32s3_nano_partitions.bin
+          test "$(stat -c%s bazel-bin/esp32s3_nano_partitions.bin)" -eq 4096
+          test -s bazel-bin/esp32s3_nano_esp32_flash.bin
+          test "$(stat -c%s bazel-bin/esp32s3_nano_esp32_flash.bin)" -eq 16777216
+          bazel run //:esp32s3_esptool -- --chip esp32s3 image-info bazel-bin/esp32s3_firmware_nano_esp32.bin
 
       - name: Test Arduino export metadata for external Bzlmod workspaces
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
@@ -383,4 +392,15 @@ jobs:
             bazel-bin/esp32s3_nano_bootloader.bin
             bazel-bin/esp32s3_nano_partitions.bin
             bazel-bin/esp32s3_nano_esp32_flash.bin
+          if-no-files-found: error
+
+      - name: Upload SAMD21 flashable firmware
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: samd21-mkrwifi1010-firmware
+          path: |
+            bazel-bin/samd21_firmware_mkrwifi1010
+            bazel-bin/samd21_firmware_mkrwifi1010.hex
+            bazel-bin/samd21_firmware_mkrwifi1010.symbols.txt
           if-no-files-found: error
