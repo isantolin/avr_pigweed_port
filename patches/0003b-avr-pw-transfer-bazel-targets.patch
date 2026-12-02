@@ -155,3 +155,16 @@ new file mode 100644
 +};
 +
 +}  // namespace pw::transfer
+
+diff --git a/AVR_PIGWEED_REVISION b/AVR_PIGWEED_REVISION
+new file mode 100644
+--- /dev/null
++++ b/AVR_PIGWEED_REVISION
+@@ -0,0 +1 @@
++247492d08e49dc912bc60e855b57c542a84257df
+diff --git a/AVR_PIGWEED_PATCH_OWNER b/AVR_PIGWEED_PATCH_OWNER
+new file mode 100644
+--- /dev/null
++++ b/AVR_PIGWEED_PATCH_OWNER
+@@ -0,0 +1 @@
++isantolin/avr_pigweed_port
