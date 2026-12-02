@@ -1,7 +1,7 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -337,5 +337,79 @@
+@@ -337,5 +337,76 @@
  copy_to_bin(
      name = "js_protos",
      srcs = ["transfer.proto"],
@@ -44,10 +44,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +    ":transfer_pwpb",
 +    ":transfer_raw_rpc",
 +    "//pw_varint",
-+] + select({
-+    "@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"],
-+    "//conditions:default": [],
-+})
++] + select({"@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"], "//conditions:default": []})
 +cc_library(
 +    name = "pw_transfer_avr",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
