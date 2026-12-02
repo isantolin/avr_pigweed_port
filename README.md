@@ -72,8 +72,13 @@ Host unit tests use Pigweed `pw_unit_test`; the ATmega2560 firmware test runner 
 
 
 The AVR port exposes its upstream-Pigweed peripheral adapters as Bzlmod targets.
-The dependency graph is locked in the committed `MODULE.bazel.lock`; CI verifies
-the lockfile with Bazel 9.3.3 using `--lockfile_mode=error`.
+Dependency versions and source revisions are pinned in `MODULE.bazel` (including
+immutable Git commits and archive checksums). The repository does not commit
+`MODULE.bazel.lock`: CI resolves the graph with Bazel 9.3.3, writes a lockfile
+for that run, then resolves again with `--lockfile_mode=error` to verify that
+the generated lockfile is stable within the same CI environment. A fresh
+checkout therefore performs the initial lockfile generation rather than
+requiring a pre-existing committed lockfile.
 
 Run the host integration test with:
 
