@@ -559,3 +559,19 @@ genrule(
     outs = ["esp32s3_toolchain_version.txt"],
     cmd = "$(location @xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-gcc) --version > $@",
 )
+
+genrule(
+    name = "samd21_cxx20_compile_probe",
+    srcs = ["//tools/bazel:cross_compile_probe.cc"],
+    tools = ["@arm_none_eabi_gcc//:bin/arm-none-eabi-g++"],
+    outs = ["samd21_cxx20_compile_probe.o"],
+    cmd = "$(location @arm_none_eabi_gcc//:bin/arm-none-eabi-g++) -mcpu=cortex-m0plus -mthumb -std=gnu++20 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror -c $(location //tools/bazel:cross_compile_probe.cc) -o $@",
+)
+
+genrule(
+    name = "esp32s3_cxx20_compile_probe",
+    srcs = ["//tools/bazel:cross_compile_probe.cc"],
+    tools = ["@xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-g++"],
+    outs = ["esp32s3_cxx20_compile_probe.o"],
+    cmd = "$(location @xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-g++) -mlongcalls -std=gnu++20 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror -c $(location //tools/bazel:cross_compile_probe.cc) -o $@",
+)
