@@ -1,10 +1,11 @@
 #include <array>
 #include <cstddef>
+#include <cstdint>
 
 #if defined(__AVR__)
 #include <avr/interrupt.h>
 #include "avr_uart_stream.h"
-#include "pw_chrono_avr/system_timer_avr.h"
+#include "pw_chrono_avr/system_clock_avr.h"
 #else
 #include <iostream>
 #endif
