@@ -50,7 +50,7 @@ void setup() {
 }
 
 void loop() {
-  // Link-time probe only: the runtime Bridge owns the UART/HDLC pump.
+  // Link-time probe only: the consuming application owns the UART/HDLC pump.
   (void)transfer_thread.Poll(2);
   (void)transfer_client;
 }

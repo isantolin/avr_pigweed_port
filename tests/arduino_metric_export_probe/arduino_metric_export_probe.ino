@@ -15,9 +15,9 @@ pw::rpc::Channel channels[] = {
     pw::rpc::Channel::Create<1>(&output)};
 pw::rpc::Server server(pw::span<pw::rpc::Channel>(channels, 1));
 
-PW_METRIC_GROUP_STATIC(bridge_group, "bridge");
-PW_METRIC_STATIC(bridge_group, rx_frames, "rx_frames", 0u);
-PW_METRIC_TYPED_STATIC(bridge_group, link_up, "link_up", bool, false);
+PW_METRIC_GROUP_STATIC(transport_group, "transport");
+PW_METRIC_STATIC(transport_group, rx_frames, "rx_frames", 0u);
+PW_METRIC_TYPED_STATIC(transport_group, link_up, "link_up", bool, false);
 pw::metric::MetricList root_metrics;
 pw::metric::GroupList root_groups;
 pw::metric::MetricService metric_service(root_metrics, root_groups);
@@ -25,7 +25,7 @@ pw::metric::MetricService metric_service(root_metrics, root_groups);
 }  // namespace
 
 void setup() {
-  root_groups.push_front(bridge_group);
+  root_groups.push_front(transport_group);
   link_up.Set(true);
   server.RegisterService(metric_service);
 }
