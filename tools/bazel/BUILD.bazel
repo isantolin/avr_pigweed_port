@@ -5,6 +5,7 @@ package(default_visibility = ["//visibility:public"])
 exports_files([
     "cross_compile_probe.cc",
     "samd21_firmware_main.cpp",
+    "esp32s3_firmware_main.cpp",
 ])
 
 cc_toolchain(
