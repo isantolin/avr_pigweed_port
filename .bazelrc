@@ -29,11 +29,11 @@ build --host_per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implic
 build --per_file_copt=external/zlib.*@-Wno-undef,-Wno-cast-qual,-Wno-implicit-fallthrough
 build --host_cxxopt=-std=c++20
 
-# Shared AVR compiler, freestanding and Pigweed backend configuration.
+# Shared AVR freestanding and Pigweed backend configuration.
+# @avr supplies -mmcu from the selected platform and -Os via its C/C++ toolchain.
 # Kept separate from the target platform so host-side SimAVR tests can use the
 # AVR firmware transition without turning the Python test runner into an AVR target.
 build:avr_target --copt=-DF_CPU=16000000UL
-build:avr_target --copt=-Os
 build:avr_target --copt=-ffunction-sections
 build:avr_target --copt=-fdata-sections
 build:avr_target --copt=-Wno-conversion
