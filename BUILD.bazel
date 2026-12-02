@@ -630,6 +630,7 @@ cc_binary(
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
         "@pigweed//pw_varint",
+        "//pw_chrono_mcu:pw_chrono_samd21_system_clock",
     ],
     additional_linker_inputs = [":samd21_mkrwifi1010_linker_script"],
     linkopts = [
@@ -674,6 +675,7 @@ cc_binary(
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
         "@pigweed//pw_varint",
+        "//pw_chrono_mcu:pw_chrono_esp32s3_system_clock",
     ],
     additional_linker_inputs = [
         "@esp32s3_sdk_libraries//:static_libraries",
