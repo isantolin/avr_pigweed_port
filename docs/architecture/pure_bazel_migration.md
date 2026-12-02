@@ -15,15 +15,15 @@ port-local duplicate implementations.
 
 ## Verified baseline — 2026-12-02
 
-The current integration candidate is PR #44. The strict-lockfile CI run
-`46865683806` failed in the first Bzlmod resolution step in both CRC matrices:
-10 module extensions are absent from the committed `MODULE.bazel.lock`. The
-previous update-mode run `46865177052` passed both matrices, but it does not
-prove strict lockfile reproducibility. A complete resolved lockfile was
-published as the `bazel-module-lockfile-resolved` artifact from that run; it
-must replace the committed lockfile before strict CI can pass. No merge has
-been performed. The table below separates verified implementation from
-current validation blockers.
+The current integration candidate is PR #44. The fully resolved
+`MODULE.bazel.lock` is committed on the PR branch and strict
+`bazel mod deps --lockfile_mode=error` completed successfully in both CRC
+matrix jobs in CI run `46867840951`. That run exposed a host-test source typo,
+which has since been corrected. The following run also verified the patched
+Pigweed Transfer targets before being superseded by the latest commit. The
+current CI run is validating the combined changes. No merge has been
+performed. The table below separates verified implementation from remaining
+validation blockers.
 
 | Area | Evidence | Status |
 |---|---|---|
@@ -50,7 +50,7 @@ Bazel-owned. The remaining rows are explicit completion blockers.
 
 The root module now uses `git_override` for the exact upstream commit and applies all reviewed AVR patches as part of Bzlmod resolution. The cooperative production and test targets now live inside the patched `@pigweed//pw_transfer` package. There is no second generated Transfer repository or source-copy rule. The exporter and source audit receive the resolved external repository path.
 
-The remaining verification is to make the lockfile reproducible under `--lockfile_mode=error`, pass all consumer builds, and remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for any legacy consumer architecture.
+Strict Bzlmod resolution is now validated with the committed immutable lockfile. Remaining verification is to pass all consumer builds and CRC matrix tests, then remove every residual dependency on a local Pigweed checkout. Do not add a second module override or a compatibility path for any legacy consumer architecture.
 
 ### 2. Move Arduino export into Bazel actions
 
