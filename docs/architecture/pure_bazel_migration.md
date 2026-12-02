@@ -22,7 +22,6 @@ checkout, CMake/Ninja build, or source-mutating bootstrap.
   `@avr_libstdcpp//:avr_libstdcpp`.
 - AVR compiler, binutils and avr-libc: Bzlmod `toolchains_avr` 0.1.2,
   GCC 15.2.0; selected through the ATmega2560 platform.
-- ArduinoCore-avr: pinned Git commit, version 1.8.8.
 - SimAVR: pinned Git commit, built with Bazel.
 - Nanopb and protobuf: pinned through Bzlmod.
 
