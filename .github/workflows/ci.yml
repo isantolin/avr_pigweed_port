@@ -61,6 +61,8 @@ jobs:
             //:esp32s3_toolchain_smoke \
             //:samd21_cxx20_compile_probe \
             //:esp32s3_cxx20_compile_probe
+          bazel build --platforms=//:samd21 //:samd21_bazel_cxx_toolchain_probe
+          bazel build --platforms=//:esp32s3 //:esp32s3_bazel_cxx_toolchain_probe
           output_base="$(bazel info output_base)"
           pigweed_root="$output_base/external/pigweed+"
           test -s "$pigweed_root/pw_transfer/context.cc"
