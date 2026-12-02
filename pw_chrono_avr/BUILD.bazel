@@ -36,6 +36,20 @@ cc_library(
     ],
 )
 
+
+# Test-only deterministic clock advancement. Production consumers depend on
+# :pw_chrono_avr_system_clock and cannot compile or call StepMillis.
+cc_library(
+    name = "pw_chrono_avr_system_clock_test",
+    srcs = ["src/system_clock_avr.cpp"],
+    hdrs = _AVR_HEADERS,
+    includes = _AVR_INCLUDE_DIRS,
+    defines = ["PW_CHRONO_AVR_TEST"],
+    deps = [
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+)
+
 # Host regression sources compile the exact production clock + timer TUs against
 # Arduino millis() mocks.
 filegroup(
