@@ -1,7 +1,7 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -337,5 +337,79 @@
+@@ -337,5 +337,73 @@
  copy_to_bin(
      name = "js_protos",
      srcs = ["transfer.proto"],
@@ -48,10 +48,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +cc_library(
 +    name = "pw_transfer_avr",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
-+    hdrs = glob(
-+        ["public/pw_transfer/**/*.h"],
-+        exclude = ["public/pw_transfer/internal/config.h"],
-+    ),
++    hdrs = glob(["public/pw_transfer/**/*.h"], exclude = ["public/pw_transfer/internal/config.h"]),
 +    strip_include_prefix = "public",
 +    defines = [
 +        "PW_TRANSFER_COOPERATIVE=1",
@@ -68,10 +65,7 @@ diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 +cc_library(
 +    name = "pw_transfer_avr_test",
 +    srcs = _AVR_COOPERATIVE_SOURCES,
-+    hdrs = glob(
-+        ["public/pw_transfer/**/*.h"],
-+        exclude = ["public/pw_transfer/internal/config.h"],
-+    ),
++    hdrs = glob(["public/pw_transfer/**/*.h"], exclude = ["public/pw_transfer/internal/config.h"]),
 +    strip_include_prefix = "public",
 +    defines = [
 +        "PW_TRANSFER_COOPERATIVE=1",
