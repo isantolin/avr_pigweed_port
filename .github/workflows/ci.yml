@@ -46,7 +46,7 @@ jobs:
       # Bazel build. All subsequent commands use strict lockfile mode.
       - name: Resolve the single pinned Pigweed repository through Bzlmod
         run: |
-          bazel mod deps --lockfile_mode=update
+          bazel mod deps --lockfile_mode=error
           output_base="$(bazel info output_base)"
           pigweed_root="$output_base/external/pigweed+"
           test -s "$pigweed_root/pw_transfer/context.cc"
@@ -68,18 +68,6 @@ jobs:
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
           bazel test --platforms=//:host_cooperative //tests/host:all --test_output=errors
-
-      - name: Archive committed Bzlmod lockfile
-        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS' && hashFiles('MODULE.bazel.lock') != ''
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: bazel-module-lockfile-avr
-          path: MODULE.bazel.lock
-          if-no-files-found: warn
-
-      - name: Verify Bzlmod lockfile is reproducible
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        run: bazel test --lockfile_mode=error //tests/host:peripheral_backends_upstream_test --test_output=errors
 
       - name: Audit exact pinned Pigweed RPC and transfer sources
         id: audit-pigweed
