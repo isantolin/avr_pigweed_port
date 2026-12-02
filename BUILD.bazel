@@ -3,6 +3,7 @@ load("@pigweed//pw_build:python.bzl", "pw_py_test")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
+load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest")
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -375,4 +376,31 @@ genrule(
     tools = [":avr_elf_report"],
     outs = ["test_runner_mega2560_memory.txt"],
     cmd = "$(location :avr_elf_report) --sram=8192 --limit=8192 --output=$@ $(locations :test_runner_mega2560)",
+)
+
+ 
+# Declares the full public source/header closure consumed by the Arduino
+# export, including generated Pigweed protobuf outputs through CcInfo aspects.
+arduino_export_manifest(
+    name = "arduino_export_manifest",
+    deps = [
+        ":firmware_mega2560",
+        ":pw_rpc_upstream_probe_mega2560",
+        ":pw_transfer_upstream_probe_mega2560",
+        ":test_runner_mega2560",
+        "//pw_spi_avr:pw_spi_avr",
+        "//pw_spi_avr:pw_spi_avr_sources",
+        "//pw_digital_io_avr:pw_digital_io_avr",
+        "//pw_digital_io_avr:pw_digital_io_avr_sources",
+        "//pw_analog_avr:pw_analog_avr",
+    ],
+    data = [
+        "//:library.properties",
+        "//:src/PigweedAVR.h",
+        "//:src/arduino_stream.h",
+        "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
+        "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
+        "//tests:arduino_vector_export_probe.cpp",
+        "//tools:ci/arduino_export_probe.cpp",
+    ],
 )

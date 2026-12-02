@@ -2,6 +2,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "avr_firmware_runfile.bzl",
+    "arduino_export.bzl",
     "simavr.BUILD",
     "simavr_mega2560_core.patch",
 ])
