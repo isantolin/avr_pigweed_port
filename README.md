@@ -1,6 +1,6 @@
 # Pigweed port for 8-bit AVR
 
-A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. Firmware, RPC/transfer probes, the module test runner, Flash/static-SRAM reports, Arduino library export and compiler-measured stack-usage reports are Bazel targets. See [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
+A port of selected upstream Pigweed modules for bare-metal ATmega2560. ATmega2560 is the sole supported and validated MCU target. Firmware, RPC/transfer probes, the module test runner, Flash/static-SRAM reports, and Arduino library export are Bazel targets. See [Pure Bazel migration](docs/architecture/pure_bazel_migration.md).
 
 The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw_rpc_avr` dispatcher has been removed; there is no parallel or fallback RPC implementation.
 
@@ -9,7 +9,7 @@ The port uses upstream **`pw_rpc`** and **`pw_transfer`**. The former custom `pw
 - **Transport:** upstream `pw_hdlc` over a bounded UART `pw::stream` adapter.
 - **RPC:** upstream `pw::rpc::Server`, `pw::rpc::Client`, and raw streaming APIs.
 - **Transfer:** upstream `pw_transfer::TransferService` and `pw_transfer::Client`, adapted for cooperative bare-metal execution.
-- **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule. CI reports Flash, static SRAM, compiler-measured stack usage, and runtime SimAVR stack watermarks as separate measurements.
+- **AVR backends:** local implementations only where hardware-specific behavior is required, including clock, logging, assertions, and UART. The standalone SHA-256 backend uses a 16-word rolling schedule. CI reports Flash and static SRAM; SimAVR runtime stack watermarks are diagnostic measurements.
 - **Simulation:** a `pw_emu` launcher/connector backed by `simavr` and a PTY UART.
 - **Build:** Bazel 9.3.3 + Bzlmod `toolchains_avr`; Pigweed and `avr-libstdcpp` are pinned and fetched through Bzlmod. The repository has no Git submodules. ATmega2560 is the only supported target.
 
@@ -65,7 +65,7 @@ Build the simulator firmware with:
 bazel build --config=avr //tools/pw_emu_avr:test_firmware_mega2560
 ```
 
-The software build and validation lifecycle is Bazel-owned: pinned dependency resolution, firmware, host tests, SimAVR, Arduino export, Arduino consumer compilation, and static stack-usage reporting. Physical UART/HDLC interoperability on downstream hardware remains a separate release-validation gate.
+The software build and validation lifecycle is Bazel-owned: pinned dependency resolution, firmware, host tests, SimAVR, and Arduino export. Physical UART/HDLC interoperability on downstream hardware remains a separate release-validation gate.
 
 ## Bazel host integration
 Host unit tests use Pigweed `pw_unit_test`; the ATmega2560 firmware test runner also uses the `light` backend with a fixed UART event handler. The firmware runner keeps a custom hardware `main()`, not a parallel test framework.
