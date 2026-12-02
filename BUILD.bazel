@@ -518,3 +518,27 @@ avr_stack_usage_report(
         "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
     ],
 )
+
+# Explicit multi-architecture target platforms. These describe hardware only;
+# compiler toolchains and firmware rules are added as each SDK is made hermetic.
+platform(
+    name = "samd21",
+    constraint_values = [
+        "@platforms//cpu:arm",
+        "@platforms//os:none",
+        "//platforms:samd21",
+        "@pigweed//pw_rpc:use_global_mutex_false",
+        "@pigweed//pw_rpc:yield_mode_busy_loop",
+    ],
+)
+
+platform(
+    name = "esp32s3",
+    constraint_values = [
+        "//platforms:esp32s3",
+        "//platforms:xtensa_lx7",
+        "@platforms//os:none",
+        "@pigweed//pw_rpc:use_global_mutex_false",
+        "@pigweed//pw_rpc:yield_mode_busy_loop",
+    ],
+)
