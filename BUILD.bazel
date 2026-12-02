@@ -610,12 +610,22 @@ genrule(
     cmd = "sed 's/\\.isr_vector/.vectors/' $(location @arduino_samd_core//:mkrwifi1010_flash_with_bootloader) > $@",
 )
 
+# ArduinoCore-SAMD expects the generic CMSIS selector <samd.h>, while its
+# pinned device package exports the SAMD21 selector as samd21.h.
+cc_library(
+    name = "samd21_device_header",
+    hdrs = ["//tools/bazel:samd.h"],
+    includes = ["tools/bazel"],
+    target_compatible_with = ["//platforms:samd21"],
+)
+
 # Real Arduino MKR WiFi 1010 firmware linked with the complete ArduinoCore-SAMD,
 # the SAMD21 CMSIS startup and the board's bootloader-aware memory layout.
 cc_binary(
     name = "samd21_firmware_mkrwifi1010",
     srcs = ["//tools/bazel:samd21_firmware_main.cpp"],
     deps = [
+        ":samd21_device_header",
         "@arduino_samd_core//:samd21_arduino_core",
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
