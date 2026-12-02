@@ -3,6 +3,11 @@ load(":mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
 
 package(default_visibility = ["//visibility:public"])
 
+exports_files([
+    "cross_compile_probe.cc",
+    "samd21_firmware_main.c",
+])
+
 _ARM_PREFIX = "external/arm_none_eabi_gcc/bin/arm-none-eabi-"
 _XTENSA_PREFIX = "external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-"
 
@@ -59,7 +64,7 @@ cc_toolchain(
     linker_files = "@xtensa_esp_elf_gcc//:all_files",
     objcopy_files = "@xtensa_esp_elf_gcc//:all_files",
     strip_files = "@xtensa_esp_elf_gcc//:all_files",
-    supports_param_files = 1,
+    supports_param_files = True,
 )
 
 toolchain(
