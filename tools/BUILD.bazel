@@ -5,6 +5,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "ci/run_arduino_cli_consumer.py",
+    "ci/generate_avr_stack_usage.py",
     "ci/arduino_export_probe.cpp",
     "ci/avr_tokenizer_sections.ld",
     "ci/run_simavr_probe_test.py",
@@ -20,6 +21,13 @@ py_binary(
     name = "arduino_cli_consumer_action",
     srcs = ["ci/run_arduino_cli_consumer.py"],
     main = "ci/run_arduino_cli_consumer.py",
+    python_version = "PY3",
+)
+
+py_binary(
+    name = "avr_stack_usage_action",
+    srcs = ["ci/generate_avr_stack_usage.py"],
+    main = "ci/generate_avr_stack_usage.py",
     python_version = "PY3",
 )
 

@@ -207,6 +207,19 @@ jobs:
         run: |
           bazel build --config=avr //:arduino_cli_consumer_checks
 
+      - name: Generate static AVR stack-usage report
+        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        run: |
+          bazel build --config=avr //:avr_stack_usage_report
+
+      - name: Upload static AVR stack-usage report
+        if: always() && matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: avr-static-stack-usage
+          path: bazel-bin/avr_stack_usage_report
+          if-no-files-found: warn
+
       - name: Verify Bazel Arduino export contents
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |

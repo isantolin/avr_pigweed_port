@@ -4,6 +4,7 @@ exports_files([
     "avr_firmware_runfile.bzl",
     "arduino_export.bzl",
     "arduino_cli_consumer.bzl",
+    "avr_stack_usage.bzl",
     "arduino_cli.BUILD",
     "arduino_avr_core.BUILD",
     "simavr.BUILD",

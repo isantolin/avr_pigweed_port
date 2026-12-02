@@ -5,6 +5,7 @@ load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
 load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest", "arduino_library_export")
 load("//tools/bazel:arduino_cli_consumer.bzl", "arduino_cli_consumer_checks")
+load("//tools/bazel:avr_stack_usage.bzl", "avr_stack_usage_report")
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -444,5 +445,15 @@ arduino_cli_consumer_checks(
     probes = [
         "//tools:ci/arduino_export_probe.cpp",
         "//tests:arduino_vector_export_probe.cpp",
+    ],
+)
+
+
+avr_stack_usage_report(
+    name = "avr_stack_usage_report",
+    export = ":arduino_library_export",
+    sketches = [
+        "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
+        "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
     ],
 )
