@@ -231,22 +231,40 @@ def package_inputs(entries, output):
 
 
 
-def audit(output):
+def audit(output, entries):
     errors = []
-    src = output / "PigweedAVR" / "src"
-    for path in sorted(src.rglob("*")):
-        if not path.is_file() or path.suffix.lower() not in {".c", ".h", ".hh", ".hpp", ".inc", ".tcc", ".cpp"}:
+    # The dynamic-container policy applies to this port's own production
+    # sources. Upstream public headers may expose optional host APIs behind
+    # compile-time configuration (for example PW_RPC_DYNAMIC_ALLOCATION=0);
+    # scanning those inactive branches as plain text would be a false positive.
+    for entry in entries:
+        if entry["workspace"] != "":
+            continue
+        value = relative(entry)
+        first = value.partition("/")[0]
+        if not (value.startswith("src/") or first in BACKENDS):
+            continue
+        path = source(entry)
+        if path.suffix.lower() not in {".c", ".cc", ".cpp", ".h", ".hh", ".hpp", ".inc", ".tcc"}:
             continue
         text = uncomment(path.read_text(encoding="utf-8", errors="ignore"))
         for number, line in enumerate(text.splitlines(), 1):
             for label, pattern in DYNAMIC:
                 if pattern.search(line):
-                    errors.append(str(path.relative_to(src)) + ":" + str(number) + ": " + label)
+                    errors.append(value + ":" + str(number) + ": " + label)
+
+    # Hosted standard-library includes are checked on the exported translation
+    # units. Their preprocessor configuration is exercised by the Arduino CLI
+    # consumer build using the same pinned AVR compiler.
+    src = output / "PigweedAVR" / "src"
+    for path in sorted(src.rglob("*.cpp")):
+        text = uncomment(path.read_text(encoding="utf-8", errors="ignore"))
+        for number, line in enumerate(text.splitlines(), 1):
             match = HOSTED.search(line)
             if match:
                 errors.append(str(path.relative_to(src)) + ":" + str(number) + ": hosted <" + match.group(1) + ">")
     if errors:
-        raise RuntimeError("AVR STL audit failed:\n" + "\n".join(errors))
+        raise RuntimeError("AVR STL audit failed:\\n" + "\\n".join(errors))
 
 
 def validate(output):
@@ -301,7 +319,7 @@ def main():
     args.destination.mkdir(parents=True, exist_ok=True)
     package_inputs(entries, args.destination)
     validate(args.destination)
-    audit(args.destination)
+    audit(args.destination, entries)
     print("Packaged " + str(len(entries)) + " Bazel-declared inputs")
 
 
