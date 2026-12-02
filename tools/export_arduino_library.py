@@ -2,12 +2,11 @@
 # File: tools/export_arduino_library.py
 """Packages Pigweed AVR port into a standalone Arduino IDE / Arduino CLI library."""
 
+import json
 import os
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -15,210 +14,81 @@ PIGWEED_ROOT = os.environ.get("PIGWEED_ROOT")
 PW_ROOT = Path(PIGWEED_ROOT).resolve() if PIGWEED_ROOT else None
 
 
-def generate_pw_rpc_packet_header(output_dir: Path) -> Path:
-    """Generate Pigweed's PWPB RPC packet header into an export directory."""
-    output_dir = output_dir.resolve()
-    proto_path = PW_ROOT / "pw_rpc" / "internal" / "packet.proto"
-    plugin_path = PW_ROOT / "pw_protobuf" / "py" / "pw_protobuf" / "plugin.py"
-    protoc = shutil.which("protoc")
-    if not proto_path.is_file() or not plugin_path.is_file():
+def copy_bazel_generated_proto_outputs(output_dir: Path) -> Path:
+    """Copy PWPB/raw-RPC headers produced by declared Bazel proto targets.
+
+    Protocol generation belongs to the pinned @pigweed Bazel dependency graph.
+    This exporter only stages those declared outputs; it never invokes protoc or
+    Pigweed code-generation plugins itself.
+    """
+    manifest_value = os.environ.get(
+        "BAZEL_EXPORT_MANIFEST",
+        str(REPO_ROOT / "bazel-bin" / "arduino_export_manifest.json"),
+    )
+    manifest_path = Path(manifest_value).resolve()
+    if not manifest_path.is_file():
         raise FileNotFoundError(
-            "Pigweed pw_rpc packet.proto or PWPB plugin is missing; "
-            "initialize the Pigweed submodule recursively"
-        )
-    if protoc is None:
-        raise FileNotFoundError(
-            "protoc is required to export upstream pw_rpc; install protobuf-compiler"
+            "Bazel Arduino export manifest is missing: "
+            f"{manifest_path}. Build //:arduino_export_manifest first."
         )
 
-    protobuf_proto_dir = PW_ROOT / "pw_protobuf" / "pw_protobuf_protos"
-    codegen_proto_dir = PW_ROOT / "pw_protobuf" / "pw_protobuf_codegen_protos"
-    required_protos = (
-        protobuf_proto_dir / "common.proto",
-        protobuf_proto_dir / "field_options.proto",
-        protobuf_proto_dir / "status.proto",
-        codegen_proto_dir / "codegen_options.proto",
+    records = json.loads(manifest_path.read_text(encoding="utf-8"))
+    required_outputs = (
+        (
+            "/pw_rpc/internal/packet.pwpb.h",
+            Path("pw_rpc/internal/packet.pwpb.h"),
+        ),
+        (
+            "/pw_transfer/transfer.pwpb.h",
+            Path("pw_transfer/transfer.pwpb.h"),
+        ),
+        (
+            "/pw_transfer/transfer.raw_rpc.pb.h",
+            Path("pw_transfer/transfer.raw_rpc.pb.h"),
+        ),
+        (
+            "/pw_metric_proto/metric_service.pwpb.h",
+            Path("pw_metric_proto/metric_service.pwpb.h"),
+        ),
+        (
+            "/pw_metric_proto/metric_service.raw_rpc.pb.h",
+            Path("pw_metric_proto/metric_service.raw_rpc.pb.h"),
+        ),
     )
-    missing_protos = [path for path in required_protos if not path.is_file()]
-    if missing_protos:
-        raise FileNotFoundError(
-            "Pigweed Python code-generation protos are missing: "
-            + ", ".join(str(path) for path in missing_protos)
-        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="pigweed-pwpb-codegen-") as tmp:
-        generated_python_root = Path(tmp) / "py"
-        protobuf_python_dir = generated_python_root / "pw_protobuf_protos"
-        codegen_python_dir = generated_python_root / "pw_protobuf_codegen_protos"
-        rpc_internal_python_dir = generated_python_root / "pw_rpc" / "internal"
-        protobuf_python_dir.mkdir(parents=True)
-        codegen_python_dir.mkdir(parents=True)
-        rpc_internal_python_dir.mkdir(parents=True)
-
-        for package_dir in (
-            protobuf_python_dir,
-            codegen_python_dir,
-            rpc_internal_python_dir,
-        ):
-            (package_dir / "__init__.py").write_text("", encoding="utf-8")
-        (generated_python_root / "pw_rpc" / "__init__.py").write_text(
-            "from pkgutil import extend_path\n__path__ = extend_path(__path__, __name__)\n",
-            encoding="utf-8",
-        )
-
-        generation_commands = (
+    packet_header = None
+    for suffix, relative_destination in required_outputs:
+        candidates = sorted(
             (
-                protobuf_proto_dir,
-                f"-I{protobuf_proto_dir}",
-                f"--python_out={protobuf_python_dir}",
-                "common.proto",
-                "field_options.proto",
-                "status.proto",
+                record
+                for record in records
+                if record.get("path", "").endswith(suffix)
+                and record.get("workspace") == "pigweed+"
+                and "bazel-out/" in record.get("path", "")
+                and "_virtual_includes/" not in record.get("path", "")
             ),
-            (
-                codegen_proto_dir,
-                f"-I{codegen_proto_dir}",
-                f"--python_out={codegen_python_dir}",
-                "codegen_options.proto",
-            ),
-            (
-                PW_ROOT,
-                f"-I{PW_ROOT}",
-                f"--python_out={generated_python_root}",
-                "pw_rpc/internal/packet.proto",
-            ),
+            key=lambda record: record["path"],
         )
-        for work_dir, *arguments in generation_commands:
-            try:
-                subprocess.run(
-                    [protoc, "--experimental_allow_proto3_optional", *arguments],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                    cwd=work_dir,
-                )
-            except subprocess.CalledProcessError as exc:
-                raise RuntimeError(
-                    "Pigweed Python code-generation proto compilation failed:\n"
-                    f"{exc.stderr or exc.stdout}"
-                ) from exc
-
-        python_paths = (
-            generated_python_root,
-            PW_ROOT / "pw_status" / "py",
-            PW_ROOT / "pw_protobuf" / "py",
-            PW_ROOT / "pw_protobuf_compiler" / "py",
-            PW_ROOT / "pw_rpc" / "py",
-            PW_ROOT / "pw_codegen" / "py",
-            PW_ROOT / "pw_cli" / "py",
-        )
-        env = os.environ.copy()
-        existing_pythonpath = env.get("PYTHONPATH")
-        python_path_entries = [str(path) for path in python_paths]
-        if existing_pythonpath:
-            python_path_entries.append(existing_pythonpath)
-        env["PYTHONPATH"] = os.pathsep.join(python_path_entries)
-
-        command = [
-            protoc,
-            "--experimental_allow_proto3_optional",
-            f"-I{PW_ROOT}",
-            f"--plugin=protoc-gen-pwpb={plugin_path}",
-            f"--pwpb_out={output_dir}",
-            "pw_rpc/internal/packet.proto",
-        ]
-        try:
-            subprocess.run(
-                command,
-                check=True,
-                capture_output=True,
-                text=True,
-                cwd=PW_ROOT,
-                env=env,
+        if not candidates:
+            raise FileNotFoundError(
+                "Bazel export manifest has no declared Pigweed generated output "
+                f"ending in {suffix}"
             )
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(
-                "Pigweed pw_rpc PWPB packet generation failed:\n"
-                f"{exc.stderr or exc.stdout}"
-            ) from exc
 
-        raw_rpc_plugin_path = PW_ROOT / "pw_rpc" / "py" / "pw_rpc" / "plugin_raw.py"
-        transfer_proto_dir = PW_ROOT / "pw_transfer"
-        transfer_out_dir = output_dir / "pw_transfer"
-        transfer_out_dir.mkdir(parents=True, exist_ok=True)
-        transfer_command = [
-            protoc,
-            "--experimental_allow_proto3_optional",
-            f"-I{transfer_proto_dir}",
-            f"--plugin=protoc-gen-pwpb={plugin_path}",
-            f"--pwpb_opt=-I{transfer_proto_dir}",
-            f"--pwpb_out={transfer_out_dir}",
-            f"--plugin=protoc-gen-raw_rpc={raw_rpc_plugin_path}",
-            f"--raw_rpc_out={transfer_out_dir}",
-            "transfer.proto",
-        ]
-        try:
-            subprocess.run(
-                transfer_command,
-                check=True,
-                capture_output=True,
-                text=True,
-                cwd=transfer_proto_dir,
-                env=env,
+        source = (REPO_ROOT / candidates[0]["path"]).resolve()
+        if not source.is_file():
+            raise FileNotFoundError(
+                f"Declared Bazel-generated Pigweed output does not exist: {source}"
             )
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(
-                "Pigweed pw_transfer code generation failed:\n"
-                f"{exc.stderr or exc.stdout}"
-            ) from exc
 
-        metric_proto_dir = PW_ROOT / "pw_metric"
-        tokenizer_proto_dir = PW_ROOT / "pw_tokenizer"
-        metric_command = [
-            protoc,
-            "--experimental_allow_proto3_optional",
-            f"-I{metric_proto_dir}",
-            f"-I{tokenizer_proto_dir}",
-            f"--plugin=protoc-gen-pwpb={plugin_path}",
-            f"--pwpb_opt=-I{metric_proto_dir}",
-            f"--pwpb_out={output_dir}",
-            f"--plugin=protoc-gen-raw_rpc={raw_rpc_plugin_path}",
-            f"--raw_rpc_out={output_dir}",
-            "pw_metric_proto/metric_service.proto",
-        ]
-        try:
-            subprocess.run(
-                metric_command,
-                check=True,
-                capture_output=True,
-                text=True,
-                cwd=metric_proto_dir,
-                env=env,
-            )
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(
-                "Pigweed pw_metric code generation failed:\n"
-                f"{exc.stderr or exc.stdout}"
-            ) from exc
+        destination = output_dir / relative_destination
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+        if relative_destination == Path("pw_rpc/internal/packet.pwpb.h"):
+            packet_header = destination
 
-    packet_header = output_dir / "pw_rpc" / "internal" / "packet.pwpb.h"
-    if not packet_header.is_file():
-        raise FileNotFoundError(
-            f"PWPB generator did not create the expected header: {packet_header}"
-        )
-    transfer_header = output_dir / "pw_transfer" / "transfer.pwpb.h"
-    if not transfer_header.is_file():
-        raise FileNotFoundError(
-            f"PWPB generator did not create the expected header: {transfer_header}"
-        )
-    metric_pwpb_header = output_dir / "pw_metric_proto" / "metric_service.pwpb.h"
-    metric_rpc_header = output_dir / "pw_metric_proto" / "metric_service.raw_rpc.pb.h"
-    if not metric_pwpb_header.is_file() or not metric_rpc_header.is_file():
-        raise FileNotFoundError(
-            "PWPB/raw_rpc generator did not create the expected pw_metric headers: "
-            f"{metric_pwpb_header}, {metric_rpc_header}"
-        )
+    assert packet_header is not None
     return packet_header
 
 
@@ -491,7 +361,7 @@ def export_library(dest_dir: Path):
             if any(token in source_path.stem.lower() for token in ("test", "example", "fuzzer", "perf", "fake", "mock")):
                 source_path.unlink()
 
-    generate_pw_rpc_packet_header(src_dir)
+    copy_bazel_generated_proto_outputs(src_dir)
 
     # The export step generates the pw_transfer protocol bindings into its staging
     # tree. The cooperative source implementation itself must already be the

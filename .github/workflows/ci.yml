@@ -218,7 +218,7 @@ jobs:
             -o DPkg::Lock::Timeout=120 \
             install -y --no-install-recommends \
               gcc-avr avr-libc binutils-avr \
-              protobuf-compiler libprotobuf-dev python3-protobuf python3-jinja2 python3-serial
+              python3-protobuf python3-jinja2 python3-serial
 
           ARDUINO_CLI_VERSION=1.2.2
           mkdir -p "$RUNNER_TEMP/arduino-cli"
@@ -232,8 +232,14 @@ jobs:
 
       - name: Verify Python Host Tools & C++20 Arduino Export
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        env:
+          BAZEL_EXPORT_MANIFEST: bazel-bin/arduino_export_manifest.json
         run: |
           python3 -m py_compile tools/receive_telemetry.py tools/export_arduino_library.py
+          if grep -nE 'subprocess|protoc-gen-|_out=|shutil\\.which\\(["\\x27]protoc' tools/export_arduino_library.py; then
+            echo "::error::Arduino exporter must consume Bazel-generated proto outputs, not invoke protoc"
+            exit 1
+          fi
           pigweed_manifest_before="$(
             find "$PIGWEED_ROOT" -type f -printf '%P %s %T@\\n' | sort | sha256sum
           )"
