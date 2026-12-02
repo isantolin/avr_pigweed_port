@@ -29,8 +29,17 @@ def _add_target_sources(target, own_files, transitive):
         transitive.append(target[_ArduinoExportSourcesInfo].files)
         return
 
+    # Include all declared output files, including generated protobuf sources
+    # and headers exposed only through a target's DefaultInfo provider.
     if DefaultInfo in target:
         for file in target[DefaultInfo].files.to_list():
+            if _is_export_source(file):
+                own_files.append(file)
+
+    # Generated C++ rules may expose their headers through CcInfo instead of
+    # DefaultInfo.files. Include that compilation context in the export graph.
+    if CcInfo in target:
+        for file in target[CcInfo].compilation_context.headers.to_list():
             if _is_export_source(file):
                 own_files.append(file)
 
@@ -116,7 +125,12 @@ def _arduino_export_manifest_impl(ctx):
 
     manifest = ctx.actions.declare_file(ctx.label.name + ".json")
     ctx.actions.write(manifest, json.encode(records) + "\n")
-    return [DefaultInfo(files = depset([manifest]))]
+        manifest = ctx.actions.declare_file(ctx.label.name + ".json")
+    ctx.actions.write(manifest, json.encode(records) + "\\n")
+    return [
+        DefaultInfo(files = depset([manifest])),
+        _ArduinoExportSourcesInfo(files = source_files_depset),
+    ]
 
 arduino_export_manifest = rule(
     implementation = _arduino_export_manifest_impl,

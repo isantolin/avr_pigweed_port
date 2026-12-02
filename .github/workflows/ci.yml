@@ -149,7 +149,26 @@ jobs:
               "external/pigweed+/pw_transfer/context.cc",
               "external/pigweed+/pw_transfer/transfer_thread.cc",
               "external/pigweed+/pw_transfer/public/pw_transfer/cooperative_handler_registration.h",
+              "external/pigweed+/pw_sync_baremetal/public/pw_sync_baremetal/mutex_native.h",
+              "external/pigweed+/pw_sync_baremetal/public/pw_sync_baremetal/mutex_inline.h",
           }
+          generated_suffixes = {
+              "/pw_rpc/internal/packet.pwpb.h",
+              "/pw_transfer/transfer.pwpb.h",
+              "/pw_transfer/transfer.raw_rpc.pb.h",
+              "/pw_metric_proto/metric_service.pwpb.h",
+              "/pw_metric_proto/metric_service.raw_rpc.pb.h",
+          }
+          missing_generated = sorted(
+              suffix
+              for suffix in generated_suffixes
+              if not any(path.endswith(suffix) for path in paths)
+          )
+          if missing_generated:
+              raise SystemExit(
+                  "Arduino export manifest is missing generated PWPB/raw-RPC outputs: "
+                  + ", ".join(missing_generated)
+              )
           missing = sorted(required - paths)
           if missing:
               raise SystemExit(

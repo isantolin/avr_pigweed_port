@@ -120,4 +120,4 @@ AVR compiler, undocumented generated-file side effect, or parallel build
 system may remain. The Pigweed source itself must be resolved exactly once through
 Bzlmod, and every consumer target must read that same resolved tree. ATmega2560 remains the only supported AVR target.
 
-Physical UART/HDLC interoperability remains a separate hardware release gate.
+Physical UART/HDLC interoperability by a downstream ATmega2560 application remains a separate hardware release gate.
