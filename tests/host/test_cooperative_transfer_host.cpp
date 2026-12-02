@@ -34,7 +34,8 @@ class MemoryReadHandler final : public pw::transfer::ReadOnlyHandler {
 int main() {
   constexpr std::array<std::byte, 4> kPayload = {
       std::byte{0x01}, std::byte{0x02}, std::byte{0x03}, std::byte{0x04}};
-  MemoryReadHandler handler(0x42U, kPayload);\n  MemoryReadHandler replacement_handler(0x43U, kPayload);
+  MemoryReadHandler handler(0x42U, kPayload);
+  MemoryReadHandler replacement_handler(0x43U, kPayload);
 
   std::array<std::byte, 64> chunk_a{};
   std::array<std::byte, 64> encode_a{};
