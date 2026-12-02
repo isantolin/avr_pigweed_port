@@ -1,11 +1,7 @@
 diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
 --- a/pw_transfer/BUILD.bazel
 +++ b/pw_transfer/BUILD.bazel
-@@ -338,4 +338,83 @@
- copy_to_bin(
-     name = "js_protos",
-     srcs = ["transfer.proto"],
- )
+@@ -341,0 +342,79 @@
 +
 +# Bare-metal AVR implementation of the same upstream Transfer sources. This
 +# target is in the canonical Pigweed repository so no repository rule copies
