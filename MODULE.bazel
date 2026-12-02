@@ -18,11 +18,20 @@ git_override(
     commit = "93550bb52a6216a7396d0a168a42b3a88223d811",
 )
 
-# This port owns the sole Pigweed repository and applies its AVR patches.
-# Downstream modules import the same extension-generated repository instead
-# of maintaining their own git_override or patch copies.
-pigweed = use_extension("//tools/bazel:pigweed_extension.bzl", "pigweed")
-use_repo(pigweed, "pigweed")
+# Pigweed remains a real Bzlmod module so its transitive repository mapping
+# is resolved by Bazel. The port owns the patches at this sole dependency.
+bazel_dep(name = "pigweed", version = "0.0.1")
+git_override(
+    module_name = "pigweed",
+    remote = "https://pigweed.googlesource.com/pigweed/pigweed.git",
+    commit = "247492d08e49dc912bc60e855b57c542a84257df",
+    patches = [
+        "//patches:0000-avr-libstdcpp-headers.patch",
+        "//patches:0001-avr-pw-transfer-and-protobuf.patch",
+        "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
+    ],
+    patch_strip = 1,
+)
 
 # Host toolchain required by the upstream-Pigweed integration tests in this module.
 register_toolchains(
