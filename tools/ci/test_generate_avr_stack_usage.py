@@ -3,7 +3,7 @@
 
 import unittest
 
-from generate_avr_stack_usage import analyze
+from ci.generate_avr_stack_usage import analyze
 
 
 def node(name, frame):
