@@ -82,6 +82,22 @@ cc_test(
 # Host regression coverage for CooperativeHandlerRegistration and the direct
 # @pigweed cooperative Transfer target (validates the host select() branch).
 cc_test(
+    name = "cooperative_transfer_production_host_test",
+    srcs = ["//tests:pw_transfer_production_api_probe.cpp"],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-DPW_RPC_DYNAMIC_ALLOCATION=0",
+    ],
+    deps = [
+        "@pigweed//pw_transfer:pw_transfer_avr",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_stream",
+    ],
+)
+
+cc_test(
     name = "cooperative_transfer_host_test",
     srcs = ["test_cooperative_transfer_host.cpp"],
     copts = [

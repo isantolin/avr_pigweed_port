@@ -177,6 +177,55 @@ avr_cc_binary(
     ],
 )
 
+# Production cooperative Transfer API consumer. Unlike the integration test
+# probe, this target links :pw_transfer_avr without test-only queue hooks.
+avr_cc_binary(
+    name = "pw_transfer_production_api_probe_mega2560",
+    srcs = [
+        "src/avr_uart_stream.h",
+        "src/cxx_abi_stubs.cpp",
+        "//tests:pw_transfer_production_api_probe.cpp",
+    ],
+    compatible_mcus = ["atmega2560"],
+    copts = _AVR_STRICT_WARNING_COPTS + _AVR_CRC_COPTS,
+    includes = ["src"],
+    linkopts = _AVR_LINKOPTS,
+    deps = [
+        ":avr_tokenizer_linker_script",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "@avr_libstdcpp//:avr_libstdcpp",
+        "@pigweed//pw_transfer:pw_transfer_avr",
+        "@pigweed//pw_assert:assert_backend_impl",
+        "@pigweed//pw_assert:check_backend_impl",
+        "@pigweed//pw_build:default_link_extra_lib",
+        "@pigweed//pw_log:backend_impl",
+        "@pigweed//pw_sync:no_lock",
+    ],
+)
+
+avr_firmware_runfile(
+    name = "pw_transfer_production_api_probe_mega2560_runfile",
+    firmware = ":pw_transfer_production_api_probe_mega2560",
+)
+
+pw_py_test(
+    name = "pw_transfer_production_api_probe_simavr_test",
+    srcs = ["tools/ci/run_simavr_probe_test.py"],
+    main = "tools/ci/run_simavr_probe_test.py",
+    data = [
+        ":pw_transfer_production_api_probe_mega2560_runfile",
+        "//tools/pw_emu_avr:simavr_pty_runner",
+    ],
+    env = {
+        "SIMAVR_PTY_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
+        "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_production_api_probe_mega2560_runfile)",
+        "AVR_EXPECTED_MARKER": "PW_TRANSFER_PRODUCTION_API_PASS",
+        "AVR_PROBE_TIMEOUT_SEC": "20",
+    },
+    deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
+)
+
 # Full on-device module suite linking the production AVR backends and upstream
 # Pigweed libraries directly (including @pigweed//pw_ring_buffer and pw_crypto).
 avr_cc_binary(

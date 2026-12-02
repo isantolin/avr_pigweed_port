@@ -34,7 +34,7 @@ The table below records only those verified results and the remaining gates.
 | Flash and static SRAM | `//:firmware_memory_report`, `//:test_runner_memory_report` | Validated in both CRC configurations (CI #1089) |
 | Arduino export staging | Python exporter still invokes `protoc` and stages files itself | Not Bazel-owned |
 | Arduino consumer compilation | CI installs Arduino CLI/core and invokes it outside Bazel | Not Bazel-owned |
-| Pigweed resolution and Transfer consumption | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, with production/test targets directly in `@pigweed//pw_transfer` | Validated through host, AVR, `pw_emu` and SimAVR jobs; Arduino export compile remains pending |
+| Pigweed resolution and Transfer consumption | Bzlmod `git_override` pins commit `247492d…`; reviewed AVR patches are applied during repository resolution, with separate production and test targets directly in `@pigweed//pw_transfer` | Production API probe added; final CI validation pending |
 | Runtime stack watermark | `simavr-stack-watermarks` artifact generated from RPC, Transfer and module-runner probes | Validated in both CRC jobs in CI 46806746776; observed paths only |
 | Compiler stack usage | No declared `.su` outputs or stack report target | Not implemented |
 | Physical hardware validation | UART/HDLC interoperability on the supported target | Separate hardware release gate |

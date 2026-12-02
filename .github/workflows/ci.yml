@@ -129,6 +129,7 @@ jobs:
             //:test_runner_mega2560 \
             //:pw_rpc_upstream_probe_mega2560 \
             //:pw_transfer_upstream_probe_mega2560 \
+            //:pw_transfer_production_api_probe_mega2560 \
             //:firmware_memory_report \
             //:test_runner_memory_report
           cat bazel-bin/firmware_mega2560_memory.txt
@@ -141,6 +142,7 @@ jobs:
             --define=AVR_CRC32_IMPL=${{ matrix.crc_impl }} \
             //:pw_rpc_upstream_probe_simavr_test \
             //:pw_transfer_upstream_probe_simavr_test \
+            //:pw_transfer_production_api_probe_simavr_test \
             //:test_runner_simavr_test \
             --test_output=all
 
