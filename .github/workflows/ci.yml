@@ -70,6 +70,8 @@ jobs:
           fi
           test ! -e tools/bazel/pw_transfer.bzl
           test ! -e third_party/pigweed
+          echo "Resolved pw_transfer BUILD around parser failure:"
+          nl -ba "$pigweed_root/pw_transfer/BUILD.bazel" | sed -n "395,420p"
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
 
