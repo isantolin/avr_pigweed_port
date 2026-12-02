@@ -196,6 +196,14 @@ def package_inputs(entries, output):
         elif workspace == "nanopb+" and suffix in {".h", ".c"}:
             stage_file(staged, "Nanopb/src/" + source_file.name, source_file, 1, entry["short_path"])
 
+        elif workspace == "protobuf+" and suffix in {".h", ".hh", ".hpp", ".inc"}:
+            # PWPB generation imports descriptor.pwpb.h from the pinned
+            # protobuf repository. Preserve its generated google/protobuf
+            # include path inside the Pigweed Arduino library.
+            include = header_path(entry, value)
+            if include and include.startswith("google/protobuf/"):
+                stage_file(staged, "PigweedAVR/src/" + include, source_file, 1, entry["short_path"])
+
         elif workspace == "":
             if value == "library.properties":
                 stage_file(staged, "PigweedAVR/library.properties", source_file, 40, entry["short_path"])
