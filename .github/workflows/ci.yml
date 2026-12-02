@@ -55,12 +55,14 @@ jobs:
           test -s "$pigweed_root/pw_string/format.cc"
           echo "Resolved Pigweed source: $pigweed_root"
           grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
-          grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
+          test -s "$pigweed_root/AVR_PIGWEED_REVISION"
+          test -s "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
+          grep -q 'isantolin/avr_pigweed_port' "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
           echo "Pigweed patch outputs:"
           ls -l "$pigweed_root/pw_transfer/public/pw_transfer" | tail -n 20
           if [ ! -s "$pigweed_root/pw_transfer/public/pw_transfer/cooperative_handler_registration.h" ]; then
             echo "::error::Bzlmod patch 0003 did not create cooperative_handler_registration.h"
-            grep -n '^diff --git' patches/0003-avr-pw-transfer-bazel-targets.patch
+            grep -n '^diff --git' patches/0003b-avr-pw-transfer-bazel-targets.patch
             exit 1
           fi
           if ! grep -q 'name = "pw_transfer_avr"' "$pigweed_root/pw_transfer/BUILD.bazel"; then
