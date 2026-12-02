@@ -68,6 +68,8 @@ bazel build --config=avr //tools/pw_emu_avr:test_firmware_mega2560
 The software build and validation lifecycle is Bazel-owned: pinned dependency resolution, firmware, host tests, SimAVR, Arduino export, Arduino consumer compilation, and static stack-usage reporting. Physical UART/HDLC interoperability on downstream hardware remains a separate release-validation gate.
 
 ## Bazel host integration
+Host unit tests use Pigweed `pw_unit_test`; the ATmega2560 firmware test runner also uses the `light` backend with a fixed UART event handler. The firmware runner keeps a custom hardware `main()`, not a parallel test framework.
+
 
 The AVR port exposes its upstream-Pigweed peripheral adapters as Bzlmod targets.
 The dependency graph is locked in the committed `MODULE.bazel.lock`; CI verifies
