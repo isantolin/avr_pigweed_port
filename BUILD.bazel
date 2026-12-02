@@ -15,7 +15,7 @@ mcu_cc_toolchain_config(
     name = "samd21_config",
     visibility = ["//tools/bazel:__pkg__"],
     identifier = "arm-none-eabi-gcc-13.2-samd21",
-    tool_prefix = "external/arm_none_eabi_gcc/bin/arm-none-eabi-",
+    tool_prefix = "../../external/arm_none_eabi_gcc/bin/arm-none-eabi-",
     target_system = "arm-none-eabi",
     target_cpu = "cortex-m0plus",
     c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
@@ -27,7 +27,7 @@ mcu_cc_toolchain_config(
     name = "esp32s3_config",
     visibility = ["//tools/bazel:__pkg__"],
     identifier = "xtensa-esp-elf-gcc-15.2-esp32s3",
-    tool_prefix = "external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
+    tool_prefix = "../../external/xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
     c_flags = [
