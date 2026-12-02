@@ -528,10 +528,15 @@ int main() {
   if (transfer_thread.Poll(0) != pw::Status::Unavailable()) {
     MarkFailure(success, failure_code, 2);
   }
+  // Dispatch the queued lookup while the pointer is valid. The callback
+  // re-enters EnqueueResourceEvent synchronously; the in-flight guard must
+  // reject that nested request with Unavailable.
+  if (!transfer_thread.Poll(1).ok()) {
+    MarkFailure(success, failure_code, 3);
+  }
   g_resource_status_thread = nullptr;
 
   if (!duplicate_rejected) MarkFailure(success, failure_code, 31);
-  if (!transfer_thread.Poll(1).ok()) MarkFailure(success, failure_code, 3);
   if (!first_callback_called) MarkFailure(success, failure_code, 4);
   EmitProgress('1');
 
