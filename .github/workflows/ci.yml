@@ -44,10 +44,11 @@ jobs:
           repository-cache: true
           disk-cache: ${{ runner.os }}-${{ github.workflow }}-${{ matrix.crc_impl }}
 
-      # Resolve dependencies against the committed lockfile. CI must never
-      # regenerate or silently rewrite the dependency graph.
+      # The repository intentionally does not track Bazel's generated lockfile.
+      # Resolve exact MODULE.bazel pins, then require a stable second resolution.
       - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
+          bazel mod deps --lockfile_mode=update
           bazel mod deps --lockfile_mode=error
           output_base="$(bazel info output_base)"
           pigweed_root="$output_base/external/avr_pigweed_port++pigweed+pigweed"
