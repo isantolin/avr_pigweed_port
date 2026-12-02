@@ -427,6 +427,15 @@ arduino_export_manifest(
         "//tests:arduino_vector_export_probe.cpp",
         "//tools:ci/arduino_export_probe.cpp",
     ],
+    export_data = [
+        "//:library.properties",
+        "//:src/PigweedAVR.h",
+        "//:src/arduino_stream.h",
+        "//:src/avr_uart_stream.h",
+        "//:src/cxx_abi_stubs.cpp",
+        "//arduino/Nanopb:library.properties",
+        "//examples/Atmega2560Rpc:Atmega2560Rpc.ino",
+    ],
 )
 
 arduino_library_export(
