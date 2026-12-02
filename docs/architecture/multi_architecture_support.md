@@ -14,7 +14,7 @@ This is a multi-architecture extension of the Pigweed port. The repository name 
 
 All three targets must be built from the repository's single Bazel/Bzlmod graph. The implementation must not reintroduce arduino-cli, CMake, Ninja, ESP-IDF's CMake project build, Make-based core builds, hand-written shell compilation/archive loops, a second Pigweed checkout, architecture-specific Pigweed source copies, post-checkout source mutation, or generated compatibility overlays.
 
-Arduino core sources, SDK headers, linker scripts, startup code, compiler, binutils, and board metadata must be pinned and declared as Bazel repositories or first-party Bazel targets. Toolchain selection must use Bazel platforms and registered C/C++ toolchains. The SAMD21 and ESP32-S3 C++ toolchains are registered in `tools/bazel/BUILD.bazel`; compile-only probes exercise toolchain resolution, but firmware link closure is still an acceptance gate.
+Arduino core sources, SDK headers, linker scripts, startup code, compiler, binutils, and board metadata must be pinned and declared as Bazel repositories or first-party Bazel targets. Toolchain selection must use Bazel platforms and registered C/C++ toolchains. The SAMD21 and ESP32-S3 C++ toolchains are registered in `tools/bazel/BUILD.bazel`. The SAMD21 MKR WiFi 1010 target now links the pinned CMSIS startup and board linker script into a freestanding ELF. ESP32-S3 currently has source/SDK and toolchain-resolution probes only; its firmware startup and linker closure remain an acceptance gate.
 
 ## Architecture separation
 
@@ -39,13 +39,14 @@ Target names are provisional until the toolchain and board identity are confirme
 ## Acceptance gates
 
 1. Bazel 9 + Bzlmod resolves one upstream Pigweed revision for all architectures.
-2. Each platform selects exactly one matching C/C++ toolchain.
-3. Each platform builds a minimal freestanding firmware image with its real startup and linker configuration.
-4. Common Pigweed RPC/HDLC sources compile for each architecture without copying or patching a second Pigweed tree.
-5. Hardware backends compile only for their compatible target platform.
-6. Host tests cover portable code and backend contracts.
-7. CI checks the three target builds independently and retains the existing AVR SimAVR, CRC32, memory, and stack checks.
-8. The Bridge consumes the port's Bazel targets directly; it does not rebuild Pigweed by manually compiling source files or invoking arduino-cli.
+2. SAMD21 produces a board-linked ELF using the pinned SAMD21G18A startup and MKR WiFi 1010 linker script.
+3. Each platform selects exactly one matching C/C++ toolchain.
+4. Each platform builds a minimal freestanding firmware image with its real startup and linker configuration.
+5. Common Pigweed RPC/HDLC sources compile for each architecture without copying or patching a second Pigweed tree.
+6. Hardware backends compile only for their compatible target platform.
+7. Host tests cover portable code and backend contracts.
+8. CI checks the three target builds independently and retains the existing AVR SimAVR, CRC32, memory, and stack checks.
+9. The Bridge consumes the port's Bazel targets directly; it does not rebuild Pigweed by manually compiling source files or invoking arduino-cli.
 
 ## Known baseline from the Bridge
 
