@@ -104,13 +104,14 @@ def relative(entry):
 
 
 def header_path(entry, value):
+    # Virtual include symlinks can also appear below bazel-out; skip them
+    # before handling generated files so only their declared public headers
+    # are exported.
+    if "_virtual_includes/" in value:
+        return None
     if entry["path"].startswith("bazel-out/"):
         package = entry.get("package", "")
         return value[len(package) + 1:] if package and value.startswith(package + "/") else value
-    # Public include trees are declared alongside Bazel virtual include aliases.
-    # Skip aliases to avoid duplicate/competing copies of the same header.
-    if "_virtual_includes/" in value:
-        return None
     for marker in ("/public_overrides/", "/public/", "/cpp/public/"):
         if marker in "/" + value:
             return value.split(marker, 1)[1]
