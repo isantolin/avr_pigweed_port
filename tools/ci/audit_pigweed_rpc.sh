@@ -2,23 +2,21 @@
 # Emit a reproducible source audit from the single Bzlmod-resolved Pigweed tree.
 set -euo pipefail
 
-# Derive the repository path from Bazel itself so the audit cannot silently
-# fall back to a developer checkout or a second Pigweed source tree.
-if [[ -z "${PIGWEED_ROOT:-}" ]]; then
-  OUTPUT_BASE="$(bazel info output_base)"
-  PIGWEED_ROOT="${OUTPUT_BASE%/}/external/pigweed+"
-fi
-if [[ ! -d "${PIGWEED_ROOT}" || ! -f "${PIGWEED_ROOT}/pw_transfer/context.cc" ]]; then
-  echo "Could not locate the Bzlmod-resolved @pigweed repository at: ${PIGWEED_ROOT}" >&2
+# Resolve the only Pigweed source tree through Bazel. No caller-provided
+# path or local checkout is accepted.
+WORKSPACE="${GITHUB_WORKSPACE:-$(pwd)}"
+OUTPUT_BASE="$(bazel info output_base)"
+PW_ROOT="${OUTPUT_BASE%/}/external/pigweed+"
+if [[ ! -d "$PW_ROOT" || ! -s "$PW_ROOT/pw_transfer/context.cc" ]]; then
+  echo "::error::Bzlmod-resolved @pigweed repository is missing at $PW_ROOT" >&2
   exit 1
 fi
-PW_ROOT="${PIGWEED_ROOT}"
 OUT="${GITHUB_WORKSPACE:-$(pwd)}/build/pw-upstream-audit.txt"
 mkdir -p "$(dirname "$OUT")"
 {
   echo "=== Bzlmod-pinned Pigweed revision ==="
   grep -F 'commit = "247492d08e49dc912bc60e855b57c542a84257df"' \
-    "${GITHUB_WORKSPACE:-$(pwd)}/MODULE.bazel"
+    "$WORKSPACE/MODULE.bazel"
   echo "247492d08e49dc912bc60e855b57c542a84257df"
   echo
   echo "=== Protobuf compiler version references ==="
