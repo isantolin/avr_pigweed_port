@@ -14,7 +14,7 @@ cc_library(
     strip_include_prefix = "arduino_stubs",
 )
 
-cc_test(
+pw_cc_test(
     name = "peripheral_backends_upstream_test",
     srcs = [
         "test_peripheral_backends_upstream.cpp",
@@ -44,7 +44,7 @@ pw_cc_test(
 # Host regression coverage for the production AVR clock, cooperative timer,
 # SPI, GPIO, ADC, UART divisor, and libatomic shims against real upstream
 # Pigweed headers (no local Pigweed API stubs).
-cc_test(
+pw_cc_test(
     name = "avr_port_backends_test",
     srcs = [
         "test_avr_port_backends.cpp",
