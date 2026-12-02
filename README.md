@@ -127,7 +127,7 @@ firmware production targets.
 The AVR port implements the upstream `pw::chrono::SystemTimer` facade with a
 fixed-allocation cooperative backend. Timer0 only advances the monotonic
 64-bit millisecond clock; callbacks are dispatched from the application owner
-loop by calling `pw::chrono::avr::PollSystemTimers()`. The backend does not
+loop by calling `pw::chrono::cooperative::PollSystemTimers()`. The backend does not
 create threads, allocate timer objects on the heap, or execute user callbacks
 from the Timer0 interrupt. Scheduling, cancellation, and polling must remain
 on the cooperative owner loop (the backend is not an ISR-safe general-purpose
