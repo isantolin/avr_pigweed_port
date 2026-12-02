@@ -1,4 +1,3 @@
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -15,6 +14,8 @@
 #include "pw_digital_io_avr/digital_io.h"
 #include "pw_function/function.h"
 #include "pw_spi_avr/initiator.h"
+
+#include "pw_unit_test/framework.h"
 
 namespace {
 bool g_system_timer_fired = false;
@@ -84,35 +85,35 @@ void VerifyAtomicShimWidth(
     bool (*cas_fn)(volatile void*, void*, T, bool, int, int)) {
   volatile T cell = 0;
   store_fn(&cell, static_cast<T>(10), 0);
-  assert(load_fn(&cell, 0) == static_cast<T>(10));
-  assert(exchange_fn(&cell, static_cast<T>(25), 0) == static_cast<T>(10));
-  assert(load_fn(&cell, 0) == static_cast<T>(25));
+  EXPECT_TRUE(load_fn(&cell, 0) == static_cast<T>(10));
+  EXPECT_TRUE(exchange_fn(&cell, static_cast<T>(25), 0) == static_cast<T>(10));
+  EXPECT_TRUE(load_fn(&cell, 0) == static_cast<T>(25));
 
-  assert(fetch_add_fn(&cell, static_cast<T>(5), 0) == static_cast<T>(25));
-  assert(fetch_sub_fn(&cell, static_cast<T>(10), 0) == static_cast<T>(30));
-  assert(fetch_or_fn(&cell, static_cast<T>(0x0F), 0) == static_cast<T>(20));
-  assert(fetch_and_fn(&cell, static_cast<T>(0x07), 0) == static_cast<T>(0x1F));
-  assert(fetch_xor_fn(&cell, static_cast<T>(0x05), 0) == static_cast<T>(0x07));
-  assert(load_fn(&cell, 0) == static_cast<T>(0x02));
+  EXPECT_TRUE(fetch_add_fn(&cell, static_cast<T>(5), 0) == static_cast<T>(25));
+  EXPECT_TRUE(fetch_sub_fn(&cell, static_cast<T>(10), 0) == static_cast<T>(30));
+  EXPECT_TRUE(fetch_or_fn(&cell, static_cast<T>(0x0F), 0) == static_cast<T>(20));
+  EXPECT_TRUE(fetch_and_fn(&cell, static_cast<T>(0x07), 0) == static_cast<T>(0x1F));
+  EXPECT_TRUE(fetch_xor_fn(&cell, static_cast<T>(0x05), 0) == static_cast<T>(0x07));
+  EXPECT_TRUE(load_fn(&cell, 0) == static_cast<T>(0x02));
 
-  assert(add_fetch_fn(&cell, static_cast<T>(8), 0) == static_cast<T>(10));
-  assert(sub_fetch_fn(&cell, static_cast<T>(3), 0) == static_cast<T>(7));
-  assert(or_fetch_fn(&cell, static_cast<T>(0x10), 0) == static_cast<T>(0x17));
-  assert(and_fetch_fn(&cell, static_cast<T>(0x0F), 0) == static_cast<T>(0x07));
-  assert(xor_fetch_fn(&cell, static_cast<T>(0x03), 0) == static_cast<T>(0x04));
+  EXPECT_TRUE(add_fetch_fn(&cell, static_cast<T>(8), 0) == static_cast<T>(10));
+  EXPECT_TRUE(sub_fetch_fn(&cell, static_cast<T>(3), 0) == static_cast<T>(7));
+  EXPECT_TRUE(or_fetch_fn(&cell, static_cast<T>(0x10), 0) == static_cast<T>(0x17));
+  EXPECT_TRUE(and_fetch_fn(&cell, static_cast<T>(0x0F), 0) == static_cast<T>(0x07));
+  EXPECT_TRUE(xor_fetch_fn(&cell, static_cast<T>(0x03), 0) == static_cast<T>(0x04));
 
   T expected = static_cast<T>(0x04);
-  assert(cas_fn(&cell, &expected, static_cast<T>(0x42), true, 0, 0));
-  assert(load_fn(&cell, 0) == static_cast<T>(0x42));
-  assert(expected == static_cast<T>(0x04));
+  EXPECT_TRUE(cas_fn(&cell, &expected, static_cast<T>(0x42), true, 0, 0));
+  EXPECT_TRUE(load_fn(&cell, 0) == static_cast<T>(0x42));
+  EXPECT_TRUE(expected == static_cast<T>(0x04));
 
   expected = static_cast<T>(0x01);
-  assert(!cas_fn(&cell, &expected, static_cast<T>(0x99), false, 0, 0));
-  assert(expected == static_cast<T>(0x42));
-  assert(load_fn(&cell, 0) == static_cast<T>(0x42));
+  EXPECT_TRUE(!cas_fn(&cell, &expected, static_cast<T>(0x99), false, 0, 0));
+  EXPECT_TRUE(expected == static_cast<T>(0x42));
+  EXPECT_TRUE(load_fn(&cell, 0) == static_cast<T>(0x42));
 }
 
-int main() {
+TEST(AvrPortBackends, Regression) {
   // 1. Upstream pw::chrono::SystemTimer + production system_clock_avr.cpp:
   // deadline, 32-bit millis() rollover, StepMillis, cancellation, and dispatch.
   {
@@ -126,25 +127,25 @@ int main() {
     const auto deadline = pw::chrono::SystemClock::now() +
                           pw::chrono::SystemClock::duration(32);
     timer.InvokeAt(deadline);
-    assert(pw::chrono::avr::PollSystemTimers() == 0U);
-    assert(!g_system_timer_fired);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(!g_system_timer_fired);
 
     pw_avr_bazel_test::now_ms = 0xFFFFFFFEU;
-    assert(pw::chrono::avr::PollSystemTimers() == 0U);
-    assert(!g_system_timer_fired);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(!g_system_timer_fired);
 
     pw_avr_bazel_test::now_ms = 0x00000010U;  // wrapped past 0xFFFFFFFF
-    assert(pw::chrono::avr::PollSystemTimers() == 1U);
-    assert(g_system_timer_fired);
-    assert(g_system_timer_deadline_ms ==
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 1U);
+    EXPECT_TRUE(g_system_timer_fired);
+    EXPECT_TRUE(g_system_timer_deadline_ms ==
            static_cast<uint64_t>(deadline.time_since_epoch().count()));
 
     g_system_timer_fired = false;
     timer.InvokeAfter(pw::chrono::SystemClock::duration(2));
     timer.Cancel();
     pw_chrono_avr_StepMillis(20U);
-    assert(pw::chrono::avr::PollSystemTimers() == 0U);
-    assert(!g_system_timer_fired);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(!g_system_timer_fired);
   }
 
   // A callback that re-arms itself is deferred to the next owner-loop
@@ -155,13 +156,13 @@ int main() {
     pw::chrono::SystemTimer timer(&RearmTimerFromCallback);
     g_rearming_timer = &timer;
     timer.InvokeAt(pw::chrono::SystemClock::now());
-    assert(pw::chrono::avr::PollSystemTimers() == 1U);
-    assert(g_rearm_callback_count == 1U);
-    assert(g_recursive_poll_result == 0U);
-    assert(pw::chrono::avr::PollSystemTimers() == 1U);
-    assert(g_rearm_callback_count == 2U);
-    assert(g_recursive_poll_result == 0U);
-    assert(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 1U);
+    EXPECT_TRUE(g_rearm_callback_count == 1U);
+    EXPECT_TRUE(g_recursive_poll_result == 0U);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 1U);
+    EXPECT_TRUE(g_rearm_callback_count == 2U);
+    EXPECT_TRUE(g_recursive_poll_result == 0U);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
     g_rearming_timer = nullptr;
   }
 
@@ -174,14 +175,14 @@ int main() {
       timer.InvokeAfter(pw::chrono::SystemClock::duration(5 + index));
     }
     pw_chrono_avr_StepMillis(100U);
-    assert(pw::chrono::avr::PollSystemTimers() == 0U);
-    assert(!g_system_timer_fired);
+    EXPECT_TRUE(pw::chrono::avr::PollSystemTimers() == 0U);
+    EXPECT_TRUE(!g_system_timer_fired);
   }
 
   // 2. pw_spi_avr: ArduinoInitiator + ChipSelectors
   {
     pw::spi::ArduinoInitiator spi(2000000U, 50U);
-    assert(!spi.IsInitialized());
+    EXPECT_TRUE(!spi.IsInitialized());
 
     const pw::spi::Config cfg{
         .polarity = pw::spi::ClockPolarity::kActiveLow,
@@ -189,7 +190,7 @@ int main() {
         .bits_per_word = pw::spi::BitsPerWord(8),
         .bit_order = pw::spi::BitOrder::kLsbFirst,
     };
-    assert(spi.Configure(cfg).ok());
+    EXPECT_TRUE(spi.Configure(cfg).ok());
 
     const pw::spi::Config bad_cfg{
         .polarity = pw::spi::ClockPolarity::kActiveHigh,
@@ -197,69 +198,69 @@ int main() {
         .bits_per_word = pw::spi::BitsPerWord(16),
         .bit_order = pw::spi::BitOrder::kMsbFirst,
     };
-    assert(spi.Configure(bad_cfg) == pw::Status::InvalidArgument());
+    EXPECT_TRUE(spi.Configure(bad_cfg) == pw::Status::InvalidArgument());
 
     std::byte tx[3] = {std::byte{0x12}, std::byte{0x34}, std::byte{0x56}};
     std::byte rx[3] = {};
-    assert(spi.WriteRead(tx, rx) == pw::Status::FailedPrecondition());
+    EXPECT_TRUE(spi.WriteRead(tx, rx) == pw::Status::FailedPrecondition());
 
     spi.Begin();
-    assert(spi.IsInitialized());
+    EXPECT_TRUE(spi.IsInitialized());
     SPI.tx_log.clear();
     SPI.rx_feed = {0xAA, 0xBB, 0xCC};
     SPI.rx_index = 0;
 
-    assert(spi.WriteRead(tx, rx).ok());
-    assert(SPI.last_settings.clock_hz == 2000000U);
-    assert(SPI.last_settings.bit_order == LSBFIRST);
-    assert(SPI.last_settings.data_mode == SPI_MODE3);
-    assert(SPI.tx_log == (std::vector<uint8_t>{0x12, 0x34, 0x56}));
-    assert(rx[0] == std::byte{0xAA});
-    assert(rx[1] == std::byte{0xBB});
-    assert(rx[2] == std::byte{0xCC});
+    EXPECT_TRUE(spi.WriteRead(tx, rx).ok());
+    EXPECT_TRUE(SPI.last_settings.clock_hz == 2000000U);
+    EXPECT_TRUE(SPI.last_settings.bit_order == LSBFIRST);
+    EXPECT_TRUE(SPI.last_settings.data_mode == SPI_MODE3);
+    EXPECT_TRUE(SPI.tx_log == (std::vector<uint8_t>{0x12, 0x34, 0x56}));
+    EXPECT_TRUE(rx[0] == std::byte{0xAA});
+    EXPECT_TRUE(rx[1] == std::byte{0xBB});
+    EXPECT_TRUE(rx[2] == std::byte{0xCC});
 
     pw::spi::NoOpChipSelector noop_cs;
-    assert(noop_cs.SetActive(true).ok());
+    EXPECT_TRUE(noop_cs.SetActive(true).ok());
 
     pw::spi::ArduinoChipSelector pin_cs(10, true);
-    assert(pin_cs.SetActive(true).ok());
-    assert(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
-    assert(pw_avr_bazel_test::pin_value[10] == LOW);
-    assert(pin_cs.SetActive(false).ok());
-    assert(pw_avr_bazel_test::pin_value[10] == HIGH);
+    EXPECT_TRUE(pin_cs.SetActive(true).ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[10] == LOW);
+    EXPECT_TRUE(pin_cs.SetActive(false).ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[10] == HIGH);
 
     spi.End();
-    assert(!spi.IsInitialized());
+    EXPECT_TRUE(!spi.IsInitialized());
   }
 
   // 3. pw_digital_io_avr: DigitalIn, DigitalOut, DigitalInOut
   {
     pw::digital_io::ArduinoDigitalIn din(4, true);
-    assert(din.GetState().status() == pw::Status::FailedPrecondition());
-    assert(din.Enable().ok());
-    assert(pw_avr_bazel_test::pin_mode[4] == INPUT_PULLUP);
+    EXPECT_TRUE(din.GetState().status() == pw::Status::FailedPrecondition());
+    EXPECT_TRUE(din.Enable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[4] == INPUT_PULLUP);
     pw_avr_bazel_test::pin_value[4] = HIGH;
     auto s = din.GetState();
-    assert(s.ok() && s.value() == pw::digital_io::State::kActive);
-    assert(din.Disable().ok());
-    assert(pw_avr_bazel_test::pin_mode[4] == INPUT);
+    EXPECT_TRUE(s.ok() && s.value() == pw::digital_io::State::kActive);
+    EXPECT_TRUE(din.Disable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[4] == INPUT);
 
     pw::digital_io::ArduinoDigitalOut dout(5, pw::digital_io::State::kActive);
-    assert(dout.SetState(pw::digital_io::State::kInactive) ==
+    EXPECT_TRUE(dout.SetState(pw::digital_io::State::kInactive) ==
            pw::Status::FailedPrecondition());
-    assert(dout.Enable().ok());
-    assert(pw_avr_bazel_test::pin_mode[5] == OUTPUT);
-    assert(pw_avr_bazel_test::pin_value[5] == HIGH);
-    assert(dout.SetState(pw::digital_io::State::kInactive).ok());
-    assert(pw_avr_bazel_test::pin_value[5] == LOW);
-    assert(dout.Disable().ok());
+    EXPECT_TRUE(dout.Enable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[5] == OUTPUT);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[5] == HIGH);
+    EXPECT_TRUE(dout.SetState(pw::digital_io::State::kInactive).ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[5] == LOW);
+    EXPECT_TRUE(dout.Disable().ok());
 
     pw::digital_io::ArduinoDigitalInOut dio(6, false,
                                             pw::digital_io::State::kInactive);
-    assert(dio.Enable().ok());
-    assert(dio.SetState(pw::digital_io::State::kActive).ok());
+    EXPECT_TRUE(dio.Enable().ok());
+    EXPECT_TRUE(dio.SetState(pw::digital_io::State::kActive).ok());
     auto dio_state = dio.GetState();
-    assert(dio_state.ok() &&
+    EXPECT_TRUE(dio_state.ok() &&
            dio_state.value() == pw::digital_io::State::kActive);
   }
 
@@ -268,28 +269,28 @@ int main() {
     pw_avr_bazel_test::pin_mode[9] = OUTPUT;
     pw_avr_bazel_test::pin_value[9] = HIGH;
     pw::digital_io::ArduinoDigitalIn input(9, false, false);
-    assert(input.Enable().ok());
+    EXPECT_TRUE(input.Enable().ok());
     const auto state = input.GetState();
-    assert(state.ok() && state.value() == pw::digital_io::State::kActive);
-    assert(pw_avr_bazel_test::pin_mode[9] == OUTPUT);
-    assert(pw_avr_bazel_test::pin_value[9] == HIGH);
-    assert(input.Disable().ok());
-    assert(pw_avr_bazel_test::pin_mode[9] == OUTPUT);
-    assert(pw_avr_bazel_test::pin_value[9] == HIGH);
+    EXPECT_TRUE(state.ok() && state.value() == pw::digital_io::State::kActive);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[9] == OUTPUT);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[9] == HIGH);
+    EXPECT_TRUE(input.Disable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[9] == OUTPUT);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[9] == HIGH);
 
     pw_avr_bazel_test::pin_mode[10] = OUTPUT;
     pw_avr_bazel_test::pin_value[10] = LOW;
     pw::digital_io::ArduinoDigitalInOut input_output(
         10, false, pw::digital_io::State::kInactive, false);
-    assert(input_output.Enable().ok());
+    EXPECT_TRUE(input_output.Enable().ok());
     const auto input_output_state = input_output.GetState();
-    assert(input_output_state.ok() &&
+    EXPECT_TRUE(input_output_state.ok() &&
            input_output_state.value() == pw::digital_io::State::kInactive);
-    assert(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
-    assert(pw_avr_bazel_test::pin_value[10] == LOW);
-    assert(input_output.Disable().ok());
-    assert(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
-    assert(pw_avr_bazel_test::pin_value[10] == LOW);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[10] == LOW);
+    EXPECT_TRUE(input_output.Disable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[10] == LOW);
   }
 
   // 4. pw_analog_avr: ArduinoAnalogInput
@@ -297,10 +298,10 @@ int main() {
     pw::analog::ArduinoAnalogInput ain(0, 1023);
     pw_avr_bazel_test::analog_value[0] = 512;
     auto limits = ain.GetLimits();
-    assert(limits.min == 0 && limits.max == 1023);
+    EXPECT_TRUE(limits.min == 0 && limits.max == 1023);
     auto sample = static_cast<pw::analog::AnalogInput&>(ain).TryReadUntil(
         pw::chrono::SystemClock::now());
-    assert(sample.ok() && sample.value() == 512);
+    EXPECT_TRUE(sample.ok() && sample.value() == 512);
   }
 
   // 5. pw_metric_avr: 1/2/4-byte __atomic_* and std::atomic_flag ABI shims
@@ -325,23 +326,23 @@ int main() {
         __atomic_xor_fetch_4, __atomic_compare_exchange_4);
 
     volatile uint8_t flag_cell = 0U;
-    assert(!pw_avr_atomic_test_and_set(&flag_cell, 0));
-    assert(flag_cell == 1U);
-    assert(pw_avr_atomic_test_and_set(&flag_cell, 0));
-    assert(flag_cell == 1U);
+    EXPECT_TRUE(!pw_avr_atomic_test_and_set(&flag_cell, 0));
+    EXPECT_TRUE(flag_cell == 1U);
+    EXPECT_TRUE(pw_avr_atomic_test_and_set(&flag_cell, 0));
+    EXPECT_TRUE(flag_cell == 1U);
     pw_avr_atomic_clear(&flag_cell, 0);
-    assert(flag_cell == 0U);
+    EXPECT_TRUE(flag_cell == 0U);
   }
 
   // 6. avr_uart_stream: U2X / UBRR baud-rate divisor selection
   {
     constexpr auto b115200 = avr_port::ComputeAvrUartBaud(16000000UL, 115200UL);
     static_assert(b115200.use_u2x && b115200.ubrr == 16U);
-    assert(b115200.use_u2x && b115200.ubrr == 16U);
+    EXPECT_TRUE(b115200.use_u2x && b115200.ubrr == 16U);
 
     constexpr auto b57600 = avr_port::ComputeAvrUartBaud(16000000UL, 57600UL);
     static_assert(!b57600.use_u2x && b57600.ubrr == 16U);
-    assert(!b57600.use_u2x && b57600.ubrr == 16U);
+    EXPECT_TRUE(!b57600.use_u2x && b57600.ubrr == 16U);
 
     constexpr auto b9600 = avr_port::ComputeAvrUartBaud(16000000UL, 9600UL);
     static_assert(b9600.use_u2x && b9600.ubrr == 207U);
@@ -357,7 +358,4 @@ int main() {
     constexpr auto bmax = avr_port::ComputeAvrUartBaud(16000000UL, UINT32_MAX);
     static_assert(bmax.use_u2x && bmax.ubrr == 0U);
   }
-
-  std::cout << "[PASSED] All avr_pigweed_port host backend tests passed!\n";
-  return 0;
 }
