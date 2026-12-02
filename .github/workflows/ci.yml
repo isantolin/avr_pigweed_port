@@ -246,7 +246,8 @@ jobs:
             if [ ! -d "$export_root/$component" ]; then
               echo "::error::Bazel Arduino tree artifact is missing $component at $export_root"
               echo "Bazel binary output directory: $BAZEL_BIN"
-              find "$BAZEL_BIN" -maxdepth 4 -type d \\( -name PigweedAVR -o -name Nanopb \\) -print
+              find "$BAZEL_BIN" -maxdepth 4 -type d -name PigweedAVR -print
+              find "$BAZEL_BIN" -maxdepth 4 -type d -name Nanopb -print
               exit 1
             fi
           done
