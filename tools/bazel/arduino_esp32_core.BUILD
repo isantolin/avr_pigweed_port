@@ -42,7 +42,10 @@ cc_library(
         "variants/arduino_nano_nora/**/*.c",
         "variants/arduino_nano_nora/**/*.cpp",
         "variants/arduino_nano_nora/**/*.S",
-    ], allow_empty = True),
+    ],
+        exclude = ["cores/esp32/main.cpp"],
+        allow_empty = True,
+    ),
     hdrs = glob([
         "cores/esp32/**/*.h",
         "cores/esp32/**/*.hpp",
@@ -71,6 +74,34 @@ cc_library(
         "BOARD_HAS_PSRAM",
         "ESP32=ESP32",
         "CORE_DEBUG_LEVEL=0",
+        "USB_MANUFACTURER=\\\"Arduino\\\"",
+        "USB_PRODUCT=\\\"Nano ESP32\\\"",
     ],
     deps = ["@esp32s3_sdk_libraries//:sdk_headers"],
+)
+
+# Board-specific inputs required to produce a complete Nano ESP32 flash image.
+filegroup(
+    name = "arduino_main",
+    srcs = ["cores/esp32/main.cpp"],
+)
+
+filegroup(
+    name = "nano_partition_csv",
+    srcs = ["tools/partitions/app3M_fat9M_fact512k_16MB.csv"],
+)
+
+filegroup(
+    name = "boot_app0",
+    srcs = ["tools/partitions/boot_app0.bin"],
+)
+
+filegroup(
+    name = "nano_recovery_firmware",
+    srcs = ["variants/arduino_nano_nora/extra/nora_recovery/nora_recovery.ino.bin"],
+)
+
+filegroup(
+    name = "gen_esp32part",
+    srcs = ["tools/gen_esp32part.py"],
 )
