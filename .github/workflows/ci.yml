@@ -29,6 +29,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
+      - name: Provision Xtensa toolchain outside Bazel caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xtensa-esp-elf-15.2.0_20251204.tar.xz"
+          url="https://github.com/espressif/crosstool-NG/releases/download/esp-15.2.0_20251204/xtensa-esp-elf-15.2.0_20251204-x86_64-linux-gnu.tar.xz"
+          expected_sha256="3d50f5cd5f173acfd524e07c1cd69bc99585731a415ca2e5bce879997fe602b8"
+          curl --fail --location --retry 3 --output "$archive" "$url"
+          echo "$expected_sha256  $archive" | sha256sum --check
+          mkdir -p .toolchains/xtensa-esp-elf
+          tar -xJf "$archive" --strip-components=1 -C .toolchains/xtensa-esp-elf
+          test -x .toolchains/xtensa-esp-elf/bin/xtensa-esp-elf-g++
+          test -s .toolchains/xtensa-esp-elf/xtensa-esp-elf/include/c++/15.2.0/array
+          test -s .toolchains/xtensa-esp-elf/lib/gcc/xtensa-esp-elf/15.2.0/include/stdarg.h
+
       - name: Validate pinned Pigweed patch syntax
         run: |
           for patch in patches/*.patch; do
