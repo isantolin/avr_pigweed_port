@@ -24,9 +24,14 @@ _FREERTOS_INCLUDE_ROOTS = [
     path[:-len("/freertos/FreeRTOS.h")]
     for path in glob(["**/freertos/FreeRTOS.h"])
 ]
-# FreeRTOS.h includes "FreeRTOSConfig.h" by basename, so the include root
-# must be the directory containing the file (the freertos/ directory itself).
+# The pinned SDK includes FreeRTOSConfig.h both by basename
+# ("FreeRTOSConfig.h") and by installed path ("freertos/FreeRTOSConfig.h").
+# Export both containing roots from the single declared header.
 _FREERTOS_CONFIG_INCLUDE_ROOTS = [
+    path[:-len("/freertos/FreeRTOSConfig.h")]
+    for path in glob(["**/freertos/FreeRTOSConfig.h"])
+]
+_FREERTOS_CONFIG_BASENAME_INCLUDE_ROOTS = [
     path[:-len("/FreeRTOSConfig.h")]
     for path in glob(["**/freertos/FreeRTOSConfig.h"])
 ]
@@ -245,7 +250,7 @@ cc_library(
     # here. Keep this as one include root rather than expanding thousands of
     # per-header directories into compiler arguments.
     includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
-                _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
+                _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_CONFIG_BASENAME_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
