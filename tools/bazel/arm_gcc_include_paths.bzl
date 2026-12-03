@@ -1,7 +1,7 @@
 def _arm_gcc_include_paths_impl(ctx):
-    # Ask the exact compiler used by the SAMD21 C++ toolchain. Resolving an
-    # archive header through a repository label can select a different
-    # repository-cache extraction than the executable staged by Bazel.
+    # Query the exact compiler used by the SAMD21 C++ toolchain. Resolving an
+    # archive header through another repository label can select a different
+    # physical repository-cache extraction.
     compiler = ctx.path(Label("@arm_none_eabi_gcc//:bin/arm-none-eabi-g++")).realpath
     result = ctx.execute(
         [str(compiler), "-E", "-x", "c++", "-", "-v"],
@@ -22,7 +22,6 @@ def _arm_gcc_include_paths_impl(ctx):
             in_search_list = False
             continue
         if in_search_list and line:
-            # GCC may annotate framework paths; keep only the directory.
             marker = " (framework directory)"
             if line.endswith(marker):
                 line = line[:-len(marker)]
@@ -37,9 +36,9 @@ def _arm_gcc_include_paths_impl(ctx):
     print("ARM GCC compiler %s builtin include directories: %s" % (compiler, include_dirs))
     ctx.file(
         "include_dirs.bzl",
-        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\n" % repr(include_dirs),
+        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\\n" % repr(include_dirs),
     )
-    ctx.file("BUILD.bazel", "exports_files([\\"include_dirs.bzl\\"])\\n")
+    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\\n')
 
 arm_gcc_include_paths = repository_rule(
     implementation = _arm_gcc_include_paths_impl,
