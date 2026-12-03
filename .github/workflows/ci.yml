@@ -288,11 +288,11 @@ jobs:
             > "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt"
           test -s "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt"
           echo "Effective C++ standard flags in Nano ESP32 compile actions:"
-          grep -oE -- '-std=[^[:space:]\\"]+' "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt" | sort -u || true
+          grep -oE -- '-std=[^[:space:]\\"]+' "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt" || true
           echo "C++ response-file arguments in Nano ESP32 compile actions:"
           grep -oE -- '@[^[:space:]\\"]*cpp_flags' "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt" | sort -u || true
 
-          bazel build --config=esp32s3_target --platforms=//:esp32s3 \
+          bazel build --verbose_failures --config=esp32s3_target --platforms=//:esp32s3 \
             //:esp32s3_bazel_cxx_toolchain_probe \
             //:esp32s3_nano_esp32_flash_image
           test -s bazel-bin/esp32s3_firmware_nano_esp32
