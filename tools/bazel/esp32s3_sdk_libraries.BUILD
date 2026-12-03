@@ -115,6 +115,13 @@ _HAL_INCLUDE_ROOTS = [
     for path in glob(["**/hal/gpio_types.h"])
 ]
 
+# ESP-IDF 6 provides chip-specific GPIO numbers from esp_hal_gpio's
+# ESP32-S3 public include tree, separate from the generic HAL gpio_types.h.
+_SOC_GPIO_INCLUDE_ROOTS = [
+    path[:-len("/soc/gpio_num.h")]
+    for path in glob(["**/soc/gpio_num.h"])
+]
+
 # Some SoC register headers are shipped separately from the component's
 # public include tree. The ESP32-S3 soc.h includes <soc/reg_base.h>; derive
 # the root from the register header present in the pinned release archive.
@@ -140,7 +147,8 @@ cc_library(
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
-                _HAL_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
+                _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
+                _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
 )
