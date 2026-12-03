@@ -47,6 +47,7 @@ cc_library(
     deps = [
         ":pw_chrono_cooperative_timer_headers",
         ":pw_chrono_esp32s3_system_clock",
+        "//:esp32s3_sdkconfig",
         "@esp32s3_sdk_libraries//:sdk_headers",
     ],
     target_compatible_with = ["//platforms:esp32s3"],
