@@ -36,9 +36,9 @@ def _arm_gcc_include_paths_impl(ctx):
     print("ARM GCC compiler %s builtin include directories: %s" % (compiler, include_dirs))
     ctx.file(
         "include_dirs.bzl",
-        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\\n" % repr(include_dirs),
+        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\n" % repr(include_dirs),
     )
-    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\\n')
+    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\n')
 
 arm_gcc_include_paths = repository_rule(
     implementation = _arm_gcc_include_paths_impl,
