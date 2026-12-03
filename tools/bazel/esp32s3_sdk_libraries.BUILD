@@ -49,6 +49,13 @@ _XTENSA_CORE_INCLUDE_ROOTS = [
     path[:-len("/xtensa/config/core.h")]
     for path in glob(["**/xtensa/config/core.h"])
 ]
+# FreeRTOS portable.h includes portmacro.h relative to its selected
+# architecture port. Discover that header's real parent in the pinned SDK
+# instead of assuming a particular FreeRTOS component directory.
+_FREERTOS_PORTMACRO_INCLUDE_ROOTS = [
+    path[:-len("/portmacro.h")]
+    for path in glob(["**/portmacro.h"])
+]
 
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
@@ -63,7 +70,8 @@ cc_library(
     # per-header directories into compiler arguments.
     includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
                 _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
-                _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS),
+                _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
+                _FREERTOS_PORTMACRO_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
