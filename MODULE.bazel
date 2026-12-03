@@ -87,6 +87,7 @@ http_archive = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:http.bzl",
     "http_archive",
 )
+arm_gcc_include_paths = use_repo_rule("//tools/bazel:arm_gcc_include_paths.bzl", "arm_gcc_include_paths")
 
 git_repository(
     name = "simavr_source",
@@ -110,6 +111,9 @@ http_archive(
     strip_prefix = "arm-gnu-toolchain-13.2.Rel1-x86_64-arm-none-eabi",
     build_file = "//tools/bazel:arm_none_eabi_toolchain.BUILD",
 )
+
+# Generate builtin include paths from the extracted toolchain's canonical path.
+arm_gcc_include_paths(name = "arm_gcc_include_paths")
 
 http_archive(
     name = "xtensa_esp_elf_gcc",
