@@ -2,11 +2,6 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_AVR_HEADERS = glob([
-    "public/**/*.h",
-    "public_overrides/**/*.h",
-])
-
 _AVR_INCLUDE_DIRS = [
     "public",
     "public_overrides",
