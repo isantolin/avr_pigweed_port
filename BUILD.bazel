@@ -42,9 +42,6 @@ mcu_cc_toolchain_config(
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
         "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags",
-        # ESP-IDF 6.1.1 selects C++20. Keep the same language standard while
-        # enabling GNU extensions required by the public MSPI HAL headers.
-        "-std=gnu++20",
     ],
     builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
     link_flags = [
