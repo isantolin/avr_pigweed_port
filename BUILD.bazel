@@ -45,6 +45,9 @@ mcu_cc_toolchain_config(
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
         "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags",
+        # ESP-IDF's response file selects strict C++20; the public MSPI HAL
+        # uses GNU typeof, so select the GNU dialect for C++ actions only.
+        "-std=gnu++20",
     ],
     builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
     link_flags = [
@@ -611,6 +614,7 @@ cc_binary(
     deps = [
         ":esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@pigweed//pw_assert_basic:impl",
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
         "@pigweed//pw_varint",
