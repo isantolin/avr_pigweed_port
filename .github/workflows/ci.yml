@@ -119,7 +119,11 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare FreeRTOSConfig.h"
             exit 1
           fi
-          if ! grep -Eiq '(^|/)portmacro\.h          if ! grep -qi 'freertos' "$RUNNER_TEMP/esp32s3-sdk-target.txt"; then
+          if ! grep -Eiq '(^|/)portmacro\.h$' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare the FreeRTOS portmacro.h header"
+            exit 1
+          fi
+          if ! grep -qi 'freertos' "$RUNNER_TEMP/esp32s3-sdk-target.txt"; then
             echo "::error::The SDK target has no FreeRTOS include root; inspect its archive layout"
             cat "$RUNNER_TEMP/esp32s3-sdk-target.txt"
             exit 1
