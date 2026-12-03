@@ -3,11 +3,11 @@ load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/toolchains:cc_toolchain_config_info.bzl", "CcToolchainConfigInfo")
 
 _CXX_COMPILE_ACTIONS = [
-    "cpp-compile",
-    "linkstamp-compile",
-    "cpp-header-parsing",
-    "cpp-module-compile",
-    "cpp-module-codegen",
+    "c++-compile",
+    "c++-linkstamp-compile",
+    "c++-header-parsing",
+    "c++-module-compile",
+    "c++-module-codegen",
     "lto-backend",
 ]
 
