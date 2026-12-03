@@ -49,6 +49,14 @@ _XTENSA_CORE_INCLUDE_ROOTS = [
     path[:-len("/xtensa/config/core.h")]
     for path in glob(["**/xtensa/config/core.h"])
 ]
+# ESP-IDF 6 moved the Xtensa spinlock API to the esp_hw_support
+# component public include directory. portmacro.h includes spinlock.h by
+# basename, so expose that component root explicitly from the pinned archive.
+_ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS = [
+    path[:-len("/spinlock.h")]
+    for path in glob(["**/esp_hw_support/include/spinlock.h"])
+]
+
 # FreeRTOS portable.h includes portmacro.h relative to its selected
 # architecture port. Discover that header's real parent in the pinned SDK
 # instead of assuming a particular FreeRTOS component directory.
@@ -71,7 +79,8 @@ cc_library(
     includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
                 _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
-                _FREERTOS_PORTMACRO_INCLUDE_ROOTS),
+                _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
+                _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
