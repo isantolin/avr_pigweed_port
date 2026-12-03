@@ -1,5 +1,6 @@
 // File: src/main.cpp
 #include <avr/io.h>
+#include <avr/interrupt.h>
 #include <util/delay.h>
 
 #include <algorithm>
@@ -81,6 +82,7 @@ int main() {
   DDRB |= (1 << DDB7);
   InitAdc();
   pw_chrono_avr_InitTimer0();
+  sei();
 
   avr_port::AvrUartStream serial_stream(115200);
   std::array<std::byte, kMaxTelemetryPayloadBytes> packet_payload{};
