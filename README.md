@@ -124,14 +124,16 @@ firmware production targets.
 
 ## Cooperative `pw_chrono::SystemTimer`
 
-The AVR port implements the upstream `pw::chrono::SystemTimer` facade with a
-fixed-allocation cooperative backend. Timer0 only advances the monotonic
-64-bit millisecond clock; callbacks are dispatched from the application owner
-loop by calling `pw::chrono::cooperative::PollSystemTimers()`. The backend does not
-create threads, allocate timer objects on the heap, or execute user callbacks
-from the Timer0 interrupt. Scheduling, cancellation, and polling must remain
-on the cooperative owner loop (the backend is not an ISR-safe general-purpose
-timer service).
+AVR, SAMD21 and ESP32-S3 share one fixed-allocation cooperative implementation
+of the upstream `pw::chrono::SystemTimer` facade. Their architecture-specific
+clock backends expose a common 1 ms `SystemClock`: AVR extends its millisecond
+counter across rollover, SAMD21 atomically extends the Arduino SysTick-derived
+`millis()` counter, and ESP32-S3 uses ESP-IDF's 64-bit monotonic
+`esp_timer_get_time()`. The application owner loop dispatches callbacks
+through `pw::chrono::cooperative::PollSystemTimers()`. Platform critical
+sections protect the timer registry; callbacks never run in interrupt context.
+Timer lifetime and callback dispatch remain owned by the cooperative loop,
+rather than forming a general-purpose ISR timer service.
 
 ## Cooperative `pw_transfer`
 
