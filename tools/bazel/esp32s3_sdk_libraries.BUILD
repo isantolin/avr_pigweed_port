@@ -18,11 +18,10 @@ _SDK_HEADERS = glob([
 # ESP-IDF splits public headers into component-specific include directories
 # (for example esp_timer/include/esp_timer.h). Export every directory that
 # actually contains a declared SDK header instead of only the SDK root.
-_SDK_INCLUDE_DIRS = []
-for header in _SDK_HEADERS:
-    include_dir = "/".join(header.split("/")[:-1])
-    if include_dir not in _SDK_INCLUDE_DIRS:
-        _SDK_INCLUDE_DIRS.append(include_dir)
+# BUILD files allow list comprehensions, but not top-level for statements.
+# Duplicate include roots are harmless to cc_library and preserve the exact
+# directory for every declared SDK header.
+_SDK_INCLUDE_DIRS = ["/".join(header.split("/")[:-1]) for header in _SDK_HEADERS]
 
 
 cc_library(
