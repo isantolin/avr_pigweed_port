@@ -56,6 +56,10 @@ cc_library(
         "cores/esp32",
         "variants/arduino_nano_nora",
     ],
+    # sdkconfig.h is generated in Bazel's target GENDIR. The generated header
+    # is a declared dependency below; expose its directory to this compilation
+    # action so ESP-IDF's platform headers can resolve <sdkconfig.h>.
+    copts = ["-I$(GENDIR)"],
     defines = [
         "F_CPU=240000000L",
         "ARDUINO=10819",
