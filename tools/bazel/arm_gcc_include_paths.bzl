@@ -4,8 +4,7 @@ def _arm_gcc_include_paths_impl(ctx):
     # physical repository-cache extraction.
     compiler = ctx.path(Label("@arm_none_eabi_gcc//:bin/arm-none-eabi-g++")).realpath
     result = ctx.execute(
-        [str(compiler), "-E", "-x", "c++", "-", "-v"],
-        input = "",
+        [str(compiler), "-E", "-x", "c++", "-v", "/dev/null"],
         quiet = True,
     )
     if result.return_code != 0:
@@ -36,9 +35,9 @@ def _arm_gcc_include_paths_impl(ctx):
     print("ARM GCC compiler %s builtin include directories: %s" % (compiler, include_dirs))
     ctx.file(
         "include_dirs.bzl",
-        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\n" % repr(include_dirs),
+        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\\n" % repr(include_dirs),
     )
-    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\n')
+    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\\n')
 
 arm_gcc_include_paths = repository_rule(
     implementation = _arm_gcc_include_paths_impl,
