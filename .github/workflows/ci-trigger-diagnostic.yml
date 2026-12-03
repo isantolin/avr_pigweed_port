@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Validate workflow with actionlint
+        uses: reviewdog/action-actionlint@v1
+
       - name: Parse the primary CI workflow
         shell: bash
         run: |
