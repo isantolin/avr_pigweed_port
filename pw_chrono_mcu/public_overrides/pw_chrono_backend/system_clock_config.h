@@ -10,7 +10,7 @@ namespace pw::chrono::backend {
 
 inline constexpr Epoch kSystemClockEpoch = pw::chrono::Epoch::kTimeSinceBoot;
 inline constexpr bool kSystemClockNmiSafe = false;
-inline constexpr bool kSystemClockFreeRunning = true;
+inline constexpr bool kSystemClockFreeRunning = false;
 
 }  // namespace pw::chrono::backend
 #endif  // __cplusplus
