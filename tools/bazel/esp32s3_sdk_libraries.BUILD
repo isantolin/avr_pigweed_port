@@ -8,23 +8,25 @@ filegroup(
     srcs = glob(["**/*"], exclude = ["BUILD", "BUILD.bazel"]),
 )
 
-filegroup(
-    name = "include_files",
-    srcs = glob(["**/*.h", "**/*.hpp"]),
-)
+_SDK_HEADERS = glob([
+    "esp32s3/include/**/*.h",
+    "esp32s3/include/**/*.hpp",
+    "esp32s3/qio_opi/include/**/*.h",
+    "esp32s3/qio_opi/include/**/*.hpp",
+], allow_empty = True)
+
+# ESP-IDF splits public headers into component-specific include directories
+# (for example esp_timer/include/esp_timer.h). Export every directory that
+# actually contains a declared SDK header instead of only the SDK root.
+_SDK_INCLUDE_DIRS = sorted({
+    "/".join(header.split("/")[:-1])
+    for header in _SDK_HEADERS
+})
 
 cc_library(
     name = "sdk_headers",
-    hdrs = glob([
-        "esp32s3/include/**/*.h",
-        "esp32s3/include/**/*.hpp",
-        "esp32s3/qio_opi/include/**/*.h",
-        "esp32s3/qio_opi/include/**/*.hpp",
-    ], allow_empty = True),
-    includes = [
-        "esp32s3/include",
-        "esp32s3/qio_opi/include",
-    ],
+    hdrs = _SDK_HEADERS,
+    includes = _SDK_INCLUDE_DIRS,
 )
 
 filegroup(
