@@ -223,6 +223,14 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare hal/spi_flash_ll.h"
             exit 1
           fi
+          if ! grep -Fq 'mbedtls/build_info.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare mbedtls/build_info.h"
+            exit 1
+          fi
+          if ! grep -Fq 'mbedtls' "$RUNNER_TEMP/esp32s3-sdk-target.txt"; then
+            echo "::error::The SDK target does not export the Mbed TLS include root"
+            exit 1
+          fi
           bazel build --config=esp32s3_target --platforms=//:esp32s3 \
             //:esp32s3_bazel_cxx_toolchain_probe \
             //:esp32s3_nano_esp32_flash_image
