@@ -9,10 +9,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-# A push and its corresponding PR share one concurrency group, so only the
-# newest validation for a branch remains active.
+# Keep only the newest run for each event scope. Push and PR runs remain
+# separate so they cannot cancel each other before jobs are created.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,6 +30,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
+
+      - name: Validate GitHub Actions workflow syntax
+        uses: reviewdog/action-actionlint@v1
 
       - name: Provision Xtensa toolchain outside Bazel caches
         shell: bash
