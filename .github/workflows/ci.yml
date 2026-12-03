@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/xtensa-esp-elf-16.2.0_20261109.tar.xz"
-          url="https://github.com/espressif/crosstool-NG/releases/download/esp-15.2.0_20251204/xtensa-esp-elf-16.2.0_20261109-x86_64-linux-gnu.tar.xz"
+          url="https://github.com/espressif/crosstool-NG/releases/download/esp-16.2.0_20261109/xtensa-esp-elf-16.2.0_20261109-x86_64-linux-gnu.tar.xz"
           expected_sha256="085098d02d56c7b2c8942ccb3c934b610adb57aa5b687e3fc1fc4e26b8f2fe40"
           curl --fail --location --retry 3 --output "$archive" "$url"
           echo "$expected_sha256  $archive" | sha256sum --check
