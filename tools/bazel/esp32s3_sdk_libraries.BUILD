@@ -160,6 +160,13 @@ _LWIP_INCLUDE_ROOTS = [
     path[:-len("/lwip/ip_addr.h")]
     for path in glob(["**/lwip/ip_addr.h"])
 ]
+# lwip/opt.h includes lwipopts.h by basename. ESP-IDF ships this
+# configuration header outside the lwIP source include tree; expose the
+# directory that actually contains the pinned SDK's configuration header.
+_LWIP_CONFIG_INCLUDE_ROOTS = [
+    path[:-len("/lwipopts.h")]
+    for path in glob(["**/lwipopts.h"])
+]
 
 # ESP-IDF UART types live in the ESP32-S3 UART HAL component, not in the
 # generic HAL nor the GPIO HAL include tree.
@@ -246,7 +253,7 @@ cc_library(
                 _GPTIMER_DRIVER_INCLUDE_ROOTS + _TIMER_HAL_INCLUDE_ROOTS +
                 _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
                 _TOUCH_VERSION_INCLUDE_ROOTS + _TOUCH_HAL_INCLUDE_ROOTS +
-                _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
+                _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _LWIP_CONFIG_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
