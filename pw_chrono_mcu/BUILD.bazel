@@ -44,7 +44,6 @@ cc_library(
     name = "pw_chrono_cooperative_system_timer_esp32s3",
     srcs = ["src/system_timer.cpp"],
     defines = ["ARDUINO_ARCH_ESP32"],
-    copts = ["-I$(GENDIR)"],
     deps = [
         ":pw_chrono_cooperative_timer_headers",
         ":pw_chrono_esp32s3_system_clock",
@@ -59,7 +58,6 @@ cc_library(
     srcs = ["src/system_clock_esp32.cpp"],
     hdrs = _CLOCK_HEADERS,
     includes = _CLOCK_INCLUDES,
-    copts = ["-I$(GENDIR)"],
     deps = [
         "//:esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
