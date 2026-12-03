@@ -1,4 +1,4 @@
-name: CI
+name: AVR Pigweed CI
 
 on:
   # Validate direct pushes to feature branches as well as main. This ensures
@@ -8,12 +8,6 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
-
-# Keep only the newest run for each event scope. Push and PR runs remain
-# separate so they cannot cancel each other before jobs are created.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 jobs:
   workflow-trigger-smoke:
