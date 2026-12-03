@@ -22,14 +22,7 @@ mcu_cc_toolchain_config(
     # GCC's target C/C++ runtime headers are compiler builtins. Declaring
     # their execution-root paths keeps Bazel's absolute-include scanner
     # hermetic without disabling include validation.
-    builtin_include_directories = [
-        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1",
-        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/arm-none-eabi",
-        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/backward",
-        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include",
-        "%workspace%/external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include",
-        "%workspace%/external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include-fixed",
-    ],
+    builtin_include_directories = ARM_GCC_BUILTIN_INCLUDE_DIRS,
     c_flags = [
         "-mcpu=cortex-m0plus",
         "-mthumb",
