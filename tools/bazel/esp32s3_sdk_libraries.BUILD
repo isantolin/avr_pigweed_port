@@ -95,6 +95,12 @@ _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS = [
     path[:-len("/esp_private/crosscore_int.h")]
     for path in glob(["**/esp_system/include/esp_private/crosscore_int.h"])
 ]
+# Arduino-ESP32's IPAddress API includes the SDK's esp_netif address
+# types by basename. Derive their public directory from the exact archive.
+_ESP_NETIF_INCLUDE_ROOTS = [
+    path[:-len("/esp_netif_ip_addr.h")]
+    for path in glob(["**/esp_netif_ip_addr.h"])
+]
 
 # ESP-IDF's shared esp_common component publishes register-bit definitions
 # such as esp_bit_defs.h from its own public include tree. Derive that root
@@ -277,7 +283,7 @@ cc_library(
                 _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _LWIP_CONFIG_INCLUDE_ROOTS + _LWIP_SYS_ARCH_INCLUDE_ROOTS + _LWIP_ARCH_CC_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
-                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
+                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _ESP_NETIF_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS +
                 _ESP_LOG_INCLUDE_ROOTS),
 )
