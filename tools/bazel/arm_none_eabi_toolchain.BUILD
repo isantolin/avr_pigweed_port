@@ -8,4 +8,3 @@ filegroup(
 )
 
 exports_files(glob(["bin/**/*"]))
-exports_files(["arm-none-eabi/include/c++/13.2.1/array"])
