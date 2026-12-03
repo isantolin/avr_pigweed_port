@@ -116,6 +116,12 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare esp_timer.h"
             exit 1
           fi
+          for header in esp_etm.h hal/etm_types.h; do
+            if ! grep -Fq "$header" "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+              echo "::error::The pinned ESP32-S3 SDK target does not declare $header"
+              exit 1
+            fi
+          done
           if ! grep -Fq 'freertos/FreeRTOS.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
             echo "::error::The pinned ESP32-S3 SDK target does not declare freertos/FreeRTOS.h"
             exit 1
