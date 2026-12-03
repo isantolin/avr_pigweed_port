@@ -158,6 +158,10 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare esp_private/crosscore_int.h"
             exit 1
           fi
+          if ! grep -Fq 'ets_sys.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare esp32s3/rom/ets_sys.h"
+            exit 1
+          fi
           for header in esp_heap_caps.h esp_rom_sys.h esp_newlib.h; do
             if ! grep -Fq "$header" "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
               echo "::error::The pinned ESP32-S3 SDK target does not declare $header"
