@@ -65,6 +65,14 @@ _FREERTOS_PORTMACRO_INCLUDE_ROOTS = [
     for path in glob(["**/portmacro.h"])
 ]
 
+# FreeRTOS's Xtensa port includes the cross-core interrupt API from
+# esp_system's public esp_private directory. It is not part of esp_hw_support;
+# derive the component's include root from the pinned IDF 6.1.1 SDK payload.
+_ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS = [
+    path[:-len("/esp_private/crosscore_int.h")]
+    for path in glob(["**/esp_system/include/esp_private/crosscore_int.h"])
+]
+
 # ESP-IDF's shared esp_common component publishes register-bit definitions
 # such as esp_bit_defs.h from its own public include tree. Derive that root
 # from the exact pinned SDK payload because Xtensa utility headers include it
@@ -99,7 +107,8 @@ cc_library(
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
-                _SOC_CAPS_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS),
+                _SOC_CAPS_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
+                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
