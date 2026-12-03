@@ -1,10 +1,12 @@
 """Expose physical Xtensa GCC builtin include paths from a workspace-local toolchain."""
 
 def _xtensa_include_paths_impl(ctx):
-    cxx_root = str(ctx.path(ctx.attr.cxx_header).dirname)
-    gcc_root = str(ctx.path(ctx.attr.gcc_header).dirname)
-    sys_root = str(ctx.path(ctx.attr.sys_header).dirname)
-    compiler_path = str(ctx.path(ctx.attr.compiler))
+    # GCC resolves symlinked include roots to their physical workspace paths.
+    # Bazel must register those same canonical paths as builtin directories.
+    cxx_root = str(ctx.path(ctx.attr.cxx_header).realpath.dirname)
+    gcc_root = str(ctx.path(ctx.attr.gcc_header).realpath.dirname)
+    sys_root = str(ctx.path(ctx.attr.sys_header).realpath.dirname)
+    compiler_path = str(ctx.path(ctx.attr.compiler).realpath)
     tool_prefix = compiler_path[:-len("g++")]
 
     include_dirs = [
