@@ -16,6 +16,15 @@ _SDK_HEADERS = glob([
     "**/*.hpp",
 ], exclude = ["BUILD", "BUILD.bazel"], allow_empty = True)
 
+# ESP-IDF 6.x keeps the FreeRTOS kernel headers in a component-specific
+# include tree instead of the flattened top-level include directory. Derive
+# the include root from the actual pinned archive layout so
+# #include <freertos/FreeRTOS.h> resolves without exporting every SDK directory.
+_FREERTOS_INCLUDE_ROOTS = [
+    path[:-len("/freertos/FreeRTOS.h")]
+    for path in glob(["**/freertos/FreeRTOS.h"])
+]
+
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
 # argument from every header's parent directory: the archive contains
@@ -27,7 +36,7 @@ cc_library(
     # ESP-IDF's release archive publishes the flattened public include tree
     # here. Keep this as one include root rather than expanding thousands of
     # per-header directories into compiler arguments.
-    includes = ["esp32s3-libs/include"],
+    includes = ["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS,
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
