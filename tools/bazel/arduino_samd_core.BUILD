@@ -52,10 +52,12 @@ cc_library(
     alwayslink = True,
     hdrs = glob([
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/include/**/*.h",
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source/**/*.h",
         "bootloaders/mzero/Bootloader_D21/src/ASF/thirdparty/CMSIS/Include/**/*.h",
     ]),
     includes = [
         "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/include",
+        "bootloaders/mzero/Bootloader_D21/src/ASF/sam0/utils/cmsis/samd21/source",
         "bootloaders/mzero/Bootloader_D21/src/ASF/thirdparty/CMSIS/Include",
     ],
     copts = ["-D__SAMD21G18A__"],
