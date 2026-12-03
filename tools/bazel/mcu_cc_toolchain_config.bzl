@@ -66,6 +66,7 @@ def _mcu_toolchain_config_impl(ctx):
         abi_version = "unknown",
         abi_libc_version = "unknown",
         tool_paths = tools,
+        cxx_builtin_include_directories = ctx.attr.builtin_include_directories,
         features = [c_feature, cxx_feature, link_feature],
     )
 
@@ -80,6 +81,7 @@ mcu_cc_toolchain_config = rule(
         "compile_flags": attr.string_list(),
         "c_flags": attr.string_list(),
         "link_flags": attr.string_list(),
+        "builtin_include_directories": attr.string_list(),
     },
     provides = [CcToolchainConfigInfo],
 )
