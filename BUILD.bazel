@@ -91,6 +91,7 @@ genrule(
 
 cc_library(
     name = "esp32s3_sdkconfig",
+    includes = ["$(GENDIR)"],
     hdrs = [":esp32s3_sdkconfig_header_gen"],
     visibility = ["//visibility:public"],
 )
@@ -603,7 +604,6 @@ cc_binary(
         "//tools/bazel:esp32s3_firmware_main.cpp",
         "@arduino_esp32_core//:arduino_main",
     ],
-    copts = ["-I$(GENDIR)"],
     deps = [
         ":esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
