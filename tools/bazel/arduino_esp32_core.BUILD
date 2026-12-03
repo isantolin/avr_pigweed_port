@@ -56,6 +56,13 @@ cc_library(
         "cores/esp32",
         "variants/arduino_nano_nora",
     ],
+    # Apply the board identity after the SDK response-file defaults. The SDK
+    # can carry its own unquoted ARDUINO_BOARD/ARDUINO_VARIANT tokens; the
+    # Arduino core's diagnostics require string literals.
+    copts = [
+        "-DARDUINO_BOARD=\"NANO_ESP32\"",
+        "-DARDUINO_VARIANT=\"arduino_nano_nora\"",
+    ],
     defines = [
         "F_CPU=240000000L",
         "ARDUINO=10819",
@@ -64,8 +71,6 @@ cc_library(
         # TinyUSB selects Espressif's portMUX critical sections and ESP-IDF
         # FreeRTOS compatibility hooks only when this platform define is set.
         "ESP_PLATFORM",
-        "ARDUINO_BOARD=\"NANO_ESP32\"",
-        "ARDUINO_VARIANT=\"arduino_nano_nora\"",
         "ARDUINO_PARTITION_app3M_fat9M_fact512k_16MB",
         "ARDUINO_RUNNING_CORE=1",
         "ARDUINO_EVENT_RUNNING_CORE=1",
