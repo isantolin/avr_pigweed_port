@@ -154,6 +154,12 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare driver/gpio.h"
             exit 1
           fi
+          for header in driver/touch_sens.h driver/touch_version_types.h hal/touch_sens_types.h; do
+            if ! grep -Fq "$header" "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+              echo "::error::The pinned ESP32-S3 SDK target does not declare $header"
+              exit 1
+            fi
+          done
           if ! grep -Fq 'soc/gpio_num.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
             echo "::error::The pinned ESP32-S3 SDK target does not declare soc/gpio_num.h"
             exit 1
