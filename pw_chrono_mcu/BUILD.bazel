@@ -11,8 +11,7 @@ _TIMER_HEADERS = glob([
 _TIMER_INCLUDES = ["public", "public_overrides_timer"]
 
 cc_library(
-    name = "pw_chrono_cooperative_system_timer",
-    srcs = ["src/system_timer.cpp"],
+    name = "pw_chrono_cooperative_timer_headers",
     hdrs = _TIMER_HEADERS,
     includes = _TIMER_INCLUDES,
     deps = [
@@ -22,18 +21,20 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "pw_chrono_cooperative_system_timer",
+    srcs = ["src/system_timer.cpp"],
+    deps = [":pw_chrono_cooperative_timer_headers"],
+)
+
 
 cc_library(
     name = "pw_chrono_cooperative_system_timer_samd21",
     srcs = ["src/system_timer.cpp"],
-    hdrs = _TIMER_HEADERS,
-    includes = _TIMER_INCLUDES,
     defines = ["ARDUINO_ARCH_SAMD"],
     deps = [
+        ":pw_chrono_cooperative_timer_headers",
         "@arduino_samd_core//:samd21_arduino_core",
-        "@pigweed//pw_chrono:system_clock.facade",
-        "@pigweed//pw_chrono:system_timer.facade",
-        "@pigweed//pw_function",
     ],
     target_compatible_with = ["//platforms:samd21"],
 )
@@ -41,14 +42,10 @@ cc_library(
 cc_library(
     name = "pw_chrono_cooperative_system_timer_esp32s3",
     srcs = ["src/system_timer.cpp"],
-    hdrs = _TIMER_HEADERS,
-    includes = _TIMER_INCLUDES,
     defines = ["ARDUINO_ARCH_ESP32"],
     deps = [
+        ":pw_chrono_cooperative_timer_headers",
         "@esp32s3_sdk_libraries//:sdk_headers",
-        "@pigweed//pw_chrono:system_clock.facade",
-        "@pigweed//pw_chrono:system_timer.facade",
-        "@pigweed//pw_function",
     ],
     target_compatible_with = ["//platforms:esp32s3"],
 )
