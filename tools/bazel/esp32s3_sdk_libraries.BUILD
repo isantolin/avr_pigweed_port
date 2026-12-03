@@ -24,6 +24,10 @@ _FREERTOS_INCLUDE_ROOTS = [
     path[:-len("/freertos/FreeRTOS.h")]
     for path in glob(["**/freertos/FreeRTOS.h"])
 ]
+_FREERTOS_CONFIG_INCLUDE_ROOTS = [
+    path[:-len("/FreeRTOSConfig.h")]
+    for path in glob(["**/FreeRTOSConfig.h"])
+]
 
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
@@ -36,7 +40,8 @@ cc_library(
     # ESP-IDF's release archive publishes the flattened public include tree
     # here. Keep this as one include root rather than expanding thousands of
     # per-header directories into compiler arguments.
-    includes = ["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS,
+    includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
+                _FREERTOS_CONFIG_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
