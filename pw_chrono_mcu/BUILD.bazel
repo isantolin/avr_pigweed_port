@@ -30,6 +30,7 @@ cc_library(
     includes = _TIMER_INCLUDES,
     defines = ["ARDUINO_ARCH_SAMD"],
     deps = [
+        "@arduino_samd_core//:samd21_arduino_core",
         "@pigweed//pw_chrono:system_clock.facade",
         "@pigweed//pw_chrono:system_timer.facade",
         "@pigweed//pw_function",
@@ -44,6 +45,7 @@ cc_library(
     includes = _TIMER_INCLUDES,
     defines = ["ARDUINO_ARCH_ESP32"],
     deps = [
+        "@esp32s3_sdk_libraries//:sdk_headers",
         "@pigweed//pw_chrono:system_clock.facade",
         "@pigweed//pw_chrono:system_timer.facade",
         "@pigweed//pw_function",
