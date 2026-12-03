@@ -5,7 +5,7 @@ def _arm_gcc_include_paths_impl(ctx):
     # libstdc++ search paths from that invocation path. Resolving this probe
     # with realpath can select a different cache extraction and register
     # headers that the actual compile action never uses.
-    compiler = ctx.path(Label("@arm_none_eabi_gcc//:bin/arm-none-eabi-g++")).path
+    compiler = str(ctx.path(Label("@arm_none_eabi_gcc//:bin/arm-none-eabi-g++")))
     result = ctx.execute(
         [compiler, "-E", "-x", "c++", "-v", "/dev/null"],
         quiet = True,
@@ -30,7 +30,7 @@ def _arm_gcc_include_paths_impl(ctx):
             include_dir = ctx.path(line)
             if not include_dir.exists:
                 fail("ARM GCC reported a missing builtin include directory: %s" % include_dir)
-            include_dirs.append(include_dir.path)
+            include_dirs.append(str(include_dir))
 
     if not include_dirs:
         fail("ARM GCC returned no C++ builtin include directories")
