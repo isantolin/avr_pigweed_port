@@ -107,6 +107,13 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# Chip-specific ESP-ROM headers (for example rom/ets_sys.h) are published
+# from the ESP32-S3 include tree, not the generic esp_rom include directory.
+_ESP_ROM_ARCH_INCLUDE_ROOTS = [
+    path[:-len("/rom/ets_sys.h")]
+    for path in glob(["**/esp32s3/rom/ets_sys.h"])
+]
+
 # ESP-IDF's timer API pulls in the Event Trigger Management API from the
 # esp_hw_support/etm component.
 _ESP_ETM_INCLUDE_ROOTS = [
@@ -169,7 +176,8 @@ cc_library(
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
                 _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
-                _ESP_ETM_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
+                _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
+                _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
 )
