@@ -108,6 +108,8 @@ jobs:
             @arduino_esp32_core//:core_headers \
             @esp32s3_sdk_libraries//:all_files
           bazel build @esp32s3_sdk_libraries//:sdk_headers
+          echo "Pinned ESP-IDF C++ compiler response flags:"
+          cat external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags
           bazel query 'labels(hdrs, @esp32s3_sdk_libraries//:sdk_headers)' > "$RUNNER_TEMP/esp32s3-sdk-headers.txt"
           bazel query --output=build @esp32s3_sdk_libraries//:sdk_headers > "$RUNNER_TEMP/esp32s3-sdk-target.txt"
           echo "Resolved ESP-IDF SDK headers required by Arduino-ESP32:"
