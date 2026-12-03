@@ -114,6 +114,12 @@ _ESP_ROM_ARCH_INCLUDE_ROOTS = [
     for path in glob(["**/esp32s3/rom/ets_sys.h"])
 ]
 
+# Arduino's ESP32 logging layer includes the public ESP-IDF log API.
+_ESP_LOG_INCLUDE_ROOTS = [
+    path[:-len("/esp_log.h")]
+    for path in glob(["**/log/include/esp_log.h"])
+]
+
 # ESP-IDF's timer API pulls in the Event Trigger Management API from the
 # esp_hw_support/etm component.
 _ESP_ETM_INCLUDE_ROOTS = [
@@ -179,7 +185,8 @@ cc_library(
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
-                _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
+                _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS +
+                _ESP_LOG_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
