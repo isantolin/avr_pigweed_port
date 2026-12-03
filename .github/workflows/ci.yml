@@ -291,6 +291,13 @@ jobs:
           grep -oE -- '-std=[^[:space:]\\"]+' "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt" || true
           echo "C++ response-file arguments in Nano ESP32 compile actions:"
           grep -oE -- '@[^[:space:]\\"]*cpp_flags' "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt" | sort -u || true
+          bazel aquery --config=esp32s3_target --platforms=//:esp32s3 \
+            --include_param_files --output=commands \
+            'mnemonic("CppLink", //:esp32s3_firmware_nano_esp32)' \
+            > "$RUNNER_TEMP/esp32s3-link-commands.txt"
+          test -s "$RUNNER_TEMP/esp32s3-link-commands.txt"
+          echo "Effective Xtensa C++ link driver and SDK library flags:"
+          grep -E 'xtensa-esp-elf-g\\+\\+|ld_libs|stdc\\+\\+' "$RUNNER_TEMP/esp32s3-link-commands.txt" | head -20 || true
 
           bazel build --verbose_failures --config=esp32s3_target --platforms=//:esp32s3 \
             //:esp32s3_bazel_cxx_toolchain_probe \
