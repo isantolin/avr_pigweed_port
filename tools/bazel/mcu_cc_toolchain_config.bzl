@@ -1,4 +1,4 @@
-load("@rules_cc//cc:cc_toolchain_config_lib.bzl", "feature", "flag_group", "flag_set", "tool_path")
+load("@rules_cc//cc:cc_toolchain_config_lib.bzl", "action_config", "feature", "flag_group", "flag_set", "tool", "tool_path")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/toolchains:cc_toolchain_config_info.bzl", "CcToolchainConfigInfo")
 
@@ -14,9 +14,9 @@ _CXX_COMPILE_ACTIONS = [
 _C_COMPILE_ACTIONS = ["c-compile"]
 
 _LINK_ACTIONS = [
-    "cpp-link-executable",
-    "cpp-link-dynamic-library",
-    "cpp-link-nodeps-dynamic-library",
+    "c++-link-executable",
+    "c++-link-dynamic-library",
+    "c++-link-nodeps-dynamic-library",
 ]
 
 def _mcu_toolchain_config_impl(ctx):
@@ -55,6 +55,19 @@ def _mcu_toolchain_config_impl(ctx):
             flag_groups = [flag_group(flags = ctx.attr.link_flags)],
         )],
     )
+
+    # Link C++ targets with the Xtensa g++ driver, not gcc/ld directly.
+    # g++ supplies libstdc++, libsupc++ and the C++ ABI runtime required by
+    # ArduinoCore-ESP32 objects; the link feature supplies the ESP-IDF libs.
+    link_action_configs = [
+        action_config(
+            action_name = action_name,
+            enabled = True,
+            tools = [tool(path = prefix + "g++")],
+            implies = ["mcu_link_flags"],
+        )
+        for action_name in _LINK_ACTIONS
+    ]
     return cc_common.create_cc_toolchain_config_info(
         ctx = ctx,
         toolchain_identifier = ctx.attr.identifier,
@@ -67,7 +80,7 @@ def _mcu_toolchain_config_impl(ctx):
         abi_libc_version = "unknown",
         tool_paths = tools,
         cxx_builtin_include_directories = ctx.attr.builtin_include_directories,
-        features = [c_feature, cxx_feature, link_feature],
+        features = [c_feature, cxx_feature, link_feature] + link_action_configs,
     )
 
 mcu_cc_toolchain_config = rule(
