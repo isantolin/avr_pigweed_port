@@ -113,6 +113,7 @@ cc_library(
     ],
     deps = [
         ":samd21_startup",
+        "@//:samd21_device_header",
         "@arduino_core_api//:arduino_core_api",
     ],
 )
