@@ -312,6 +312,12 @@ _ESP_ROM_ARCH_INCLUDE_ROOTS = [
     path[:-len("/rom/ets_sys.h")]
     for path in glob(["**/esp32s3/rom/ets_sys.h"])
 ]
+# ESP-IDF's flash diagnostics API installs a chip-qualified ROM header
+# as <esp32s3/rom/spi_flash.h>; derive its distinct parent include root.
+_ESP_ROM_SPI_FLASH_INCLUDE_ROOTS = [
+    path[:-len("/esp32s3/rom/spi_flash.h")]
+    for path in glob(["**/esp32s3/rom/spi_flash.h"])
+]
 
 # Arduino's ESP32 logging layer includes the public ESP-IDF log API.
 _ESP_LOG_INCLUDE_ROOTS = [
@@ -395,7 +401,8 @@ cc_library(
                 _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _ESP_NETIF_INCLUDE_ROOTS + _ESP_EVENT_INCLUDE_ROOTS + _USB_SERIAL_JTAG_INCLUDE_ROOTS + _ESP_PARTITION_INCLUDE_ROOTS + _ESP_BLOCKDEV_INCLUDE_ROOTS + _ESP_OTA_INCLUDE_ROOTS + _ESP_APP_DESC_INCLUDE_ROOTS + _ESP_APP_FORMAT_INCLUDE_ROOTS + _ESP_BOOTLOADER_DESC_INCLUDE_ROOTS + _SPI_FLASH_INCLUDE_ROOTS + _SPI_FLASH_HAL_INCLUDE_ROOTS + _SPI_FLASH_LL_INCLUDE_ROOTS + _MBEDTLS_INCLUDE_ROOTS + _TF_PSA_CRYPTO_INCLUDE_ROOTS + _MBEDTLS_PRIVATE_INCLUDE_ROOTS + _TINYUSB_INCLUDE_ROOTS + _TINYUSB_CONFIG_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS +
-                _ESP_LOG_INCLUDE_ROOTS + _SPI_TYPES_INCLUDE_ROOTS),
+                _ESP_LOG_INCLUDE_ROOTS + _SPI_TYPES_INCLUDE_ROOTS +
+                _ESP_ROM_SPI_FLASH_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
