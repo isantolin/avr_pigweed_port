@@ -10,6 +10,8 @@
 
 #include "avr_uart_stream.h"
 #include "pw_bytes/span.h"
+#include "pw_chrono/system_clock.h"
+#include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_chrono_cooperative/system_timer.h"
 #include "pw_hdlc/encoder.h"
@@ -23,6 +25,13 @@ namespace {
 
 constexpr std::uint8_t kTelemetryHdlcAddress = 1;
 constexpr std::size_t kMaxTelemetryPayloadBytes = 16;
+
+pw::chrono::SystemTimer* g_heartbeat_timer = nullptr;
+
+void OnHeartbeatExpiry(pw::chrono::SystemClock::time_point) {
+  PORTB ^= (1 << PORTB7);
+  g_heartbeat_timer->InvokeAfter(pw::chrono::SystemClock::duration(500));
+}
 
 void InitAdc() {
   // AVcc reference (5V) and default ADC0 channel selected
@@ -84,6 +93,10 @@ int main() {
   pw_chrono_avr_InitTimer0();
   sei();
 
+  static pw::chrono::SystemTimer heartbeat_timer(&OnHeartbeatExpiry);
+  g_heartbeat_timer = &heartbeat_timer;
+  heartbeat_timer.InvokeAfter(pw::chrono::SystemClock::duration(500));
+
   avr_port::AvrUartStream serial_stream(115200);
   std::array<std::byte, kMaxTelemetryPayloadBytes> packet_payload{};
   std::uint16_t sequence_counter = 0;
@@ -100,7 +113,6 @@ int main() {
       if (pw::hdlc::WriteUIFrame(
               kTelemetryHdlcAddress, payload_span, serial_stream)
               .ok()) {
-        PORTB ^= (1 << PORTB7);  // Toggle LED on successful transmission
       }
     }
     // Keep cooperative SystemTimer deadlines serviced while preserving the
