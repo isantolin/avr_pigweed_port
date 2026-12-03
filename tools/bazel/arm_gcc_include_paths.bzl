@@ -19,6 +19,8 @@ def _arm_gcc_include_paths_impl(ctx):
         if not include_dir.exists:
             fail("ARM GCC builtin include directory does not exist: %s" % include_dir)
 
+    print("ARM GCC canonical builtin include directories: %s" % [str(path) for path in include_dirs])
+
     ctx.file(
         "include_dirs.bzl",
         "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\n" % repr([str(path) for path in include_dirs]),
