@@ -2,8 +2,11 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_CLOCK_HEADERS = glob(["public_overrides/pw_chrono_backend/system_clock_config.h"])
-_CLOCK_INCLUDES = ["public_overrides"]
+_CLOCK_HEADERS = glob([
+    "public/**/*.h",
+    "public_overrides/pw_chrono_backend/system_clock_config.h",
+])
+_CLOCK_INCLUDES = ["public", "public_overrides"]
 _TIMER_HEADERS = glob([
     "public/**/*.h",
     "public_overrides_timer/**/*.h",
