@@ -282,7 +282,8 @@ jobs:
               exit 1
             fi
           done
-          bazel aquery --output=commands \
+          bazel aquery --config=esp32s3_target --platforms=//:esp32s3 \
+            --output=commands \
             'mnemonic("CppCompile", //:esp32s3_nano_esp32_flash_image)' \
             > "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt"
           echo "Effective C++ standard flags in Nano ESP32 compile actions:"
