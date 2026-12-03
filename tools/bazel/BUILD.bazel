@@ -1,3 +1,5 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
@@ -5,3 +7,9 @@ exports_files([
     "esp32s3_firmware_main.cpp",
     "esp32s3_esptool_main.py",
 ])
+
+py_binary(
+    name = "generate_esp_idf_sdkconfig_header",
+    srcs = ["generate_esp_idf_sdkconfig_header.py"],
+    main = "generate_esp_idf_sdkconfig_header.py",
+)
