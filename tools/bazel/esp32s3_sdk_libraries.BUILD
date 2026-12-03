@@ -65,6 +65,15 @@ _FREERTOS_PORTMACRO_INCLUDE_ROOTS = [
     for path in glob(["**/portmacro.h"])
 ]
 
+# ESP-IDF keeps chip-specific SoC capability headers in the SoC component's
+# public include tree (for ESP32-S3: soc/esp32s3/include/soc/soc_caps.h).
+# Derive the include root from the exact pinned SDK payload, rather than
+# assuming the component's directory layout.
+_SOC_CAPS_INCLUDE_ROOTS = [
+    path[:-len("/soc/soc_caps.h")]
+    for path in glob(["**/soc/soc_caps.h"])
+]
+
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
 # argument from every header's parent directory: the archive contains
@@ -80,7 +89,8 @@ cc_library(
                 _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
-                _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS),
+                _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
+                _SOC_CAPS_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
