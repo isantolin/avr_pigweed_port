@@ -107,6 +107,13 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# Arduino's logging layer includes ESP-IDF's public high-resolution timer
+# API. The timer component has its own include root in the pinned SDK archive.
+_ESP_TIMER_INCLUDE_ROOTS = [
+    path[:-len("/esp_timer.h")]
+    for path in glob(["**/esp_timer/include/esp_timer.h"])
+]
+
 # ESP-IDF hardware-support headers include the HAL's public gpio_types
 # interface by its installed path. Discover the HAL include root from the
 # exact release archive instead of assuming it is flattened into include/.
@@ -148,7 +155,7 @@ cc_library(
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
-                _ESP_COMMON_INCLUDE_ROOTS +
+                _ESP_TIMER_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
 )
