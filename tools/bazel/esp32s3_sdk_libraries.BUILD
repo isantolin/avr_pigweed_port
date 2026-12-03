@@ -48,6 +48,11 @@ cc_library(
 # be declared as compiler inputs so Bazel stages them into the sandbox; otherwise
 # GCC treats the unresolved @paths as linker inputs and drops the SDK include dirs.
 filegroup(
+    name = "sdkconfig",
+    srcs = ["esp32s3-libs/sdkconfig"],
+)
+
+filegroup(
     name = "compiler_flag_files",
     srcs = [
         "esp32s3-libs/flags/defines",
