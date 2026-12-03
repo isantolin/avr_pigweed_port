@@ -108,6 +108,18 @@ http_archive(
     build_file = "//tools/bazel:xtensa_esp_elf_toolchain.BUILD",
 )
 
+# Resolve GCC's real extracted include paths; Bzlmod cache paths are content-addressed.
+xtensa_include_paths = use_repo_rule(
+    "//tools/bazel:xtensa_include_paths.bzl",
+    "xtensa_include_paths",
+)
+xtensa_include_paths(
+    name = "xtensa_builtin_include_paths",
+    cxx_header = "@xtensa_esp_elf_gcc//:xtensa-esp-elf/include/c++/15.2.0/array",
+    gcc_header = "@xtensa_esp_elf_gcc//:lib/gcc/xtensa-esp-elf/15.2.0/include/stdarg.h",
+    sys_header = "@xtensa_esp_elf_gcc//:xtensa-esp-elf/include/stdint.h",
+)
+
 # Arduino's hardware-independent API is a separately pinned upstream source
 # consumed by the ESP32 core. The core repository does not vendor this
 # directory in its Git tree.
