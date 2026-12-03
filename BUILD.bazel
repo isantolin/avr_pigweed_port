@@ -83,10 +83,10 @@ exports_files([
 # exact SDK archive rather than relying on an Arduino IDE pre-build hook.
 genrule(
     name = "esp32s3_sdkconfig_header_gen",
-    srcs = ["@esp32s3_sdk_libraries//:esp32s3-libs/sdkconfig"],
+    srcs = ["@esp32s3_sdk_libraries//:sdkconfig"],
     outs = ["sdkconfig.h"],
     tools = ["//tools/bazel:generate_esp_idf_sdkconfig_header"],
-    cmd = "$(location //tools/bazel:generate_esp_idf_sdkconfig_header) $(location @esp32s3_sdk_libraries//:esp32s3-libs/sdkconfig) $@",
+    cmd = "$(location //tools/bazel:generate_esp_idf_sdkconfig_header) $(location @esp32s3_sdk_libraries//:sdkconfig) $@",
 )
 
 cc_library(
