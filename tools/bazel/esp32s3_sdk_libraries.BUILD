@@ -16,19 +16,14 @@ _SDK_HEADERS = glob([
     "**/*.hpp",
 ], exclude = ["BUILD", "BUILD.bazel"], allow_empty = True)
 
-# ESP-IDF splits public headers into component-specific include directories
-# (for example esp_timer/include/esp_timer.h). Export every directory that
-# actually contains a declared SDK header instead of only the SDK root.
-# BUILD files allow list comprehensions, but not top-level for statements.
-# Duplicate include roots are harmless to cc_library and preserve the exact
-# directory for every declared SDK header.
-_SDK_INCLUDE_DIRS = ["/".join(header.split("/")[:-1]) for header in _SDK_HEADERS]
-
-
+# Header search paths are supplied by the SDK's pinned response files
+# (esp32s3/flags/includes and esp32s3/flags/c_flags). Do not derive a -I
+# argument from every header's parent directory: the archive contains
+# thousands of headers, and propagating all parent directories through Bazel's
+# C++ toolchain exceeds the operating system's exec argument limit.
 cc_library(
     name = "sdk_headers",
     hdrs = _SDK_HEADERS,
-    includes = _SDK_INCLUDE_DIRS,
 )
 
 filegroup(
