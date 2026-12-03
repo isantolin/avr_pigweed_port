@@ -42,6 +42,10 @@ mcu_cc_toolchain_config(
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
         "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags",
+        # ESP-IDF 6.1.1 defines GNU C++26 as its chip-target language mode.
+        # Keep that exact standard and retain GNU extensions used by its
+        # public HAL headers (for example, typeof in the MSPI driver).
+        "-std=gnu++26",
     ],
     builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
     link_flags = [
