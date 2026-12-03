@@ -59,9 +59,6 @@ cc_library(
     # GCC processes -include files after all command-line -D/-U options.
     # This ensures the board identity wins over ESP-IDF response-file macros.
     copts = [
-        # This target consumes ESP-IDF's C++20 response file. Put the GNU
-        # dialect override in target copts so it follows response-file flags.
-        "-std=gnu++20",
         "-include",
         "tools/bazel/nano_esp32_build_config.h",
     ],
