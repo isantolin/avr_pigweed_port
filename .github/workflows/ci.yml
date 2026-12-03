@@ -9,14 +9,12 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-jobs:
-  workflow-trigger-smoke:
-    name: Verify CI job scheduling
-    runs-on: ubuntu-latest
-    steps:
-      - name: Confirm workflow job scheduling
-        run: echo "AVR Pigweed CI job scheduling is active"
+# Keep push and PR runs in separate groups so they cannot cancel each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
+jobs:
   build-and-test:
     name: Build & Test (${{ matrix.crc_impl }})
     permissions:
