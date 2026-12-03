@@ -11,6 +11,7 @@
 #include "pw_chrono/system_timer.h"
 #include "pw_chrono_avr/system_clock_avr.h"
 #include "pw_chrono_cooperative/system_timer.h"
+#include "pw_chrono_mcu/monotonic_counter.h"
 #include "pw_digital_io_avr/digital_io.h"
 #include "pw_function/function.h"
 #include "pw_spi_avr/initiator.h"
@@ -111,6 +112,14 @@ void VerifyAtomicShimWidth(
   EXPECT_TRUE(!cas_fn(&cell, &expected, static_cast<T>(0x99), false, 0, 0));
   EXPECT_TRUE(expected == static_cast<T>(0x42));
   EXPECT_TRUE(load_fn(&cell, 0) == static_cast<T>(0x42));
+}
+
+TEST(ChronoMcu, Counter32ExtenderRollover) {
+  pw::chrono::mcu::Counter32Extender counter;
+  EXPECT_TRUE(counter.Update(0xFFFFFFFEU) == 0xFFFFFFFEULL);
+  EXPECT_TRUE(counter.Update(0xFFFFFFFFU) == 0xFFFFFFFFULL);
+  EXPECT_TRUE(counter.Update(0x00000001U) == 0x100000001ULL);
+  EXPECT_TRUE(counter.Update(0x00000002U) == 0x100000002ULL);
 }
 
 TEST(AvrPortBackends, Regression) {
