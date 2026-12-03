@@ -19,8 +19,17 @@ jobs:
         run: |
           ruby -e '
             require "yaml"
-            workflow = YAML.load_file(".github/workflows/ci.yml", aliases: true)
-            jobs = workflow["jobs"] || workflow[true]&.fetch("jobs", nil)
-            abort "ci.yml parsed but has no jobs.build-and-test" unless jobs&.key?("build-and-test")
-            puts "ci.yml YAML parsed and build-and-test job is present"
+            begin
+              workflow = YAML.load_file(".github/workflows/ci.yml", aliases: true)
+              jobs = workflow["jobs"] || workflow[true]&.fetch("jobs", nil)
+              abort "ci.yml parsed but has no jobs.build-and-test" unless jobs&.key?("build-and-test")
+              puts "ci.yml YAML parsed and build-and-test job is present"
+            rescue Psych::SyntaxError => e
+              warn "YAML error: line=#{e.line} column=#{e.column} problem=#{e.problem.inspect} context=#{e.context.inspect}"
+              warn "First 20 lines:"
+              system("nl -ba .github/workflows/ci.yml | head -n 20")
+              warn "Last 40 lines:"
+              system("nl -ba .github/workflows/ci.yml | tail -n 40")
+              exit 1
+            end
           '
