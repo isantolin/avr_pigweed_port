@@ -70,6 +70,10 @@ cc_library(
         "ARDUINO_USB_CDC_ON_BOOT=1",
         "ARDUINO_USB_MSC_ON_BOOT=0",
         "ARDUINO_USB_DFU_ON_BOOT=1",
+        # Arduino-ESP32 requires this define when compiling the core's
+        # Nano ESP32 pin-remapping implementation; without it the upstream
+        # io_pin_remap.cpp intentionally rejects the build system.
+        "ARDUINO_CORE_BUILD",
         "BOARD_HAS_PIN_REMAP",
         "BOARD_HAS_PSRAM",
         "ESP32=ESP32",
