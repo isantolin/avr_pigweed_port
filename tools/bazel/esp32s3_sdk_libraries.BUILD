@@ -24,6 +24,10 @@ _SDK_HEADERS = glob([
 cc_library(
     name = "sdk_headers",
     hdrs = _SDK_HEADERS,
+    # ESP-IDF's release archive publishes the flattened public include tree
+    # here. Keep this as one include root rather than expanding thousands of
+    # per-header directories into compiler arguments.
+    includes = ["esp32s3-libs/include"],
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
