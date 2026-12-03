@@ -23,9 +23,9 @@ def _xtensa_include_paths_impl(ctx):
     ]
     ctx.file(
         "paths.bzl",
-        "XTENSA_BUILTIN_INCLUDE_DIRECTORIES = " + repr(include_dirs) + "\\n",
+        "XTENSA_BUILTIN_INCLUDE_DIRECTORIES = " + repr(include_dirs) + "\n",
     )
-    ctx.file("BUILD.bazel", 'exports_files(["paths.bzl"])\\n')
+    ctx.file("BUILD.bazel", 'exports_files(["paths.bzl"])\n')
 
 xtensa_include_paths = repository_rule(
     implementation = _xtensa_include_paths_impl,
