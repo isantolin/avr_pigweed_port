@@ -17,7 +17,7 @@ _SDK_HEADERS = glob([
 ], exclude = ["BUILD", "BUILD.bazel"], allow_empty = True)
 
 # Header search paths are supplied by the SDK's pinned response files
-# (esp32s3/flags/includes and esp32s3/flags/c_flags). Do not derive a -I
+# (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
 # argument from every header's parent directory: the archive contains
 # thousands of headers, and propagating all parent directories through Bazel's
 # C++ toolchain exceeds the operating system's exec argument limit.
@@ -32,34 +32,34 @@ cc_library(
 filegroup(
     name = "compiler_flag_files",
     srcs = [
-        "esp32s3/flags/defines",
-        "esp32s3/flags/includes",
-        "esp32s3/flags/c_flags",
-        "esp32s3/flags/cpp_flags",
+        "esp32s3-libs/flags/defines",
+        "esp32s3-libs/flags/includes",
+        "esp32s3-libs/flags/c_flags",
+        "esp32s3-libs/flags/cpp_flags",
     ],
 )
 
 filegroup(
     name = "static_libraries",
     srcs = glob([
-        "esp32s3/lib/**/*.a",
-        "esp32s3/qio_opi/**/*.a",
+        "esp32s3-libs/lib/**/*.a",
+        "esp32s3-libs/qio_opi/**/*.a",
     ], allow_empty = True),
 )
 
 filegroup(
     name = "linker_inputs",
     srcs = glob([
-        "esp32s3/flags/ld_flags",
-        "esp32s3/flags/ld_scripts",
-        "esp32s3/flags/ld_libs",
-        "esp32s3/ld/**",
-        "esp32s3/qio_opi/**",
+        "esp32s3-libs/flags/ld_flags",
+        "esp32s3-libs/flags/ld_scripts",
+        "esp32s3-libs/flags/ld_libs",
+        "esp32s3-libs/ld/**",
+        "esp32s3-libs/qio_opi/**",
     ], allow_empty = True),
 )
 
 # Exact Nano ESP32 bootloader ELF selected by Arduino-ESP32 4.0.0.
 filegroup(
     name = "bootloader_qio_80m_elf",
-    srcs = ["esp32s3/bin/bootloader_qio_80m.elf"],
+    srcs = ["esp32s3-libs/bin/bootloader_qio_80m.elf"],
 )
