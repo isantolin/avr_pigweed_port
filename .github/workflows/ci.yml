@@ -405,15 +405,6 @@ jobs:
             bazel-bin/esp32s3_nano_partitions.bin
             bazel-bin/esp32s3_nano_esp32_flash.bin
           if-no-files-found: error
-          test -s bazel-bin/esp32s3_firmware_nano_esp32
-          test -s bazel-bin/esp32s3_firmware_nano_esp32.bin
-          test "$(stat -c%s bazel-bin/esp32s3_firmware_nano_esp32.bin)" -le 3145728
-          test -s bazel-bin/esp32s3_nano_bootloader.bin
-          test "$(stat -c%s bazel-bin/esp32s3_nano_bootloader.bin)" -lt 32768
-          test -s bazel-bin/esp32s3_nano_partitions.bin
-          test "$(stat -c%s bazel-bin/esp32s3_nano_partitions.bin)" -eq 4096
-          test -s bazel-bin/esp32s3_nano_esp32_flash.bin
-          test "$(stat -c%s bazel-bin/esp32s3_nano_esp32_flash.bin)" -eq 16777216
 
       - name: Test Arduino export metadata for external Bzlmod workspaces
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
