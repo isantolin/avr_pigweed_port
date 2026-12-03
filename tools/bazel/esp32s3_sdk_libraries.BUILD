@@ -65,6 +65,22 @@ _FREERTOS_PORTMACRO_INCLUDE_ROOTS = [
     for path in glob(["**/portmacro.h"])
 ]
 
+# The Xtensa FreeRTOS port directly includes public headers from the heap,
+# ESP ROM and esp_libc components. Keep each component's real public root
+# explicit and discover it from the pinned SDK payload.
+_HEAP_INCLUDE_ROOTS = [
+    path[:-len("/esp_heap_caps.h")]
+    for path in glob(["**/heap/include/esp_heap_caps.h"])
+]
+_ESP_ROM_INCLUDE_ROOTS = [
+    path[:-len("/esp_rom_sys.h")]
+    for path in glob(["**/esp_rom/include/esp_rom_sys.h"])
+]
+_ESP_LIBC_INCLUDE_ROOTS = [
+    path[:-len("/esp_newlib.h")]
+    for path in glob(["**/esp_libc/platform_include/esp_newlib.h"])
+]
+
 # FreeRTOS's Xtensa port includes the cross-core interrupt API from
 # esp_system's public esp_private directory. It is not part of esp_hw_support;
 # derive the component's include root from the pinned IDF 6.1.1 SDK payload.
@@ -108,7 +124,8 @@ cc_library(
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
-                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS),
+                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
+                _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
