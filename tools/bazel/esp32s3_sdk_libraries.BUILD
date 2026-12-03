@@ -8,12 +8,13 @@ filegroup(
     srcs = glob(["**/*"], exclude = ["BUILD", "BUILD.bazel"]),
 )
 
+# The release archive's directory layout is not identical across IDF
+# component families. Discover headers from the archive root so shared
+# components (for example esp_timer) are not silently excluded.
 _SDK_HEADERS = glob([
-    "esp32s3/include/**/*.h",
-    "esp32s3/include/**/*.hpp",
-    "esp32s3/qio_opi/include/**/*.h",
-    "esp32s3/qio_opi/include/**/*.hpp",
-], allow_empty = True)
+    "**/*.h",
+    "**/*.hpp",
+], exclude = ["BUILD", "BUILD.bazel"], allow_empty = True)
 
 # ESP-IDF splits public headers into component-specific include directories
 # (for example esp_timer/include/esp_timer.h). Export every directory that
