@@ -1,0 +1,26 @@
+name: CI workflow trigger diagnostic
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Parse the primary CI workflow
+        shell: bash
+        run: |
+          ruby -e '
+            require "yaml"
+            workflow = YAML.load_file(".github/workflows/ci.yml", aliases: true)
+            jobs = workflow["jobs"] || workflow[true]&.fetch("jobs", nil)
+            abort "ci.yml parsed but has no jobs.build-and-test" unless jobs&.key?("build-and-test")
+            puts "ci.yml YAML parsed and build-and-test job is present"
+          '
