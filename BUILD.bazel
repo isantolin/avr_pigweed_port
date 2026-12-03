@@ -78,6 +78,22 @@ exports_files([
     "src/avr_uart_stream.h",
 ])
 
+# ESP-IDF ships the resolved Kconfig values as sdkconfig; its C/C++ headers
+# consume the generated sdkconfig.h. Generate that header hermetically from the
+# exact SDK archive rather than relying on an Arduino IDE pre-build hook.
+genrule(
+    name = "esp32s3_sdkconfig_header_gen",
+    srcs = ["@esp32s3_sdk_libraries//:esp32s3-libs/sdkconfig"],
+    outs = ["sdkconfig.h"],
+    tools = ["//tools/bazel:generate_esp_idf_sdkconfig_header"],
+    cmd = "$(location //tools/bazel:generate_esp_idf_sdkconfig_header) $(location @esp32s3_sdk_libraries//:esp32s3-libs/sdkconfig) $@",
+)
+
+cc_library(
+    name = "esp32s3_sdkconfig",
+    hdrs = [":esp32s3_sdkconfig_header_gen"],
+)
+
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
 platform(
     name = "atmega2560",
