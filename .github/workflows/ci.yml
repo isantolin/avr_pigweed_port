@@ -130,6 +130,14 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare FreeRTOSConfig.h"
             exit 1
           fi
+          if ! grep -Fq 'freertos/idf_additions.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK does not declare freertos/idf_additions.h"
+            exit 1
+          fi
+          if ! grep -Fq 'esp_additions/include' "$RUNNER_TEMP/esp32s3-sdk-target.txt"; then
+            echo "::error::The SDK target does not export the FreeRTOS IDF additions include root"
+            exit 1
+          fi
           if ! grep -Eiq '(^|/)portmacro\.h$' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
             echo "::error::The pinned ESP32-S3 SDK target does not declare the FreeRTOS portmacro.h header"
             exit 1
