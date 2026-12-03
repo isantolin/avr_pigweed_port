@@ -24,6 +24,12 @@ _FREERTOS_INCLUDE_ROOTS = [
     path[:-len("/freertos/FreeRTOS.h")]
     for path in glob(["**/freertos/FreeRTOS.h"])
 ]
+# Arduino-ESP32's ring-buffer API includes the FreeRTOS component header
+# as <freertos/ringbuf.h>; derive its public include root from the archive.
+_FREERTOS_RINGBUF_INCLUDE_ROOTS = [
+    path[:-len("/freertos/ringbuf.h")]
+    for path in glob(["**/freertos/ringbuf.h"])
+]
 # The pinned SDK includes FreeRTOSConfig.h both by basename
 # ("FreeRTOSConfig.h") and by installed path ("freertos/FreeRTOSConfig.h").
 # Export both containing roots from the single declared header.
@@ -385,7 +391,7 @@ cc_library(
     # ESP-IDF's release archive publishes the flattened public include tree
     # here. Keep this as one include root rather than expanding thousands of
     # per-header directories into compiler arguments.
-    includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
+    includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS + _FREERTOS_RINGBUF_INCLUDE_ROOTS +
                 _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_CONFIG_BASENAME_INCLUDE_ROOTS + _FREERTOS_IDF_ADDITIONS_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
