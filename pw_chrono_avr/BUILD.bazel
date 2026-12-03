@@ -24,6 +24,7 @@ cc_library(
     hdrs = _AVR_CLOCK_HEADERS,
     includes = _AVR_INCLUDE_DIRS,
     deps = [
+        "//pw_chrono_mcu:monotonic_counter_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
@@ -38,6 +39,7 @@ cc_library(
     includes = _AVR_INCLUDE_DIRS,
     defines = ["PW_CHRONO_AVR_TEST"],
     deps = [
+        "//pw_chrono_mcu:monotonic_counter_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
