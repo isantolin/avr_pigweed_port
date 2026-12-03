@@ -146,6 +146,10 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare hal/gpio_types.h"
             exit 1
           fi
+          if ! grep -Fq 'hal/ledc_types.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare hal/ledc_types.h"
+            exit 1
+          fi
           if ! grep -Fq 'hal/uart_types.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
             echo "::error::The pinned ESP32-S3 SDK target does not declare hal/uart_types.h"
             exit 1
