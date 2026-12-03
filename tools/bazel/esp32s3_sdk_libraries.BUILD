@@ -174,6 +174,13 @@ _LWIP_CONFIG_INCLUDE_ROOTS = [
     path[:-len("/lwipopts.h")]
     for path in glob(["**/lwipopts.h"])
 ]
+# lwipopts.h includes arch/sys_arch.h by its installed path. The
+# ESP-IDF port keeps this header in a dedicated arch include directory;
+# derive that root from the pinned SDK archive.
+_LWIP_SYS_ARCH_INCLUDE_ROOTS = [
+    path[:-len("/arch/sys_arch.h")]
+    for path in glob(["**/arch/sys_arch.h"])
+]
 
 # ESP-IDF UART types live in the ESP32-S3 UART HAL component, not in the
 # generic HAL nor the GPIO HAL include tree.
@@ -260,7 +267,7 @@ cc_library(
                 _GPTIMER_DRIVER_INCLUDE_ROOTS + _TIMER_HAL_INCLUDE_ROOTS +
                 _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
                 _TOUCH_VERSION_INCLUDE_ROOTS + _TOUCH_HAL_INCLUDE_ROOTS +
-                _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _LWIP_CONFIG_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
+                _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _LWIP_CONFIG_INCLUDE_ROOTS + _LWIP_SYS_ARCH_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
