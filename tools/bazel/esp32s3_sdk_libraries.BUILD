@@ -107,6 +107,13 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# Keep the split ESP-IDF 6 LEDC driver public API available as well;
+# driver/ledc.h includes driver/ledc_etm.h from this same component.
+_LEDC_DRIVER_INCLUDE_ROOTS = [
+    path[:-len("/driver/ledc.h")]
+    for path in glob(["**/esp_driver_ledc/include/driver/ledc.h"])
+]
+
 # ESP-IDF 6 moved LEDC public types into the ESP32 LEDC HAL component.
 _LEDC_HAL_INCLUDE_ROOTS = [
     path[:-len("/hal/ledc_types.h")]
@@ -217,7 +224,8 @@ cc_library(
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
-                _LEDC_HAL_INCLUDE_ROOTS + _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
+                _LEDC_HAL_INCLUDE_ROOTS + _LEDC_DRIVER_INCLUDE_ROOTS +
+                _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
                 _TOUCH_VERSION_INCLUDE_ROOTS + _TOUCH_HAL_INCLUDE_ROOTS +
                 _UART_HAL_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
