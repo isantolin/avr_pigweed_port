@@ -22,6 +22,7 @@ mcu_cc_toolchain_config(
     c_flags = [
         "-no-canonical-prefixes",
         "-mlongcalls",
+        "-mlittle-endian",
         "-ffunction-sections",
         "-fdata-sections",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
@@ -34,6 +35,7 @@ mcu_cc_toolchain_config(
     compile_flags = [
         "-no-canonical-prefixes",
         "-mlongcalls",
+        "-mlittle-endian",
         "-ffunction-sections",
         "-fdata-sections",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
@@ -46,6 +48,7 @@ mcu_cc_toolchain_config(
     builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
     link_flags = [
         "-mlongcalls",
+        "-mlittle-endian",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/lib",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/ld",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi",
