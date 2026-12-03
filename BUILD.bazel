@@ -604,6 +604,7 @@ cc_binary(
         "@arduino_esp32_core//:arduino_main",
     ],
     deps = [
+        ":esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
