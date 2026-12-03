@@ -16,6 +16,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-trigger-smoke:
+    name: Verify CI job scheduling
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow job scheduling
+        run: echo "AVR Pigweed CI job scheduling is active"
+
   build-and-test:
     name: Build & Test (${{ matrix.crc_impl }})
     permissions:
