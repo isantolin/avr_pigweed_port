@@ -107,6 +107,12 @@ _ESP_EVENT_INCLUDE_ROOTS = [
     path[:-len("/esp_event.h")]
     for path in glob(["**/esp_event.h"])
 ]
+# Arduino-ESP32's Esp API consumes the ESP-IDF partition-table
+# interface. Derive its public component include root from the pinned SDK.
+_ESP_PARTITION_INCLUDE_ROOTS = [
+    path[:-len("/esp_partition.h")]
+    for path in glob(["**/esp_partition.h"])
+]
 # Arduino-ESP32's USB CDC implementation consumes the ESP-IDF
 # USB Serial/JTAG public driver API. Resolve the component include root
 # from the pinned archive rather than assuming its component path.
@@ -296,7 +302,7 @@ cc_library(
                 _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _LWIP_CONFIG_INCLUDE_ROOTS + _LWIP_SYS_ARCH_INCLUDE_ROOTS + _LWIP_ARCH_CC_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
-                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _ESP_NETIF_INCLUDE_ROOTS + _ESP_EVENT_INCLUDE_ROOTS + _USB_SERIAL_JTAG_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
+                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _ESP_NETIF_INCLUDE_ROOTS + _ESP_EVENT_INCLUDE_ROOTS + _USB_SERIAL_JTAG_INCLUDE_ROOTS + _ESP_PARTITION_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS +
                 _ESP_LOG_INCLUDE_ROOTS),
 )
