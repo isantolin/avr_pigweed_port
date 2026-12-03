@@ -284,8 +284,9 @@ jobs:
           done
           bazel aquery --config=esp32s3_target --platforms=//:esp32s3 \
             --include_param_files --output=commands \
-            'mnemonic("CppCompile", //:esp32s3_nano_esp32_flash_image)' \
+            'mnemonic("CppCompile", //:esp32s3_bazel_cxx_toolchain_probe)' \
             > "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt"
+          test -s "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt"
           echo "Effective C++ standard flags in Nano ESP32 compile actions:"
           grep -oE -- '-std=[^[:space:]\\"]+' "$RUNNER_TEMP/esp32s3-cppcompile-commands.txt" | sort -u || true
           echo "C++ response-file arguments in Nano ESP32 compile actions:"
