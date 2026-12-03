@@ -107,6 +107,13 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# ESP-IDF UART types live in the ESP32-S3 UART HAL component, not in the
+# generic HAL nor the GPIO HAL include tree.
+_UART_HAL_INCLUDE_ROOTS = [
+    path[:-len("/hal/uart_types.h")]
+    for path in glob(["**/hal/uart_types.h"])
+]
+
 # Chip-specific ESP-ROM headers (for example rom/ets_sys.h) are published
 # from the ESP32-S3 include tree, not the generic esp_rom include directory.
 _ESP_ROM_ARCH_INCLUDE_ROOTS = [
@@ -181,7 +188,7 @@ cc_library(
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
-                _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
+                _UART_HAL_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
