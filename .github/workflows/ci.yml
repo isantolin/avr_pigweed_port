@@ -93,7 +93,7 @@ jobs:
           test ! -e tools/bazel/pw_transfer.bzl
           test ! -e third_party/pigweed
 
-      - name: Archive verified committed Bzlmod lockfile
+      - name: Archive resolved per-run Bzlmod lockfile
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         uses: actions/upload-artifact@v7.0.2
         with:
