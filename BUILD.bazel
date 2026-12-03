@@ -92,6 +92,7 @@ genrule(
 cc_library(
     name = "esp32s3_sdkconfig",
     hdrs = [":esp32s3_sdkconfig_header_gen"],
+    visibility = ["//visibility:public"],
 )
 
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
