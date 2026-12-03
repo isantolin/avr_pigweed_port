@@ -1,16 +1,18 @@
 name: CI
 
 on:
+  # Validate direct pushes to feature branches as well as main. This ensures
+  # the CI is not dependent on a pull_request event being emitted.
   push:
-    branches: [ main ]
+    branches: ['**']
   pull_request:
     branches: [ main ]
   workflow_dispatch:
 
-# Keep only the newest run per PR. Feature branches are validated by the PR
-# event; main pushes and manual runs use the ref.
+# A push and its corresponding PR share one concurrency group, so only the
+# newest validation for a branch remains active.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
