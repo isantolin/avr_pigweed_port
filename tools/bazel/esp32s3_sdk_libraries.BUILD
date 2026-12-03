@@ -107,6 +107,19 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# ESP-IDF's timer API pulls in the Event Trigger Management API from the
+# esp_hw_support/etm component.
+_ESP_ETM_INCLUDE_ROOTS = [
+    path[:-len("/esp_etm.h")]
+    for path in glob(["**/etm/include/esp_etm.h"])
+]
+# ETM types are provided by the common HAL component, distinct from the
+# ESP32-S3 GPIO HAL's public include tree.
+_HAL_ETM_INCLUDE_ROOTS = [
+    path[:-len("/hal/etm_types.h")]
+    for path in glob(["**/hal/etm_types.h"])
+]
+
 # Arduino's logging layer includes ESP-IDF's public high-resolution timer
 # API. The timer component has its own include root in the pinned SDK archive.
 _ESP_TIMER_INCLUDE_ROOTS = [
@@ -155,7 +168,8 @@ cc_library(
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
-                _ESP_TIMER_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
+                _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
+                _ESP_ETM_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
 )
