@@ -11,4 +11,14 @@
 #undef ARDUINO_VARIANT
 #define ARDUINO_VARIANT "arduino_nano_nora"
 
+// The board definition in Arduino-ESP32 4.0.0 supplies these as quoted
+// string-valued -D options. GCC response-file parsing strips the intended
+// quotes in this Bazel toolchain path, so restore the canonical board strings
+// after all command-line definitions have been processed.
+#undef USB_MANUFACTURER
+#define USB_MANUFACTURER "Arduino"
+
+#undef USB_PRODUCT
+#define USB_PRODUCT "Nano ESP32"
+
 #endif  // AVR_PIGWEED_NANO_ESP32_BUILD_CONFIG_H_
