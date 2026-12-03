@@ -361,6 +361,12 @@ _SOC_REGISTER_INCLUDE_ROOTS = [
     path[:-len("/soc/reg_base.h")]
     for path in glob(["**/soc/reg_base.h"])
 ]
+# ESP32-S3 startup and Arduino's board runtime include the RTC SoC
+# register interface through its installed soc/ path.
+_SOC_RTC_INCLUDE_ROOTS = [
+    path[:-len("/soc/rtc.h")]
+    for path in glob(["**/soc/rtc.h"])
+]
 
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
@@ -378,7 +384,7 @@ cc_library(
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
-                _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
+                _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS + _SOC_RTC_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
                 _LEDC_HAL_INCLUDE_ROOTS + _LEDC_DRIVER_INCLUDE_ROOTS +
                 _GPTIMER_DRIVER_INCLUDE_ROOTS + _TIMER_HAL_INCLUDE_ROOTS +
