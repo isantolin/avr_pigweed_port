@@ -15,19 +15,19 @@ load("//tools/bazel:mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
 mcu_cc_toolchain_config(
     name = "samd21_config",
     identifier = "arm-none-eabi-gcc-13.2-samd21",
-    tool_prefix = "external/+http_archive+arm_none_eabi_gcc/bin/arm-none-eabi-",
+    tool_prefix = "%workspace%/external/+http_archive+arm_none_eabi_gcc/bin/arm-none-eabi-",
     target_system = "arm-none-eabi",
     target_cpu = "cortex-m0plus",
     # GCC's target C/C++ runtime headers are compiler builtins. Declaring
     # their execution-root paths keeps Bazel's absolute-include scanner
     # hermetic without disabling include validation.
     builtin_include_directories = [
-        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1",
-        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/arm-none-eabi",
-        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/backward",
-        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include",
-        "external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include",
-        "external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include-fixed",
+        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1",
+        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/arm-none-eabi",
+        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/backward",
+        "%workspace%/external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include",
+        "%workspace%/external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include",
+        "%workspace%/external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include-fixed",
     ],
     c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
     compile_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
