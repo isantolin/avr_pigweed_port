@@ -1,4 +1,4 @@
-load("@rules_cc//cc:cc_toolchain_config_lib.bzl", "action_config", "feature", "flag_group", "flag_set", "tool", "tool_path")
+load("@rules_cc//cc:cc_toolchain_config_lib.bzl", "action_config", "env_entry", "env_set", "feature", "flag_group", "flag_set", "tool", "tool_path")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/toolchains:cc_toolchain_config_info.bzl", "CcToolchainConfigInfo")
 
@@ -56,6 +56,21 @@ def _mcu_toolchain_config_impl(ctx):
         )],
     )
 
+    # The unified Espressif Xtensa compiler is multi-chip. Select the ESP32-S3
+    # dynamic configuration for both compiler and linker actions; this sets
+    # the chip's little-endian ISA and correct multilibs.
+    xtensa_dynconfig_feature = feature(
+        name = "xtensa_esp32s3_dynconfig",
+        enabled = True,
+        env_sets = [env_set(
+            actions = _C_COMPILE_ACTIONS + _CXX_COMPILE_ACTIONS + _LINK_ACTIONS,
+            env_entries = [env_entry(
+                key = "XTENSA_GNU_CONFIG",
+                value = ctx.attr.xtensa_gnu_config,
+            )],
+        )],
+    )
+
     # Link C++ targets with the Xtensa g++ driver, not gcc/ld directly.
     # g++ supplies libstdc++, libsupc++ and the C++ ABI runtime required by
     # ArduinoCore-ESP32 objects; the link feature supplies the ESP-IDF libs.
@@ -80,7 +95,7 @@ def _mcu_toolchain_config_impl(ctx):
         abi_libc_version = "unknown",
         tool_paths = tools,
         cxx_builtin_include_directories = ctx.attr.builtin_include_directories,
-        features = [c_feature, cxx_feature, link_feature],
+        features = [c_feature, cxx_feature, link_feature, xtensa_dynconfig_feature],
         action_configs = link_action_configs,
     )
 
@@ -89,6 +104,7 @@ mcu_cc_toolchain_config = rule(
     attrs = {
         "identifier": attr.string(mandatory = True),
         "tool_prefix": attr.string(mandatory = True),
+        "xtensa_gnu_config": attr.string(mandatory = True),
         "target_system": attr.string(mandatory = True),
         "target_cpu": attr.string(mandatory = True),
         "compiler": attr.string(default = "gcc"),
