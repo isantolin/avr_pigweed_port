@@ -81,6 +81,9 @@ cc_library(
         "@arduino_core_api//:arduino_core_api",
         "@esp32s3_sdk_libraries//:sdk_headers",
     ],
+    additional_compiler_inputs = [
+        "@esp32s3_sdk_libraries//:compiler_flag_files",
+    ],
 )
 
 # Board-specific inputs required to produce a complete Nano ESP32 flash image.
