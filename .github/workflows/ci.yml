@@ -132,6 +132,10 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare soc/soc_caps.h"
             exit 1
           fi
+          if ! grep -Fq 'esp_bit_defs.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare esp_bit_defs.h"
+            exit 1
+          fi
           if ! grep -qi 'freertos' "$RUNNER_TEMP/esp32s3-sdk-target.txt"; then
             echo "::error::The SDK target has no FreeRTOS include root; inspect its archive layout"
             cat "$RUNNER_TEMP/esp32s3-sdk-target.txt"
