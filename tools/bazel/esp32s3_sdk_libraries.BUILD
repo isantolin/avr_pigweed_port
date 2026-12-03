@@ -358,6 +358,12 @@ _HAL_INCLUDE_ROOTS = [
     path[:-len("/hal/gpio_types.h")]
     for path in glob(["**/hal/gpio_types.h"])
 ]
+# The ESP-IDF MSPI flash driver includes the HAL utility header
+# as <hal/misc.h>; resolve its actual component include root from the SDK.
+_HAL_MISC_INCLUDE_ROOTS = [
+    path[:-len("/hal/misc.h")]
+    for path in glob(["**/hal/misc.h"])
+]
 
 # ESP-IDF 6 provides chip-specific GPIO numbers from esp_hal_gpio's
 # ESP32-S3 public include tree, separate from the generic HAL gpio_types.h.
@@ -397,7 +403,7 @@ cc_library(
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS + _SOC_RTC_INCLUDE_ROOTS +
-                _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
+                _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS + _HAL_MISC_INCLUDE_ROOTS +
                 _LEDC_HAL_INCLUDE_ROOTS + _LEDC_DRIVER_INCLUDE_ROOTS +
                 _GPTIMER_DRIVER_INCLUDE_ROOTS + _TIMER_HAL_INCLUDE_ROOTS +
                 _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
