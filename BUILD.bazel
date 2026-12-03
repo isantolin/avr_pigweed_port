@@ -16,7 +16,7 @@ load("@xtensa_builtin_include_paths//:paths.bzl", "XTENSA_BUILTIN_INCLUDE_DIRECT
 mcu_cc_toolchain_config(
     name = "esp32s3_config",
     identifier = "xtensa-esp-elf-gcc-15.2-esp32s3",
-    tool_prefix = "external/+http_archive+xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
+    tool_prefix = "external/+local_repository+xtensa_esp_elf_gcc/bin/xtensa-esp-elf-",
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
     c_flags = [
