@@ -18,6 +18,17 @@ mcu_cc_toolchain_config(
     tool_prefix = "external/+http_archive+arm_none_eabi_gcc/bin/arm-none-eabi-",
     target_system = "arm-none-eabi",
     target_cpu = "cortex-m0plus",
+    # GCC's target C/C++ runtime headers are compiler builtins. Declaring
+    # their execution-root paths keeps Bazel's absolute-include scanner
+    # hermetic without disabling include validation.
+    builtin_include_directories = [
+        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1",
+        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/arm-none-eabi",
+        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include/c++/13.2.1/backward",
+        "external/+http_archive+arm_none_eabi_gcc/arm-none-eabi/include",
+        "external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include",
+        "external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include-fixed",
+    ],
     c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
     compile_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
     link_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-Wl,--gc-sections"],
