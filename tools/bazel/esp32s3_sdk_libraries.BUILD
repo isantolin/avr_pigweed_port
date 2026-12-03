@@ -107,6 +107,12 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# ESP-IDF 6 moved LEDC public types into the ESP32 LEDC HAL component.
+_LEDC_HAL_INCLUDE_ROOTS = [
+    path[:-len("/hal/ledc_types.h")]
+    for path in glob(["**/esp_hal_ledc/include/hal/ledc_types.h"])
+]
+
 # ESP32-S3 uses touch sensor hardware version 2 (SOC_TOUCH_SENSOR_VERSION),
 # so resolve the public driver API, its versioned types, and HAL types from
 # the exact component include roots selected by that SoC capability.
@@ -211,7 +217,7 @@ cc_library(
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
-                _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
+                _LEDC_HAL_INCLUDE_ROOTS + _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
                 _TOUCH_VERSION_INCLUDE_ROOTS + _TOUCH_HAL_INCLUDE_ROOTS +
                 _UART_HAL_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
