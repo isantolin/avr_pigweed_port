@@ -618,8 +618,8 @@ genrule(
 # Run Espressif's partition-table generator under the pinned Bazel Python toolchain.
 py_binary(
     name = "esp32s3_gen_partition",
-    srcs = ["@arduino_esp32_core//:gen_esp32part"],
-    main = "@arduino_esp32_core//:gen_esp32part",
+    srcs = ["@arduino_esp32_core//:tools/gen_esp32part.py"],
+    main = "tools/gen_esp32part.py",
 )
 
 # Compile the Nano ESP32's board-selected app3M/FAT/factory partition table.
