@@ -5,7 +5,7 @@ def _xtensa_include_paths_impl(ctx):
     gcc_root = str(ctx.path(ctx.attr.gcc_header).dirname)
     sys_root = str(ctx.path(ctx.attr.sys_header).dirname)
     compiler_path = str(ctx.path(ctx.attr.compiler))
-    tool_prefix = compiler_path[:-len("xtensa-esp-elf-g++")]
+    tool_prefix = compiler_path[:-len("g++")]
 
     include_dirs = [
         cxx_root,
