@@ -17,12 +17,13 @@ mcu_cc_toolchain_config(
     name = "esp32s3_config",
     identifier = "xtensa-esp-elf-gcc-16.2-esp32s3",
     tool_prefix = XTENSA_TOOL_PREFIX,
+    xtensa_gnu_config = XTENSA_TOOL_PREFIX[:-len("bin/xtensa-esp-elf-")] + "lib/xtensa_esp32s3.so",
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
     c_flags = [
         "-no-canonical-prefixes",
         "-mlongcalls",
-        "-mlittle-endian",
+        "-mdynconfig=xtensa_esp32s3.so",
         "-ffunction-sections",
         "-fdata-sections",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
@@ -35,7 +36,7 @@ mcu_cc_toolchain_config(
     compile_flags = [
         "-no-canonical-prefixes",
         "-mlongcalls",
-        "-mlittle-endian",
+        "-mdynconfig=xtensa_esp32s3.so",
         "-ffunction-sections",
         "-fdata-sections",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
@@ -48,7 +49,7 @@ mcu_cc_toolchain_config(
     builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
     link_flags = [
         "-mlongcalls",
-        "-mlittle-endian",
+        "-mdynconfig=xtensa_esp32s3.so",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/lib",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/ld",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi",
