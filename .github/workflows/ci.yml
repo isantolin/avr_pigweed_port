@@ -104,14 +104,20 @@ jobs:
             @esp32s3_sdk_libraries//:all_files
           bazel build @esp32s3_sdk_libraries//:sdk_headers
           bazel query 'labels(hdrs, @esp32s3_sdk_libraries//:sdk_headers)' > "$RUNNER_TEMP/esp32s3-sdk-headers.txt"
+          bazel query --output=build @esp32s3_sdk_libraries//:sdk_headers > "$RUNNER_TEMP/esp32s3-sdk-target.txt"
           echo "Resolved ESP-IDF SDK headers required by Arduino-ESP32:"
-          grep -F -E 'esp_timer.h|FreeRTOS.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt" || true
+          grep -E 'esp_timer.h|FreeRTOS.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt" || true
           if ! grep -Fq 'esp_timer.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
             echo "::error::The pinned ESP32-S3 SDK target does not declare esp_timer.h"
             exit 1
           fi
-          if ! grep -Fq 'FreeRTOS.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
-            echo "::error::The pinned ESP32-S3 SDK target does not declare FreeRTOS.h"
+          if ! grep -Fq 'freertos/FreeRTOS.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare freertos/FreeRTOS.h"
+            exit 1
+          fi
+          if ! grep -qi 'freertos' "$RUNNER_TEMP/esp32s3-sdk-target.txt"; then
+            echo "::error::The SDK target has no FreeRTOS include root; inspect its archive layout"
+            cat "$RUNNER_TEMP/esp32s3-sdk-target.txt"
             exit 1
           fi
           bazel build --config=esp32s3_target --platforms=//:esp32s3 \
