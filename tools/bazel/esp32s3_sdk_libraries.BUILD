@@ -107,6 +107,16 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# ESP-IDF 6 separates the GPTimer driver and timer HAL into components.
+_GPTIMER_DRIVER_INCLUDE_ROOTS = [
+    path[:-len("/driver/gptimer_types.h")]
+    for path in glob(["**/esp_driver_gptimer/include/driver/gptimer_types.h"])
+]
+_TIMER_HAL_INCLUDE_ROOTS = [
+    path[:-len("/hal/timer_types.h")]
+    for path in glob(["**/esp_hal_timg/include/hal/timer_types.h"])
+]
+
 # Keep the split ESP-IDF 6 LEDC driver public API available as well;
 # driver/ledc.h includes driver/ledc_etm.h from this same component.
 _LEDC_DRIVER_INCLUDE_ROOTS = [
@@ -225,6 +235,7 @@ cc_library(
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
                 _LEDC_HAL_INCLUDE_ROOTS + _LEDC_DRIVER_INCLUDE_ROOTS +
+                _GPTIMER_DRIVER_INCLUDE_ROOTS + _TIMER_HAL_INCLUDE_ROOTS +
                 _GPIO_DRIVER_INCLUDE_ROOTS + _TOUCH_DRIVER_INCLUDE_ROOTS +
                 _TOUCH_VERSION_INCLUDE_ROOTS + _TOUCH_HAL_INCLUDE_ROOTS +
                 _UART_HAL_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
