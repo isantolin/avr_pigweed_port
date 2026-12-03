@@ -14,6 +14,12 @@ _TIMER_HEADERS = glob([
 _TIMER_INCLUDES = ["public", "public_overrides_timer"]
 
 cc_library(
+    name = "monotonic_counter_headers",
+    hdrs = ["public/pw_chrono_mcu/monotonic_counter.h"],
+    includes = ["public"],
+)
+
+cc_library(
     name = "pw_chrono_cooperative_timer_headers",
     hdrs = _TIMER_HEADERS,
     includes = _TIMER_INCLUDES,
@@ -64,6 +70,7 @@ cc_library(
     hdrs = _CLOCK_HEADERS,
     includes = _CLOCK_INCLUDES,
     deps = [
+        ":monotonic_counter_headers",
         "@arduino_samd_core//:samd21_arduino_core",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
