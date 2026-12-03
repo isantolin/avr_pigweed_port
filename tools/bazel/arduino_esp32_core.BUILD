@@ -56,12 +56,11 @@ cc_library(
         "cores/esp32",
         "variants/arduino_nano_nora",
     ],
-    # Apply the board identity after the SDK response-file defaults. The SDK
-    # can carry its own unquoted ARDUINO_BOARD/ARDUINO_VARIANT tokens; the
-    # Arduino core's diagnostics require string literals.
+    # GCC processes -include files after all command-line -D/-U options.
+    # This ensures the board identity wins over ESP-IDF response-file macros.
     copts = [
-        "-DARDUINO_BOARD=\"NANO_ESP32\"",
-        "-DARDUINO_VARIANT=\"arduino_nano_nora\"",
+        "-include",
+        "tools/bazel/nano_esp32_build_config.h",
     ],
     defines = [
         "F_CPU=240000000L",
@@ -100,6 +99,7 @@ cc_library(
     # already belong to the dfu_callbacks.cpp translation unit).
     additional_compiler_inputs = [
         "@esp32s3_sdk_libraries//:compiler_flag_files",
+        "@//tools/bazel:nano_esp32_build_config.h",
     ] + glob([
         "libraries/Update/src/**",
         "cores/esp32/HEXBuilder.cpp",
