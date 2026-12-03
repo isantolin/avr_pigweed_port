@@ -15,7 +15,7 @@ load("//tools/bazel:mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
 mcu_cc_toolchain_config(
     name = "samd21_config",
     identifier = "arm-none-eabi-gcc-13.2-samd21",
-    tool_prefix = "%workspace%/external/+http_archive+arm_none_eabi_gcc/bin/arm-none-eabi-",
+    tool_prefix = "external/+http_archive+arm_none_eabi_gcc/bin/arm-none-eabi-",
     target_system = "arm-none-eabi",
     target_cpu = "cortex-m0plus",
     # GCC's target C/C++ runtime headers are compiler builtins. Declaring
