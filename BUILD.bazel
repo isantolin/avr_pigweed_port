@@ -1,4 +1,5 @@
 load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
+load("@arm_gcc_include_paths//:include_dirs.bzl", "ARM_GCC_BUILTIN_INCLUDE_DIRS")
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -35,9 +36,6 @@ mcu_cc_toolchain_config(
         "-ffreestanding",
         "-ffunction-sections",
         "-fdata-sections",
-        # Preserve Bazel external-repository paths in GCC dependency output.
-        "-no-canonical-prefixes",
-        "-fno-canonical-system-headers",
     ],
     compile_flags = [
         "-mcpu=cortex-m0plus",
@@ -48,8 +46,6 @@ mcu_cc_toolchain_config(
         "-fno-rtti",
         "-ffunction-sections",
         "-fdata-sections",
-        "-no-canonical-prefixes",
-        "-fno-canonical-system-headers",
     ],
     link_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-Wl,--gc-sections"],
 )
