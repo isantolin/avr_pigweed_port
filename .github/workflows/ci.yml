@@ -103,7 +103,7 @@ jobs:
             @arduino_esp32_core//:core_headers \
             @esp32s3_sdk_libraries//:all_files
           bazel build @esp32s3_sdk_libraries//:sdk_headers
-          bazel query 'labels(hdrs, @esp32s3_sdk_libraries//:sdk_headers)' > "$RUNNER_TEMP/esp32s3-sdk-headers.txt"
+          bazel query 'filter("esp_timer\\.h$", deps(@esp32s3_sdk_libraries//:sdk_headers))' > "$RUNNER_TEMP/esp32s3-sdk-headers.txt"
           echo "Resolved ESP-IDF SDK headers matching timer dependencies:"
           grep -Ei '/(esp_timer|esp_err|esp_etm)\.h$' "$RUNNER_TEMP/esp32s3-sdk-headers.txt" || true
           if ! grep -q '/esp_timer\.h$' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
