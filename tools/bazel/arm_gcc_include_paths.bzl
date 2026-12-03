@@ -1,10 +1,13 @@
 def _arm_gcc_include_paths_impl(ctx):
-    # Query the exact compiler used by the SAMD21 C++ toolchain. Resolving an
-    # archive header through another repository label can select a different
-    # physical repository-cache extraction.
-    compiler = ctx.path(Label("@arm_none_eabi_gcc//:bin/arm-none-eabi-g++")).realpath
+    # Keep the repository's execroot path instead of resolving the compiler
+    # symlink into the repository cache. The C++ action invokes the compiler
+    # through external/+http_archive+arm_none_eabi_gcc; GCC derives its
+    # libstdc++ search paths from that invocation path. Resolving this probe
+    # with realpath can select a different cache extraction and register
+    # headers that the actual compile action never uses.
+    compiler = ctx.path(Label("@arm_none_eabi_gcc//:bin/arm-none-eabi-g++")).path
     result = ctx.execute(
-        [str(compiler), "-E", "-x", "c++", "-v", "/dev/null"],
+        [compiler, "-E", "-x", "c++", "-v", "/dev/null"],
         quiet = True,
     )
     if result.return_code != 0:
@@ -24,10 +27,10 @@ def _arm_gcc_include_paths_impl(ctx):
             marker = " (framework directory)"
             if line.endswith(marker):
                 line = line[:-len(marker)]
-            include_dir = ctx.path(line).realpath
+            include_dir = ctx.path(line)
             if not include_dir.exists:
                 fail("ARM GCC reported a missing builtin include directory: %s" % include_dir)
-            include_dirs.append(str(include_dir))
+            include_dirs.append(include_dir.path)
 
     if not include_dirs:
         fail("ARM GCC returned no C++ builtin include directories")
@@ -35,9 +38,9 @@ def _arm_gcc_include_paths_impl(ctx):
     print("ARM GCC compiler %s builtin include directories: %s" % (compiler, include_dirs))
     ctx.file(
         "include_dirs.bzl",
-        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\n" % repr(include_dirs),
+        "ARM_GCC_BUILTIN_INCLUDE_DIRS = %s\\n" % repr(include_dirs),
     )
-    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\n')
+    ctx.file("BUILD.bazel", 'exports_files(["include_dirs.bzl"])\\n')
 
 arm_gcc_include_paths = repository_rule(
     implementation = _arm_gcc_include_paths_impl,
