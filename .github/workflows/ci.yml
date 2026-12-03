@@ -102,6 +102,18 @@ jobs:
             @arduino_esp32_core//:core_sources \
             @arduino_esp32_core//:core_headers \
             @esp32s3_sdk_libraries//:all_files
+          output_base="$(bazel info output_base)"
+          sdk_includes="$(find -L "$output_base/external" -type f -path '*/esp32s3/flags/includes' -print -quit)"
+          if [ -z "$sdk_includes" ]; then
+            echo "::error::Could not locate the resolved ESP32-S3 SDK include manifest"
+            exit 1
+          fi
+          sdk_root="${sdk_includes%/esp32s3/flags/includes}"
+          echo "ESP32-S3 SDK include manifest: $sdk_includes"
+          echo "ESP-IDF timer header candidates:"
+          find -L "$sdk_root/esp32s3" -type f -name 'esp_timer.h' -o -name 'esp_err.h' -o -name 'esp_etm.h' | sort
+          echo "Compiler include manifest entries mentioning timer or component include roots:"
+          grep -nEi 'esp_timer|esp_err|esp_etm|include' "$sdk_includes" | head -n 120 || true
           bazel build --config=esp32s3_target --platforms=//:esp32s3 \
             //:esp32s3_bazel_cxx_toolchain_probe \
             //:esp32s3_nano_esp32_flash_image
