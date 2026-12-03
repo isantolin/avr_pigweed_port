@@ -107,6 +107,14 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# Some SoC register headers are shipped separately from the component's
+# public include tree. The ESP32-S3 soc.h includes <soc/reg_base.h>; derive
+# the root from the register header present in the pinned release archive.
+_SOC_REGISTER_INCLUDE_ROOTS = [
+    path[:-len("/soc/reg_base.h")]
+    for path in glob(["**/soc/reg_base.h"])
+]
+
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
 # argument from every header's parent directory: the archive contains
@@ -123,9 +131,10 @@ cc_library(
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
-                _SOC_CAPS_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS +
-                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
-                _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS),
+                _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
+                _ESP_COMMON_INCLUDE_ROOTS + _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS +
+                _HEAP_INCLUDE_ROOTS + _ESP_ROM_INCLUDE_ROOTS +
+                _ESP_LIBC_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
