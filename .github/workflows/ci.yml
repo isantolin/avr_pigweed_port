@@ -247,6 +247,13 @@ jobs:
             echo "::error::The SDK target does not export the Mbed TLS private config include root"
             exit 1
           fi
+          bazel query --output=build @arduino_esp32_core//:esp32s3_arduino_core > "$RUNNER_TEMP/esp32s3-arduino-core-target.txt"
+          for source in libraries/Update/src/Updater.cpp cores/esp32/HEXBuilder.cpp cores/esp32/MD5Builder.cpp; do
+            if ! grep -Fq "$source" "$RUNNER_TEMP/esp32s3-arduino-core-target.txt"; then
+              echo "::error::The Nano ESP32 Arduino core target does not stage DFU include source $source"
+              exit 1
+            fi
+          done
           bazel build --config=esp32s3_target --platforms=//:esp32s3 \
             //:esp32s3_bazel_cxx_toolchain_probe \
             //:esp32s3_nano_esp32_flash_image
