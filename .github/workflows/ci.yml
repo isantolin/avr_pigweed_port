@@ -7,10 +7,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
-# Keep only the newest run per PR. Feature branches are validated by the PR
-# event; main pushes and manual runs use the ref.
+# Keep the newest run within each event scope. A push and its PR must
+# not share a group, otherwise they can cancel each other before jobs start.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
