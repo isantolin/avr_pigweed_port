@@ -132,6 +132,10 @@ jobs:
             echo "::error::The pinned ESP32-S3 SDK target does not declare soc/soc_caps.h"
             exit 1
           fi
+          if ! grep -Fq 'soc/reg_base.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
+            echo "::error::The pinned ESP32-S3 SDK target does not declare soc/reg_base.h"
+            exit 1
+          fi
           if ! grep -Fq 'esp_bit_defs.h' "$RUNNER_TEMP/esp32s3-sdk-headers.txt"; then
             echo "::error::The pinned ESP32-S3 SDK target does not declare esp_bit_defs.h"
             exit 1
