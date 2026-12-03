@@ -1,4 +1,5 @@
 name: AVR Pigweed CI
+# PR CI uses the base-branch concurrency fix from main.
 
 on:
   # Validate direct pushes to feature branches as well as main. This ensures
