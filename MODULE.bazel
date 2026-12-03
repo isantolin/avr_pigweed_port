@@ -87,6 +87,10 @@ http_archive = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:http.bzl",
     "http_archive",
 )
+new_local_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:local.bzl",
+    "new_local_repository",
+)
 
 git_repository(
     name = "simavr_source",
@@ -98,13 +102,12 @@ git_repository(
 )
 
 
-http_archive(
+# CI provisions this compiler in the workspace before Bazel starts.
+# Do not resolve the Xtensa archive through Bazel's content-addressed cache:
+# GCC's discovered header paths must point to this stable workspace location.
+new_local_repository(
     name = "xtensa_esp_elf_gcc",
-    urls = [
-        "https://github.com/espressif/crosstool-NG/releases/download/esp-15.2.0_20251204/xtensa-esp-elf-15.2.0_20251204-x86_64-linux-gnu.tar.xz",
-    ],
-    sha256 = "3d50f5cd5f173acfd524e07c1cd69bc99585731a415ca2e5bce879997fe602b8",
-    strip_prefix = "xtensa-esp-elf",
+    path = ".toolchains/xtensa-esp-elf",
     build_file = "//tools/bazel:xtensa_esp_elf_toolchain.BUILD",
 )
 
