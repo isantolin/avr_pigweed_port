@@ -119,6 +119,12 @@ _ESP_OTA_INCLUDE_ROOTS = [
     path[:-len("/esp_ota_ops.h")]
     for path in glob(["**/esp_ota_ops.h"])
 ]
+# ESP-IDF's OTA operations API includes the shared application
+# descriptor header by basename; derive its own component include root.
+_ESP_APP_DESC_INCLUDE_ROOTS = [
+    path[:-len("/esp_app_desc.h")]
+    for path in glob(["**/esp_app_desc.h"])
+]
 # The ESP-IDF partition API delegates block-device access to this
 # component header; expose its archive-derived public include directory.
 _ESP_BLOCKDEV_INCLUDE_ROOTS = [
@@ -314,7 +320,7 @@ cc_library(
                 _UART_HAL_INCLUDE_ROOTS + _LWIP_INCLUDE_ROOTS + _LWIP_CONFIG_INCLUDE_ROOTS + _LWIP_SYS_ARCH_INCLUDE_ROOTS + _LWIP_ARCH_CC_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
-                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _ESP_NETIF_INCLUDE_ROOTS + _ESP_EVENT_INCLUDE_ROOTS + _USB_SERIAL_JTAG_INCLUDE_ROOTS + _ESP_PARTITION_INCLUDE_ROOTS + _ESP_BLOCKDEV_INCLUDE_ROOTS + _ESP_OTA_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
+                _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _ESP_NETIF_INCLUDE_ROOTS + _ESP_EVENT_INCLUDE_ROOTS + _USB_SERIAL_JTAG_INCLUDE_ROOTS + _ESP_PARTITION_INCLUDE_ROOTS + _ESP_BLOCKDEV_INCLUDE_ROOTS + _ESP_OTA_INCLUDE_ROOTS + _ESP_APP_DESC_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
                 _ESP_ROM_INCLUDE_ROOTS + _ESP_LIBC_INCLUDE_ROOTS +
                 _ESP_LOG_INCLUDE_ROOTS),
 )
