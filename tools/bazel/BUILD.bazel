@@ -6,6 +6,7 @@ exports_files([
     "cross_compile_probe.cc",
     "esp32s3_firmware_main.cpp",
     "esp32s3_esptool_main.py",
+    "nano_esp32_build_config.h",
 ])
 
 py_binary(
