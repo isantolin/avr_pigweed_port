@@ -41,18 +41,6 @@ cc_library(
 
 
 cc_library(
-    name = "pw_chrono_cooperative_system_timer_samd21",
-    srcs = ["src/system_timer.cpp"],
-    defines = ["ARDUINO_ARCH_SAMD"],
-    deps = [
-        ":pw_chrono_cooperative_timer_headers",
-        ":pw_chrono_samd21_system_clock",
-        "@arduino_samd_core//:samd21_arduino_core",
-    ],
-    target_compatible_with = ["//platforms:samd21"],
-)
-
-cc_library(
     name = "pw_chrono_cooperative_system_timer_esp32s3",
     srcs = ["src/system_timer.cpp"],
     defines = ["ARDUINO_ARCH_ESP32"],
@@ -62,19 +50,6 @@ cc_library(
         "@esp32s3_sdk_libraries//:sdk_headers",
     ],
     target_compatible_with = ["//platforms:esp32s3"],
-)
-
-cc_library(
-    name = "pw_chrono_samd21_system_clock",
-    srcs = ["src/system_clock_samd21.cpp"],
-    hdrs = _CLOCK_HEADERS,
-    includes = _CLOCK_INCLUDES,
-    deps = [
-        ":monotonic_counter_headers",
-        "@arduino_samd_core//:samd21_arduino_core",
-        "@pigweed//pw_chrono:system_clock.facade",
-    ],
-    target_compatible_with = ["//platforms:samd21"],
 )
 
 cc_library(

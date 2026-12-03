@@ -1,5 +1,4 @@
 load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
-load("@arm_gcc_include_paths//:include_dirs.bzl", "ARM_GCC_BUILTIN_INCLUDE_DIRS")
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -13,36 +12,6 @@ load("//tools/bazel:mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
 
 # Cross-toolchain configurations live in the root package so their executable
 # paths are normalized relative to the Bazel execution root (external/...).
-mcu_cc_toolchain_config(
-    name = "samd21_config",
-    identifier = "arm-none-eabi-gcc-13.2-samd21",
-    tool_prefix = "external/+http_archive+arm_none_eabi_gcc/bin/arm-none-eabi-",
-    target_system = "arm-none-eabi",
-    target_cpu = "cortex-m0plus",
-    # GCC's target C/C++ runtime headers are compiler builtins. Declaring
-    # their execution-root paths keeps Bazel's absolute-include scanner
-    # hermetic without disabling include validation.
-    builtin_include_directories = ARM_GCC_BUILTIN_INCLUDE_DIRS,
-    c_flags = [
-        "-mcpu=cortex-m0plus",
-        "-mthumb",
-        "-ffreestanding",
-        "-ffunction-sections",
-        "-fdata-sections",
-    ],
-    compile_flags = [
-        "-mcpu=cortex-m0plus",
-        "-mthumb",
-        "-std=gnu++20",
-        "-ffreestanding",
-        "-fno-exceptions",
-        "-fno-rtti",
-        "-ffunction-sections",
-        "-fdata-sections",
-    ],
-    link_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-Wl,--gc-sections"],
-)
-
 mcu_cc_toolchain_config(
     name = "esp32s3_config",
     identifier = "xtensa-esp-elf-gcc-15.2-esp32s3",
@@ -587,17 +556,6 @@ arduino_library_export(
 # Explicit multi-architecture target platforms. Registered compiler toolchains
 # select the cross compilers; board firmware rules follow as each SDK is hermetic.
 platform(
-    name = "samd21",
-    constraint_values = [
-        "@platforms//cpu:arm",
-        "@platforms//os:none",
-        "//platforms:samd21",
-        "@pigweed//pw_rpc:use_global_mutex_false",
-        "@pigweed//pw_rpc:yield_mode_busy_loop",
-    ],
-)
-
-platform(
     name = "esp32s3",
     constraint_values = [
         "//platforms:esp32s3",
@@ -611,81 +569,9 @@ platform(
 # These compile-only C++ targets exercise Bazel C++ toolchain resolution.
 # They intentionally do not claim complete board SDK or firmware linking.
 cc_library(
-    name = "samd21_bazel_cxx_toolchain_probe",
-    srcs = ["//tools/bazel:cross_compile_probe.cc"],
-    target_compatible_with = ["//platforms:samd21"],
-)
-
-cc_library(
     name = "esp32s3_bazel_cxx_toolchain_probe",
     srcs = ["//tools/bazel:cross_compile_probe.cc"],
     target_compatible_with = ["//platforms:esp32s3"],
-)
-
-# The upstream SAMD21 startup file places its vector table in .vectors,
-# while the board linker script only retained .isr_vector. Generate the
-# board-specific script from the pinned upstream script and retain the actual
-# CMSIS vector table section.
-genrule(
-    name = "samd21_mkrwifi1010_linker_script",
-    srcs = ["@arduino_samd_core//:mkrwifi1010_flash_with_bootloader"],
-    outs = ["samd21_mkrwifi1010.ld"],
-    cmd = "sed 's/\\.isr_vector/.vectors/' $(location @arduino_samd_core//:mkrwifi1010_flash_with_bootloader) > $@",
-)
-
-# ArduinoCore-SAMD expects the generic CMSIS selector <samd.h>, while its
-# pinned device package exports the SAMD21 selector as samd21.h.
-cc_library(
-    name = "samd21_device_header",
-    hdrs = ["//tools/bazel:samd.h"],
-    includes = ["tools/bazel"],
-    target_compatible_with = ["//platforms:samd21"],
-    visibility = ["//visibility:public"],
-)
-
-# Real Arduino MKR WiFi 1010 firmware linked with the complete ArduinoCore-SAMD,
-# the SAMD21 CMSIS startup and the board's bootloader-aware memory layout.
-cc_binary(
-    name = "samd21_firmware_mkrwifi1010",
-    srcs = ["//tools/bazel:samd21_firmware_main.cpp"],
-    deps = [
-        ":samd21_device_header",
-        "@arduino_samd_core//:samd21_arduino_core",
-        "@pigweed//pw_bytes",
-        "@pigweed//pw_status",
-        "@pigweed//pw_varint",
-        "//pw_chrono_mcu:pw_chrono_samd21_system_clock",
-        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer_samd21",
-        "@pigweed//pw_chrono:system_clock",
-    ],
-    additional_linker_inputs = [":samd21_mkrwifi1010_linker_script"],
-    linkopts = [
-        "-nostartfiles",
-        "-Wl,-T,$(location :samd21_mkrwifi1010_linker_script)",
-        "-Wl,--gc-sections",
-        "-Wl,--start-group",
-        "-lc",
-        "-lm",
-        "-lgcc",
-        "-lnosys",
-        "-Wl,--end-group",
-    ],
-    target_compatible_with = ["//platforms:samd21"],
-)
-
-genrule(
-    name = "samd21_firmware_mkrwifi1010_artifacts",
-    srcs = [":samd21_firmware_mkrwifi1010"],
-    tools = [
-        "@arm_none_eabi_gcc//:bin/arm-none-eabi-objcopy",
-        "@arm_none_eabi_gcc//:bin/arm-none-eabi-nm",
-    ],
-    outs = [
-        "samd21_firmware_mkrwifi1010.hex",
-        "samd21_firmware_mkrwifi1010.symbols.txt",
-    ],
-    cmd = "$(location @arm_none_eabi_gcc//:bin/arm-none-eabi-objcopy) -O ihex -R .eeprom $(location :samd21_firmware_mkrwifi1010) $(RULEDIR)/samd21_firmware_mkrwifi1010.hex && $(location @arm_none_eabi_gcc//:bin/arm-none-eabi-nm) --defined-only $(location :samd21_firmware_mkrwifi1010) > $(RULEDIR)/samd21_firmware_mkrwifi1010.symbols.txt && grep -q exception_table $(RULEDIR)/samd21_firmware_mkrwifi1010.symbols.txt",
-    target_compatible_with = ["//platforms:samd21"],
 )
 
 # Real Arduino Nano ESP32 firmware linked against ArduinoCore-ESP32 4.0.0
@@ -783,28 +669,6 @@ genrule(
 
 # Register the MCU toolchains from the root package so tool_path values are
 # normalized against the execution root (external/...), not tools/bazel/.
-cc_toolchain(
-    name = "samd21_cc_toolchain",
-    toolchain_config = ":samd21_config",
-    all_files = "@arm_none_eabi_gcc//:all_files",
-    ar_files = "@arm_none_eabi_gcc//:all_files",
-    compiler_files = "@arm_none_eabi_gcc//:all_files",
-    dwp_files = "@arm_none_eabi_gcc//:all_files",
-    linker_files = "@arm_none_eabi_gcc//:all_files",
-    objcopy_files = "@arm_none_eabi_gcc//:all_files",
-    strip_files = "@arm_none_eabi_gcc//:all_files",
-    supports_param_files = True,
-)
-
-toolchain(
-    name = "samd21_cc_toolchain_registration",
-    visibility = ["//visibility:public"],
-    toolchain = ":samd21_cc_toolchain",
-    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
-    target_compatible_with = ["@platforms//cpu:arm", "@platforms//os:none", "//platforms:samd21"],
-    exec_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
-)
-
 cc_toolchain(
     name = "esp32s3_cc_toolchain",
     toolchain_config = ":esp32s3_config",

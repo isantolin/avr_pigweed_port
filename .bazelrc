@@ -66,16 +66,12 @@ build:avr_target --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_
 build:avr --platforms=//:atmega2560
 build:avr --config=avr_target
 
-# Cortex-M0+ and Xtensa use the libc-backed CHECK handler supplied by Pigweed.
-# Their bare-metal platforms must select a concrete CHECK facade backend rather
-# than inheriting the host-only unspecified backend sentinel.
-build:samd21_target --@pigweed//pw_assert:check_backend=@pigweed//pw_assert:print_and_abort_check_backend
-build:samd21_target --@pigweed//pw_assert:check_backend_impl=@pigweed//pw_build:empty_cc_library
+# Xtensa uses the libc-backed CHECK handler supplied by Pigweed. Its
+# bare-metal platform must select a concrete CHECK facade backend rather than
+# inheriting the host-only unspecified backend sentinel.
 build:esp32s3_target --@pigweed//pw_assert:check_backend=@pigweed//pw_assert:print_and_abort_check_backend
 build:esp32s3_target --@pigweed//pw_assert:check_backend_impl=@pigweed//pw_build:empty_cc_library
 
-# Native clock and shared cooperative timer backends for Cortex-M0+ and Xtensa.
-build:samd21_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_samd21_system_clock
-build:samd21_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer_samd21
+# Native clock and shared cooperative timer backends for Xtensa.
 build:esp32s3_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_esp32s3_system_clock
 build:esp32s3_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer_esp32s3

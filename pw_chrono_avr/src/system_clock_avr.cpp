@@ -86,7 +86,7 @@ uint64_t pw_chrono_avr_GetMillis64(void) {
 #if defined(ARDUINO)
   PW_CHRONO_AVR_ATOMIC_BLOCK {
     const uint32_t raw_millis = static_cast<uint32_t>(millis());
-    // Share the same rollover logic with the SAMD21 millis() backend.
+    // Extend the sampled 32-bit Arduino millis() counter across rollover.
     current_ms = g_arduino_millis_counter.Update(raw_millis)
 #if defined(PW_CHRONO_AVR_TEST)
                   + g_arduino_clock_offset_ms

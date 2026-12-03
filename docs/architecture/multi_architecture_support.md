@@ -1,53 +1,49 @@
-# Multi-architecture Pigweed support
+# ESP32-S3 platform work
 
 ## Scope
 
-Extend this repository from its current ATmega2560-only implementation to support the additional MCU families already used by Arduino Yun Bridge:
+This document describes the experimental ESP32-S3 integration carried
+alongside the AVR port. It does not expand the supported MCU scope of
+`avr_pigweed_port`: ATmega2560 remains its only supported AVR target.
 
-- **AVR:** ATmega2560 remains supported and must not regress.
-- **SAMD:** SAMD21, Cortex-M0+, using the Arduino SAMD core's board/runtime sources.
-- **ESP32:** ESP32-S3, Xtensa LX7, using the Arduino-ESP32 core/runtime sources.
-
-This is a multi-architecture extension of the Pigweed port. The repository name may remain unchanged for compatibility, but its supported target matrix and public Bazel APIs must describe all supported architectures.
+SAMD21 is intentionally not part of this repository's platform matrix. It
+should be integrated in the application/Bridge repository against upstream
+Pigweed and its own ARM Cortex-M0+ toolchain, Arduino core, startup code,
+linker configuration, and hardware backends.
 
 ## Build-system contract
 
-All three targets must be built from the repository's single Bazel/Bzlmod graph. The implementation must not reintroduce arduino-cli, CMake, Ninja, ESP-IDF's CMake project build, Make-based core builds, hand-written shell compilation/archive loops, a second Pigweed checkout, architecture-specific Pigweed source copies, post-checkout source mutation, or generated compatibility overlays.
+The ESP32-S3 experiment uses the repository's Bazel/Bzlmod graph. It must not
+introduce arduino-cli, CMake, Ninja, an ESP-IDF CMake project build, Make-based
+core builds, shell compiler/archive loops, a second Pigweed checkout,
+architecture-specific Pigweed source copies, or generated compatibility
+overlays.
 
-Arduino core sources, SDK headers, linker scripts, startup code, compiler, binutils, and board metadata must be pinned and declared as Bazel repositories or first-party Bazel targets. Toolchain selection must use Bazel platforms and registered C/C++ toolchains. The SAMD21 and ESP32-S3 C++ toolchains are registered in `tools/bazel/BUILD.bazel`. The SAMD21 MKR WiFi 1010 and Nano ESP32 firmware/image targets are now declared in Bazel, with pinned Arduino cores, the shared ArduinoCore-API, compiler toolchains, startup/linker inputs and ESP32-S3 SDK libraries. Their successful clean-cache compilation and linking remain acceptance gates; declared targets are not evidence of completed runtime integration.
+Arduino core sources, SDK headers, linker scripts, startup code, compiler,
+binutils, and board metadata must be pinned and declared as Bazel repositories
+or first-party Bazel targets. Toolchain selection uses a Bazel platform and a
+registered C/C++ toolchain.
 
 ## Architecture separation
 
-The three targets must share upstream Pigweed APIs and common portable libraries, while selecting hardware backends through target platforms:
+- **AVR:** ATmega2560 remains the only supported target in this port, with its
+  existing clock, cooperative transfer, memory, and SimAVR validation.
+- **ESP32-S3:** experimental Xtensa LX7 integration using the matching
+  Arduino-ESP32 core, ESP-IDF SDK libraries, and Xtensa toolchain.
 
-- SAMD21: Cortex-M0+ toolchain, SAMD21 startup/linker/runtime, interrupt-safe clock and UART backends. The existing Bridge uses an Arduino-millis-backed monotonic clock because the SAMD newlib gettimeofday stub is not a usable clock source.
-- ESP32-S3: Xtensa toolchain, ESP32-S3 startup/linker/runtime and UART backend. The existing Bridge uses the ESP-IDF monotonic clock through the C++ standard library clock implementation; validate this against the pinned ESP32-S3 runtime.
-- AVR: retain the existing ATmega2560-specific clock, cooperative transfer, memory, and SimAVR validation.
-
-Hardware-specific code must live in separately selectable backend packages; do not use preprocessor compatibility layers that emulate one MCU's peripheral model on another MCU.
-
-## Required public Bazel surface
-
-Provide explicit platform targets and firmware/test targets for each supported MCU. Initial acceptance targets:
-
-- `//platforms:samd21` and a SAMD21 firmware target;
-- `//platforms:esp32s3` and an ESP32-S3 firmware target;
-- existing `//:atmega2560` and all existing AVR firmware/test targets.
-
-Target names are provisional until the toolchain and board identity are confirmed by checked-in board definitions. Do not publish a target as supported until it builds from a clean Bazel cache.
+Hardware-specific code belongs in separately selectable backend packages.
+The ESP32-S3 work must not introduce SAMD or ARM toolchain dependencies into
+the AVR build graph.
 
 ## Acceptance gates
 
-1. Bazel 9 + Bzlmod resolves one upstream Pigweed revision for all architectures.
-2. SAMD21 produces a board-linked ELF using the pinned SAMD21G18A startup and MKR WiFi 1010 linker script.
-3. Each platform selects exactly one matching C/C++ toolchain.
-4. Each platform builds a minimal freestanding firmware image with its real startup and linker configuration.
-5. Common Pigweed RPC/HDLC sources compile for each architecture without copying or patching a second Pigweed tree.
-6. Hardware backends compile only for their compatible target platform.
-7. Host tests cover portable code and backend contracts.
-8. CI checks the three target builds independently and retains the existing AVR SimAVR, CRC32, memory, and stack checks.
-9. The Bridge consumes the port's Bazel targets directly; it does not rebuild Pigweed by manually compiling source files or invoking arduino-cli.
-
-## Known baseline from the Bridge
-
-The Bridge's current 32-bit toolchain logic identifies the relevant targets as SAMD21 and ESP32-S3. It previously used a modern `arm-none-eabi` toolchain for SAMD21 and an `xtensa-esp32s3-elf` toolchain for ESP32-S3. Its clock selection differs between those MCUs. Those observations define the initial migration scope, not proof that the new port already supports either target.
+1. Bzlmod resolves one upstream Pigweed revision.
+2. The ESP32-S3 platform selects exactly its matching C/C++ toolchain.
+3. A clean Bazel cache builds and links the Nano ESP32 image using pinned SDK
+   inputs.
+4. Clock, UART, logging, interrupt, and other hardware backends compile for
+   their intended target.
+5. Host tests cover portable code and backend contracts.
+6. CI retains all AVR CRC32, firmware, SimAVR, memory, and export checks.
+7. Physical Nano ESP32 flashing and runtime validation are reported separately
+   from CI compilation.

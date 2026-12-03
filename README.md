@@ -124,11 +124,10 @@ firmware production targets.
 
 ## Cooperative `pw_chrono::SystemTimer`
 
-AVR, SAMD21 and ESP32-S3 share one fixed-allocation cooperative implementation
+AVR and ESP32-S3 use the fixed-allocation cooperative implementation
 of the upstream `pw::chrono::SystemTimer` facade. Their architecture-specific
 clock backends expose a common 1 ms `SystemClock`: AVR extends its millisecond
-counter across rollover, SAMD21 atomically extends the Arduino SysTick-derived
-`millis()` counter, and ESP32-S3 uses ESP-IDF's 64-bit monotonic
+counter across rollover, and ESP32-S3 uses ESP-IDF's 64-bit monotonic
 `esp_timer_get_time()`. The application owner loop dispatches callbacks
 through `pw::chrono::cooperative::PollSystemTimers()`. Platform critical
 sections protect the timer registry; callbacks never run in interrupt context.
@@ -206,31 +205,15 @@ The port's CI validates both CRC32 configurations and runs the full module test 
 
 Full application-level UART/HDLC interoperability and final-device memory/stack measurements remain separate hardware-validation gates. The isolated probes do not claim to validate a complete downstream application.
 
-## SAMD21 and ESP32-S3 migration (in progress)
+## ESP32-S3 platform work (separate from AVR)
 
-The multi-architecture branch defines explicit Bazel hardware platforms for
-`//:samd21` (ATSAMD21G18A / Cortex-M0+) and `//:esp32s3` (Xtensa LX7), while
-retaining `//:atmega2560` as the supported AVR target.
+The branch also carries an experimental Bazel foundation for the Arduino Nano
+ESP32 (ESP32-S3 / Xtensa LX7). This is an independent platform integration; it
+is not part of the AVR port's supported target set and does not change the
+ATmega2560 toolchain or firmware graph.
 
-Pinned Bazel inputs include:
-
-- SAMD21 Arduino core: `arduino/ArduinoCore-samd` commit `6cecaad43b1ecab694b9f53048e7fa0f7a8ce84e`, including the MKR WiFi 1010 variant, CMSIS startup sources and linker scripts.
-- Arduino hardware-independent API: `arduino/ArduinoCore-API` commit `0f4e57ea193a00163ae59f0f0ff478feae7eb5db`.
-- ESP32-S3 Arduino core: `espressif/arduino-esp32` 4.0.0 commit `bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c`.
-- ESP32-S3 prebuilt ESP-IDF 6.1.1 SDK libraries: `esp32s3-libs-4.0.0.zip`, pinned by SHA-256.
-- SAMD21: Arm GNU Toolchain 13.2.Rel1, pinned by SHA-256.
-- ESP32-S3: Espressif `xtensa-esp-elf` 15.2.0_20251204, pinned by vendor SHA-256.
-
-The branch now declares board-level C++ firmware targets and image-generation
-targets: `//:samd21_firmware_mkrwifi1010_artifacts` and
-`//:esp32s3_nano_esp32_flash_image`. These targets are not considered
-validated until the corresponding Bazel CI actions pass on the branch head.
-They currently exercise the Arduino framework and a small set of Pigweed
-facilities; they do not yet constitute complete Pigweed RPC/HDLC/Transfer
-hardware backends for either MCU.
-
-The SAMD21 and ESP32-S3 targets must not be advertised as production-supported
-until the full board runtime, architecture-specific Pigweed backends,
-cross-platform RPC/HDLC integration, test coverage, and clean-cache Bazel
-builds are validated. No Arduino CLI or CMake build is accepted as a
-substitute for those Bazel targets.
+Pinned inputs include the ESP32-S3 Arduino core, Espressif's matching Xtensa
+toolchain, and the ESP-IDF SDK libraries for the selected Arduino-ESP32
+release. The Bazel firmware and flash-image targets remain experimental until
+clean-cache CI builds, runtime backends, and hardware validation are complete.
+No production-support claim is made for ESP32-S3.

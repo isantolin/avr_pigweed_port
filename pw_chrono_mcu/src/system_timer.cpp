@@ -5,28 +5,6 @@
 #if defined(__AVR__)
 #include <util/atomic.h>
 #define PW_CHRONO_TIMER_ATOMIC_BLOCK ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
-#elif defined(ARDUINO_ARCH_SAMD)
-#include <Arduino.h>
-namespace {
-class CriticalSection {
- public:
-  CriticalSection() : previous_primask_(__get_PRIMASK()) { __disable_irq(); }
-  ~CriticalSection() { Release(); }
-  explicit operator bool() const { return active_; }
-  void Release() {
-    if (active_) {
-      __set_PRIMASK(previous_primask_);
-      active_ = false;
-    }
-  }
-
- private:
-  uint32_t previous_primask_;
-  bool active_ = true;
-};
-}  // namespace
-#define PW_CHRONO_TIMER_ATOMIC_BLOCK \
-  for (CriticalSection _pw_lock; _pw_lock; _pw_lock.Release())
 #elif defined(ARDUINO_ARCH_ESP32)
 #include "freertos/FreeRTOS.h"
 namespace {

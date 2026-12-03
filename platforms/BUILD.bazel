@@ -1,7 +1,6 @@
 package(default_visibility = ["//visibility:public"])
 
 constraint_setting(name = "mcu")
-constraint_value(name = "samd21", constraint_setting = ":mcu")
 constraint_value(name = "esp32s3", constraint_setting = ":mcu")
 constraint_value(name = "atmega2560", constraint_setting = ":mcu")
 
