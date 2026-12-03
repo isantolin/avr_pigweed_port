@@ -61,6 +61,9 @@ cc_library(
         "ARDUINO=10819",
         "ARDUINO_NANO_ESP32",
         "ARDUINO_ARCH_ESP32",
+        # TinyUSB selects Espressif's portMUX critical sections and ESP-IDF
+        # FreeRTOS compatibility hooks only when this platform define is set.
+        "ESP_PLATFORM",
         "ARDUINO_BOARD=\"NANO_ESP32\"",
         "ARDUINO_VARIANT=\"arduino_nano_nora\"",
         "ARDUINO_PARTITION_app3M_fat9M_fact512k_16MB",
