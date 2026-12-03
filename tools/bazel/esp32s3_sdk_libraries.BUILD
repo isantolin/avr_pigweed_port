@@ -107,6 +107,13 @@ _SOC_CAPS_INCLUDE_ROOTS = [
     for path in glob(["**/soc/soc_caps.h"])
 ]
 
+# The Arduino GPIO HAL consumes the public GPIO driver API from the
+# split esp_driver_gpio component introduced in ESP-IDF 6.
+_GPIO_DRIVER_INCLUDE_ROOTS = [
+    path[:-len("/driver/gpio.h")]
+    for path in glob(["**/driver/gpio.h"])
+]
+
 # ESP-IDF UART types live in the ESP32-S3 UART HAL component, not in the
 # generic HAL nor the GPIO HAL include tree.
 _UART_HAL_INCLUDE_ROOTS = [
@@ -188,7 +195,7 @@ cc_library(
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
                 _SOC_CAPS_INCLUDE_ROOTS + _SOC_REGISTER_INCLUDE_ROOTS +
                 _SOC_GPIO_INCLUDE_ROOTS + _HAL_INCLUDE_ROOTS +
-                _UART_HAL_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
+                _GPIO_DRIVER_INCLUDE_ROOTS + _UART_HAL_INCLUDE_ROOTS + _HAL_ETM_INCLUDE_ROOTS + _ESP_TIMER_INCLUDE_ROOTS +
                 _ESP_ETM_INCLUDE_ROOTS + _ESP_ROM_ARCH_INCLUDE_ROOTS +
                 _ESP_COMMON_INCLUDE_ROOTS +
                 _ESP_SYSTEM_CROSSCORE_INCLUDE_ROOTS + _HEAP_INCLUDE_ROOTS +
