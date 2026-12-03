@@ -620,6 +620,7 @@ cc_library(
     hdrs = ["//tools/bazel:samd.h"],
     includes = ["tools/bazel"],
     target_compatible_with = ["//platforms:samd21"],
+    visibility = ["//visibility:public"],
 )
 
 # Real Arduino MKR WiFi 1010 firmware linked with the complete ArduinoCore-SAMD,
