@@ -86,9 +86,12 @@ cc_library(
         "@//:esp32s3_sdkconfig",
         "@esp32s3_sdk_libraries//:sdk_headers",
     ],
+    # Nano ESP32's dfu_callbacks.cpp textually includes Updater.cpp.
+    # Stage the complete Update source closure as declared compiler inputs;
+    # do not compile Updater.cpp separately (that would duplicate its symbols).
     additional_compiler_inputs = [
         "@esp32s3_sdk_libraries//:compiler_flag_files",
-    ],
+    ] + glob(["libraries/Update/src/**"]),
 )
 
 # Board-specific inputs required to produce a complete Nano ESP32 flash image.
