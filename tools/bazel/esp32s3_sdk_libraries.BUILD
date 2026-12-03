@@ -35,6 +35,14 @@ _FREERTOS_CONFIG_BASENAME_INCLUDE_ROOTS = [
     path[:-len("/FreeRTOSConfig.h")]
     for path in glob(["**/freertos/FreeRTOSConfig.h"])
 ]
+
+# FreeRTOS.h includes ESP-IDF's API additions as <freertos/idf_additions.h>.
+# The IDF 6 SDK ships that header from the freertos/esp_additions component;
+# derive its include root from the declared header instead of assuming layout.
+_FREERTOS_IDF_ADDITIONS_INCLUDE_ROOTS = [
+    path[:-len("/freertos/idf_additions.h")]
+    for path in glob(["**/freertos/idf_additions.h"])
+]
 # FreeRTOSConfig.h includes this architecture-specific header using
 # <freertos/FreeRTOSConfig_arch.h>. Its include root is distinct from the
 # generic FreeRTOS config include directory, so derive it from the actual
@@ -359,7 +367,7 @@ cc_library(
     # here. Keep this as one include root rather than expanding thousands of
     # per-header directories into compiler arguments.
     includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
-                _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_CONFIG_BASENAME_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
+                _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_CONFIG_BASENAME_INCLUDE_ROOTS + _FREERTOS_IDF_ADDITIONS_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS +
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
