@@ -28,6 +28,14 @@ _FREERTOS_CONFIG_INCLUDE_ROOTS = [
     path[:-len("/FreeRTOSConfig.h")]
     for path in glob(["**/FreeRTOSConfig.h"])
 ]
+# FreeRTOSConfig.h includes this architecture-specific header using
+# <freertos/FreeRTOSConfig_arch.h>. Its include root is distinct from the
+# generic FreeRTOS config include directory, so derive it from the actual
+# pinned Xtensa SDK header rather than assuming a component layout.
+_FREERTOS_ARCH_INCLUDE_ROOTS = [
+    path[:-len("/freertos/FreeRTOSConfig_arch.h")]
+    for path in glob(["**/freertos/FreeRTOSConfig_arch.h"])
+]
 
 # Header search paths are supplied by the SDK's pinned response files
 # (esp32s3-libs/flags/includes and esp32s3-libs/flags/c_flags). Do not derive a -I
@@ -41,7 +49,7 @@ cc_library(
     # here. Keep this as one include root rather than expanding thousands of
     # per-header directories into compiler arguments.
     includes = (["esp32s3-libs/include"] + _FREERTOS_INCLUDE_ROOTS +
-                _FREERTOS_CONFIG_INCLUDE_ROOTS),
+                _FREERTOS_CONFIG_INCLUDE_ROOTS + _FREERTOS_ARCH_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
