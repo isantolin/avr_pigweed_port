@@ -110,10 +110,8 @@ int main() {
                                            payload_len.value());
 
       // Send HDLC frame with address 1 and CRC-32 checksum
-      if (pw::hdlc::WriteUIFrame(
-              kTelemetryHdlcAddress, payload_span, serial_stream)
-              .ok()) {
-      }
+      (void)pw::hdlc::WriteUIFrame(
+          kTelemetryHdlcAddress, payload_span, serial_stream);
     }
     // Keep cooperative SystemTimer deadlines serviced while preserving the
     // existing 500 ms telemetry cadence.
