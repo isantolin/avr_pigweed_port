@@ -3,12 +3,11 @@
 #include <Arduino.h>
 
 #include "pw_chrono/system_clock.h"
+#include "pw_chrono_mcu/monotonic_counter.h"
 
 namespace {
 
-uint32_t g_last_millis = 0;
-uint32_t g_epoch_high = 0;
-bool g_initialized = false;
+pw::chrono::mcu::Counter32Extender g_millis_counter;
 
 uint64_t ReadMonotonicMillis() {
   // millis() is a 32-bit SysTick-derived counter. Extend it while preserving
@@ -17,16 +16,7 @@ uint64_t ReadMonotonicMillis() {
   __disable_irq();
 
   const uint32_t current_millis = static_cast<uint32_t>(millis());
-  if (!g_initialized) {
-    g_last_millis = current_millis;
-    g_initialized = true;
-  } else if (current_millis < g_last_millis) {
-    ++g_epoch_high;
-  }
-  g_last_millis = current_millis;
-
-  const uint64_t extended =
-      (static_cast<uint64_t>(g_epoch_high) << 32) | current_millis;
+  const uint64_t extended = g_millis_counter.Update(current_millis);
 
   __set_PRIMASK(previous_primask);
   return extended;
