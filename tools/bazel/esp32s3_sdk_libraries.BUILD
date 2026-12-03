@@ -26,6 +26,19 @@ cc_library(
     hdrs = _SDK_HEADERS,
 )
 
+# GCC consumes these SDK response files during every C/C++ compile. They must
+# be declared as compiler inputs so Bazel stages them into the sandbox; otherwise
+# GCC treats the unresolved @paths as linker inputs and drops the SDK include dirs.
+filegroup(
+    name = "compiler_flag_files",
+    srcs = [
+        "esp32s3/flags/defines",
+        "esp32s3/flags/includes",
+        "esp32s3/flags/c_flags",
+        "esp32s3/flags/cpp_flags",
+    ],
+)
+
 filegroup(
     name = "static_libraries",
     srcs = glob([
