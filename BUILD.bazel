@@ -40,6 +40,13 @@ mcu_cc_toolchain_config(
         "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3/qio_opi/include",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3/flags/cpp_flags",
     ],
+    builtin_include_directories = [
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include/c++/15.2.0",
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include/c++/15.2.0/xtensa-esp-elf",
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include/c++/15.2.0/backward",
+        "external/+http_archive+xtensa_esp_elf_gcc/lib/gcc/xtensa-esp-elf/15.2.0/include",
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include",
+    ],
     link_flags = [
         "-mlongcalls",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3/lib",
