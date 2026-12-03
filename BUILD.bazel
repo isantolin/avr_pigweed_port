@@ -1,5 +1,4 @@
 load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
-load("@xtensa_builtin_include_paths//:paths.bzl", "XTENSA_BUILTIN_INCLUDE_DIRECTORIES")
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -20,6 +19,7 @@ mcu_cc_toolchain_config(
     target_system = "xtensa-esp-elf",
     target_cpu = "xtensa-lx7",
     c_flags = [
+        "-no-canonical-prefixes",
         "-mlongcalls",
         "-ffunction-sections",
         "-fdata-sections",
@@ -31,6 +31,7 @@ mcu_cc_toolchain_config(
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3/flags/c_flags",
     ],
     compile_flags = [
+        "-no-canonical-prefixes",
         "-mlongcalls",
         "-ffunction-sections",
         "-fdata-sections",
@@ -41,7 +42,14 @@ mcu_cc_toolchain_config(
         "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3/qio_opi/include",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3/flags/cpp_flags",
     ],
-    builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
+    # Use stable external-repository paths, not content-addressed cache paths.
+    builtin_include_directories = [
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include/c++/15.2.0",
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include/c++/15.2.0/xtensa-esp-elf",
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include/c++/15.2.0/backward",
+        "external/+http_archive+xtensa_esp_elf_gcc/lib/gcc/xtensa-esp-elf/15.2.0/include",
+        "external/+http_archive+xtensa_esp_elf_gcc/xtensa-esp-elf/include",
+    ],
     link_flags = [
         "-mlongcalls",
         "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3/lib",
