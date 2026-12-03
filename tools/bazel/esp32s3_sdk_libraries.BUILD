@@ -25,8 +25,8 @@ _FREERTOS_INCLUDE_ROOTS = [
     for path in glob(["**/freertos/FreeRTOS.h"])
 ]
 _FREERTOS_CONFIG_INCLUDE_ROOTS = [
-    path[:-len("/FreeRTOSConfig.h")]
-    for path in glob(["**/FreeRTOSConfig.h"])
+    path[:-len("/freertos/FreeRTOSConfig.h")]
+    for path in glob(["**/freertos/FreeRTOSConfig.h"])
 ]
 # FreeRTOSConfig.h includes this architecture-specific header using
 # <freertos/FreeRTOSConfig_arch.h>. Its include root is distinct from the
