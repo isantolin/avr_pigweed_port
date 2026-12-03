@@ -29,8 +29,28 @@ mcu_cc_toolchain_config(
         "%workspace%/external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include",
         "%workspace%/external/+http_archive+arm_none_eabi_gcc/lib/gcc/arm-none-eabi/13.2.1/include-fixed",
     ],
-    c_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-ffreestanding", "-ffunction-sections", "-fdata-sections"],
-    compile_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-std=gnu++20", "-ffreestanding", "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections"],
+    c_flags = [
+        "-mcpu=cortex-m0plus",
+        "-mthumb",
+        "-ffreestanding",
+        "-ffunction-sections",
+        "-fdata-sections",
+        # Preserve Bazel external-repository paths in GCC dependency output.
+        "-no-canonical-prefixes",
+        "-fno-canonical-system-headers",
+    ],
+    compile_flags = [
+        "-mcpu=cortex-m0plus",
+        "-mthumb",
+        "-std=gnu++20",
+        "-ffreestanding",
+        "-fno-exceptions",
+        "-fno-rtti",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "-no-canonical-prefixes",
+        "-fno-canonical-system-headers",
+    ],
     link_flags = ["-mcpu=cortex-m0plus", "-mthumb", "-Wl,--gc-sections"],
 )
 
