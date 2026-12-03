@@ -65,6 +65,15 @@ _FREERTOS_PORTMACRO_INCLUDE_ROOTS = [
     for path in glob(["**/portmacro.h"])
 ]
 
+# ESP-IDF's shared esp_common component publishes register-bit definitions
+# such as esp_bit_defs.h from its own public include tree. Derive that root
+# from the exact pinned SDK payload because Xtensa utility headers include it
+# by basename.
+_ESP_COMMON_INCLUDE_ROOTS = [
+    path[:-len("/esp_bit_defs.h")]
+    for path in glob(["**/esp_common/include/esp_bit_defs.h"])
+]
+
 # ESP-IDF keeps chip-specific SoC capability headers in the SoC component's
 # public include tree (for ESP32-S3: soc/esp32s3/include/soc/soc_caps.h).
 # Derive the include root from the exact pinned SDK payload, rather than
@@ -90,7 +99,7 @@ cc_library(
                 _XTENSA_CONFIG_INCLUDE_ROOTS + _XTENSA_CORE_INCLUDE_ROOTS +
                 _FREERTOS_PORTMACRO_INCLUDE_ROOTS +
                 _ESP_HW_SUPPORT_SPINLOCK_INCLUDE_ROOTS +
-                _SOC_CAPS_INCLUDE_ROOTS),
+                _SOC_CAPS_INCLUDE_ROOTS + _ESP_COMMON_INCLUDE_ROOTS),
 )
 
 # GCC consumes these SDK response files during every C/C++ compile. They must
