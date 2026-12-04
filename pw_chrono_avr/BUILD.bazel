@@ -45,7 +45,7 @@ filegroup(
     name = "chrono_host_sources",
     srcs = [
         "src/system_clock_avr.cpp",
-        "//pw_chrono_mcu:system_timer.cpp",
+        "//pw_chrono_mcu:src/system_timer.cpp",
     ],
 )
 
