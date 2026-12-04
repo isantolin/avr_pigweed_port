@@ -16,8 +16,11 @@ exports_files([
 cc_library(
     name = "pw_assert_nano_esp32",
     srcs = ["pw_assert_nano_esp32.cc"],
-    hdrs = ["pw_assert_nano_esp32.h"],
-    strip_include_prefix = ".",
+    hdrs = [
+        "pw_assert_nano_esp32.h",
+        "public_overrides/pw_assert_backend/assert_backend.h",
+    ],
+    includes = [".", "public_overrides"],
 )
 
 py_binary(
