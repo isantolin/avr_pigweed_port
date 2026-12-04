@@ -286,7 +286,7 @@ def validate(output):
         "src/pw_transfer/transfer.raw_rpc.pb.h",
         "src/pw_transfer/cooperative_handler_registration.h",
         "src/pw_stream_avr/arduino_stream.h", "src/pw_chrono_cooperative/system_timer.h",
-        "src/pw_chrono_backend/system_clock_config.h", "src/system_clock_arduino.cpp",
+        "src/pw_chrono_backend/system_clock_config.h",
         "src/pw_sync_backend/mutex_native.h", "src/assert_avr.cpp", "src/atomic_avr.cpp",
         "src/pw_metric/metric.h", "src/pw_metric/global.h",
         "src/pw_metric/metric_service_pwpb.h",
