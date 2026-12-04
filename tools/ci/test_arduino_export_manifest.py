@@ -48,6 +48,8 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             native_header.write_text("#pragma once\n", encoding="utf-8")
             inline_header = root / "system_timer_inline.h"
             inline_header.write_text("#pragma once\n", encoding="utf-8")
+            clock_config_header = root / "system_clock_config.h"
+            clock_config_header.write_text("#define CLOCK_PERIOD_MS 1\n", encoding="utf-8")
             entries = [
                 {
                     "path": str(metadata),
@@ -89,6 +91,14 @@ class ExternalBzlmodExportTest(unittest.TestCase):
                     "basename": "system_timer_inline.h",
                     "export": False,
                 },
+                {
+                    "path": str(clock_config_header),
+                    "short_path": "../avr_pigweed_port+/pw_chrono_mcu/public_overrides/pw_chrono_backend/system_clock_config.h",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "pw_chrono_mcu",
+                    "basename": "system_clock_config.h",
+                    "export": False,
+                },
             ]
             output = root / "out"
 
@@ -109,6 +119,10 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             self.assertEqual(
                 (output / "PigweedAVR/src/pw_chrono_backend/system_timer_inline.h").read_text(encoding="utf-8"),
                 "#pragma once\n",
+            )
+            self.assertEqual(
+                (output / "PigweedAVR/src/pw_chrono_backend/system_clock_config.h").read_text(encoding="utf-8"),
+                "#define CLOCK_PERIOD_MS 1\n",
             )
 
     def test_backend_sources_are_exported_from_external_bzlmod_workspace(self):
