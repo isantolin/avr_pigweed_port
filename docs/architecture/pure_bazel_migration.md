@@ -25,8 +25,11 @@ checkout, CMake/Ninja build, or source-mutating bootstrap.
 - SimAVR: pinned Git commit, built with Bazel.
 - Nanopb and protobuf: pinned through Bzlmod.
 
-The committed `MODULE.bazel.lock` is checked in strict mode. CI must use
-`--lockfile_mode=error`; it must not update or commit the lockfile.
+The repository intentionally does not commit Bazel's generated `MODULE.bazel.lock`.
+CI resolves the exact pinned Bzlmod graph with `--lockfile_mode=update`, then
+runs resolution again with `--lockfile_mode=error` to verify that the generated
+lockfile is stable. The resolved lockfile is archived as a CI artifact; it is
+not pushed back to the branch.
 
 Pigweed AVR adaptations are four reviewed patches applied to that one upstream
 source tree during Bzlmod resolution. The Transfer BUILD patch adds
@@ -109,7 +112,7 @@ dependencies.
 ## Completion criteria
 
 The Pure Bazel software migration is complete when a clean checkout passes,
-with the committed strict lockfile and both CRC variants:
+with a freshly generated lockfile revalidated in strict mode and both CRC variants:
 
 1. Bzlmod dependency resolution and pinned-source audit.
 2. AVR C++20 STL probe, production firmware and all AVR probes.

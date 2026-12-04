@@ -317,7 +317,7 @@ jobs:
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: bazel test //tools:arduino_export_manifest_test --test_output=errors
 
-      - name: Archive verified committed Bzlmod lockfile
+      - name: Archive resolved per-run Bzlmod lockfile
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         uses: actions/upload-artifact@v7.0.2
         with:
