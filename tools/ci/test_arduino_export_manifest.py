@@ -44,6 +44,10 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             header.write_text("#pragma once\n", encoding="utf-8")
             source = root / "system_timer.cpp"
             source.write_text("void timer_backend() {}\n", encoding="utf-8")
+            native_header = root / "system_timer_native.h"
+            native_header.write_text("#pragma once\n", encoding="utf-8")
+            inline_header = root / "system_timer_inline.h"
+            inline_header.write_text("#pragma once\n", encoding="utf-8")
             entries = [
                 {
                     "path": str(metadata),
@@ -69,6 +73,22 @@ class ExternalBzlmodExportTest(unittest.TestCase):
                     "basename": "system_timer.cpp",
                     "export": False,
                 },
+                {
+                    "path": str(native_header),
+                    "short_path": "../avr_pigweed_port+/pw_chrono_mcu/public_overrides_timer/pw_chrono_backend/system_timer_native.h",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "pw_chrono_mcu",
+                    "basename": "system_timer_native.h",
+                    "export": False,
+                },
+                {
+                    "path": str(inline_header),
+                    "short_path": "../avr_pigweed_port+/pw_chrono_mcu/public_overrides_timer/pw_chrono_backend/system_timer_inline.h",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "pw_chrono_mcu",
+                    "basename": "system_timer_inline.h",
+                    "export": False,
+                },
             ]
             output = root / "out"
 
@@ -81,6 +101,14 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             self.assertEqual(
                 (output / "PigweedAVR/src/system_timer.cpp").read_text(encoding="utf-8"),
                 "void timer_backend() {}\n",
+            )
+            self.assertEqual(
+                (output / "PigweedAVR/src/pw_chrono_backend/system_timer_native.h").read_text(encoding="utf-8"),
+                "#pragma once\n",
+            )
+            self.assertEqual(
+                (output / "PigweedAVR/src/pw_chrono_backend/system_timer_inline.h").read_text(encoding="utf-8"),
+                "#pragma once\n",
             )
 
     def test_backend_sources_are_exported_from_external_bzlmod_workspace(self):
