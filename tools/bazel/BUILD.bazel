@@ -1,3 +1,4 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 
 package(default_visibility = ["//visibility:public"])
@@ -11,6 +12,18 @@ exports_files([
     "pw_assert_nano_esp32.cc",
     "validate_esp32s3_image_size.py",
 ])
+
+
+cc_library(
+    name = "pw_assert_nano_esp32",
+    srcs = ["pw_assert_nano_esp32.cc"],
+    hdrs = [
+        "pw_assert_nano_esp32.h",
+        "public_overrides/pw_assert_backend/assert_backend.h",
+        "public_overrides/pw_assert_backend/check_backend.h",
+    ],
+    includes = [".", "public_overrides"],
+)
 
 py_binary(
     name = "validate_esp32s3_image_size",
