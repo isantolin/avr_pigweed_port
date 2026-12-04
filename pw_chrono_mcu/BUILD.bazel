@@ -25,6 +25,15 @@ cc_library(
 )
 
 cc_library(
+    name = "pw_chrono_mcu_system_clock_arduino",
+    srcs = ["src/system_clock_arduino.cpp"],
+    deps = [
+        ":system_clock_config_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+)
+
+cc_library(
     name = "pw_chrono_cooperative_timer_headers",
     hdrs = _TIMER_HEADERS,
     includes = _TIMER_INCLUDES,
