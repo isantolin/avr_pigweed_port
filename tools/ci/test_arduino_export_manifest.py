@@ -50,6 +50,8 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             inline_header.write_text("#pragma once\n", encoding="utf-8")
             clock_config_header = root / "system_clock_config.h"
             clock_config_header.write_text("#define CLOCK_PERIOD_MS 1\n", encoding="utf-8")
+            arduino_clock_source = root / "system_clock_arduino.cpp"
+            arduino_clock_source.write_text("int64_t GetSystemClockTickCount() { return 0; }\n", encoding="utf-8")
             entries = [
                 {
                     "path": str(metadata),
@@ -99,6 +101,14 @@ class ExternalBzlmodExportTest(unittest.TestCase):
                     "basename": "system_clock_config.h",
                     "export": False,
                 },
+                {
+                    "path": str(arduino_clock_source),
+                    "short_path": "../avr_pigweed_port+/pw_chrono_mcu/src/system_clock_arduino.cpp",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "pw_chrono_mcu",
+                    "basename": "system_clock_arduino.cpp",
+                    "export": False,
+                },
             ]
             output = root / "out"
 
@@ -123,6 +133,10 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             self.assertEqual(
                 (output / "PigweedAVR/src/pw_chrono_backend/system_clock_config.h").read_text(encoding="utf-8"),
                 "#define CLOCK_PERIOD_MS 1\n",
+            )
+            self.assertEqual(
+                (output / "PigweedAVR/src/system_clock_arduino.cpp").read_text(encoding="utf-8"),
+                "int64_t GetSystemClockTickCount() { return 0; }\n",
             )
 
     def test_backend_sources_are_exported_from_external_bzlmod_workspace(self):
