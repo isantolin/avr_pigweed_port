@@ -3,14 +3,28 @@ module(
     version = "0.1.0",
 )
 
+bazel_dep(name = "pigweed", version = "0.0.1")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 bazel_dep(name = "rules_python", version = "2.4.6")
 bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")
 bazel_dep(name = "avr_libstdcpp", version = "0.1.0")
+bazel_dep(name = "nanopb", version = "0.4.9")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "protobuf", version = "36.2", repo_name = "com_google_protobuf")
-bazel_dep(name = "nanopb", version = "0.4.9")
 bazel_dep(name = "elfutils", version = "0.195")
+
+# Hermetic Python runtime and pinned Espressif image-generation tooling.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.defaults(python_version = "3.12")
+python.toolchain(python_version = "3.12")
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "esptool_deps",
+    python_version = "3.12",
+    requirements_lock = "//tools/bazel:requirements_esptool.txt",
+)
+use_repo(pip, "esptool_deps")
 
 git_override(
     module_name = "nanopb",
@@ -18,9 +32,15 @@ git_override(
     commit = "93550bb52a6216a7396d0a168a42b3a88223d811",
 )
 
-# Pigweed remains a real Bzlmod module so its transitive repository mapping
-# is resolved by Bazel. The port owns the patches at this sole dependency.
-bazel_dep(name = "pigweed", version = "0.0.1")
+# Host toolchain required by the upstream-Pigweed integration tests in this module.
+register_toolchains(
+    "@pigweed//pw_toolchain/host_clang:host_cc_toolchain_linux",
+    dev_dependency = True,
+)
+
+# Resolve one immutable upstream Pigweed tree through Bzlmod. All AVR
+# adaptations are reviewed patches applied to this repository during resolution;
+# no pre-patched submodule or second Pigweed checkout participates in the build.
 git_override(
     module_name = "pigweed",
     remote = "https://pigweed.googlesource.com/pigweed/pigweed.git",
@@ -30,15 +50,10 @@ git_override(
         "//patches:0001-avr-pw-transfer-and-protobuf.patch",
         "//patches:0002-avr-bzlmod-repository-mapping.patch",
         "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
+        "//patches:0003c-cooperative-transfer-registration.patch",
         "//patches:0004-avr-pw-string-vsnprintf.patch",
     ],
     patch_strip = 1,
-)
-
-# Host toolchain required by the upstream-Pigweed integration tests in this module.
-register_toolchains(
-    "@pigweed//pw_toolchain/host_clang:host_cc_toolchain_linux",
-    dev_dependency = True,
 )
 
 # Expose the pinned AVR libstdc++ as a Bzlmod dependency to Pigweed itself.
@@ -69,25 +84,17 @@ git_repository = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:git.bzl",
     "git_repository",
 )
-
-# Pin Arduino CLI and ArduinoCore-avr as declared Bazel repositories.
 http_archive = use_repo_rule(
     "@bazel_tools//tools/build_defs/repo:http.bzl",
     "http_archive",
 )
-http_archive(
-    name = "arduino_cli",
-    urls = [
-        "https://github.com/arduino/arduino-cli/releases/download/v1.6.0/arduino-cli_1.6.0_Linux_64bit.tar.gz",
-    ],
-    sha256 = "321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250",
-    build_file = "//tools/bazel:arduino_cli.BUILD",
+new_local_repository = use_repo_rule(
+    "@bazel_tools//tools/build_defs/repo:local.bzl",
+    "new_local_repository",
 )
-git_repository(
-    name = "arduino_avr_core",
-    remote = "https://github.com/arduino/ArduinoCore-avr.git",
-    commit = "86df345b3cf46754a5db38fb983ec2808ce31303",
-    build_file = "//tools/bazel:arduino_avr_core.BUILD",
+xtensa_include_paths = use_repo_rule(
+    "//tools/bazel:xtensa_include_paths.bzl",
+    "xtensa_include_paths",
 )
 
 git_repository(
@@ -99,3 +106,56 @@ git_repository(
     build_file = "//tools/bazel:simavr.BUILD",
 )
 
+
+# CI provisions this compiler in the workspace before Bazel starts.
+# Do not resolve the Xtensa archive through Bazel's content-addressed cache:
+# GCC's discovered header paths must point to this stable workspace location.
+new_local_repository(
+    name = "xtensa_esp_elf_gcc",
+    path = ".toolchains/xtensa-esp-elf",
+    build_file = "//tools/bazel:xtensa_esp_elf_toolchain.BUILD",
+)
+xtensa_include_paths(
+    name = "xtensa_builtin_include_paths",
+    cxx_header = "@xtensa_esp_elf_gcc//:xtensa-esp-elf/include/c++/16.2.0/array",
+    gcc_header = "@xtensa_esp_elf_gcc//:lib/gcc/xtensa-esp-elf/16.2.0/include/stdarg.h",
+    sys_header = "@xtensa_esp_elf_gcc//:xtensa-esp-elf/include/stdint.h",
+    compiler = "@xtensa_esp_elf_gcc//:bin/xtensa-esp-elf-g++",
+)
+
+# Arduino's hardware-independent API is a separately pinned upstream source
+# consumed by the ESP32 core. The core repository does not vendor this
+# directory in its Git tree.
+git_repository(
+    name = "arduino_core_api",
+    remote = "https://github.com/arduino/ArduinoCore-API.git",
+    commit = "0f4e57ea193a00163ae59f0f0ff478feae7eb5db",
+    build_file = "//tools/bazel:arduino_core_api.BUILD",
+)
+
+# Pin the exact Arduino board-core source revisions used by Bridge targets.
+# These are source inputs only; the ESP32 core's separately managed ESP-IDF
+# SDK/toolchain payload is not silently treated as present in this repository.
+git_repository(
+    name = "arduino_esp32_core",
+    remote = "https://github.com/espressif/arduino-esp32.git",
+    commit = "bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c",
+    patches = ["//patches:0005-arduino-esp32-print-va-list.patch"],
+    patch_args = ["-p1"],
+    build_file = "//tools/bazel:arduino_esp32_core.BUILD",
+)
+
+# ESP32-S3 IDF 6.1.1 prebuilt SDK libraries shipped for Arduino-ESP32 4.0.0.
+# This is the matching chip-specific SDK payload; do not substitute another
+# ESP32 family archive or a toolchain from a different release line.
+http_archive(
+    name = "esp32s3_sdk_libraries",
+    urls = [
+        "https://github.com/espressif/arduino-esp32/releases/download/4.0.0/esp32s3-libs-4.0.0.zip",
+    ],
+    sha256 = "a7b8bc581b75af1f671d9327f682357da9d8c728374fd296c41fd2e55236d0be",
+    build_file = "//tools/bazel:esp32s3_sdk_libraries.BUILD",
+)
+
+# Platform-selected C/C++ cross toolchains for the supported 32-bit MCUs.
+register_toolchains("//:esp32s3_cc_toolchain_registration")

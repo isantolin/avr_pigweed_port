@@ -1,5 +1,6 @@
 // File: pw_chrono_avr/src/system_clock_avr.cpp
 #include "pw_chrono_avr/system_clock_avr.h"
+#include "pw_chrono_mcu/monotonic_counter.h"
 
 #include <stdint.h>
 
@@ -27,9 +28,7 @@ volatile uint32_t g_system_clock_epoch_high = 0;
 #endif
 
 #if defined(ARDUINO)
-uint32_t g_last_arduino_millis = 0;
-uint32_t g_arduino_epoch_high = 0;
-bool g_arduino_clock_initialized = false;
+pw::chrono::mcu::Counter32Extender g_arduino_millis_counter;
 #if defined(PW_CHRONO_AVR_TEST)
 volatile uint64_t g_arduino_clock_offset_ms = 0;
 #endif
@@ -87,15 +86,8 @@ uint64_t pw_chrono_avr_GetMillis64(void) {
 #if defined(ARDUINO)
   PW_CHRONO_AVR_ATOMIC_BLOCK {
     const uint32_t raw_millis = static_cast<uint32_t>(millis());
-    if (!g_arduino_clock_initialized) {
-      g_last_arduino_millis = raw_millis;
-      g_arduino_clock_initialized = true;
-    } else if (raw_millis < g_last_arduino_millis) {
-      // Extend Arduino's 32-bit millis() counter across its ~49.7-day wrap.
-      ++g_arduino_epoch_high;
-    }
-    g_last_arduino_millis = raw_millis;
-    current_ms = ((static_cast<uint64_t>(g_arduino_epoch_high) << 32) | raw_millis)
+    // Extend the sampled 32-bit Arduino millis() counter across rollover.
+    current_ms = g_arduino_millis_counter.Update(raw_millis)
 #if defined(PW_CHRONO_AVR_TEST)
                   + g_arduino_clock_offset_ms
 #endif

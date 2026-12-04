@@ -1,0 +1,68 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+_CLOCK_HEADERS = glob([
+    "public/**/*.h",
+    "public_overrides/pw_chrono_backend/system_clock_config.h",
+])
+_CLOCK_INCLUDES = ["public", "public_overrides"]
+_TIMER_HEADERS = glob([
+    "public/**/*.h",
+    "public_overrides_timer/**/*.h",
+])
+_TIMER_INCLUDES = ["public", "public_overrides_timer"]
+
+cc_library(
+    name = "monotonic_counter_headers",
+    hdrs = ["public/pw_chrono_mcu/monotonic_counter.h"],
+    includes = ["public"],
+)
+
+cc_library(
+    name = "pw_chrono_cooperative_timer_headers",
+    hdrs = _TIMER_HEADERS,
+    includes = _TIMER_INCLUDES,
+    deps = [
+        "@pigweed//pw_chrono:system_clock.facade",
+        "@pigweed//pw_chrono:system_timer.facade",
+        "@pigweed//pw_function",
+    ],
+)
+
+cc_library(
+    name = "pw_chrono_cooperative_system_timer",
+    srcs = ["src/system_timer.cpp"],
+    deps = [
+        ":pw_chrono_cooperative_timer_headers",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+    ],
+)
+
+
+cc_library(
+    name = "pw_chrono_cooperative_system_timer_esp32s3",
+    srcs = ["src/system_timer.cpp"],
+    defines = ["ARDUINO_ARCH_ESP32"],
+    deps = [
+        ":pw_chrono_cooperative_timer_headers",
+        ":pw_chrono_esp32s3_system_clock",
+        "//:esp32s3_sdkconfig",
+        "@esp32s3_sdk_libraries//:sdk_headers",
+    ],
+    target_compatible_with = ["//platforms:esp32s3"],
+)
+
+cc_library(
+    name = "pw_chrono_esp32s3_system_clock",
+    srcs = ["src/system_clock_esp32.cpp"],
+    hdrs = _CLOCK_HEADERS,
+    includes = _CLOCK_INCLUDES,
+    deps = [
+        "//:esp32s3_sdkconfig",
+        "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@esp32s3_sdk_libraries//:sdk_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+    target_compatible_with = ["//platforms:esp32s3"],
+)

@@ -1,5 +1,6 @@
 // File: src/main.cpp
 #include <avr/io.h>
+#include <avr/interrupt.h>
 #include <util/delay.h>
 
 #include <algorithm>
@@ -9,6 +10,10 @@
 
 #include "avr_uart_stream.h"
 #include "pw_bytes/span.h"
+#include "pw_chrono/system_clock.h"
+#include "pw_chrono/system_timer.h"
+#include "pw_chrono_avr/system_clock_avr.h"
+#include "pw_chrono_cooperative/system_timer.h"
 #include "pw_hdlc/encoder.h"
 #include "pw_result/result.h"
 #include "pw_span/span.h"
@@ -20,6 +25,13 @@ namespace {
 
 constexpr std::uint8_t kTelemetryHdlcAddress = 1;
 constexpr std::size_t kMaxTelemetryPayloadBytes = 16;
+
+pw::chrono::SystemTimer* g_heartbeat_timer = nullptr;
+
+void OnHeartbeatExpiry(pw::chrono::SystemClock::time_point) {
+  PORTB ^= (1 << PORTB7);
+  g_heartbeat_timer->InvokeAfter(pw::chrono::SystemClock::duration(500));
+}
 
 void InitAdc() {
   // AVcc reference (5V) and default ADC0 channel selected
@@ -78,6 +90,12 @@ int main() {
   // Configure pin PB7 (built-in LED on Arduino Mega 2560 / ATmega2560) as output
   DDRB |= (1 << DDB7);
   InitAdc();
+  pw_chrono_avr_InitTimer0();
+  sei();
+
+  static pw::chrono::SystemTimer heartbeat_timer(&OnHeartbeatExpiry);
+  g_heartbeat_timer = &heartbeat_timer;
+  heartbeat_timer.InvokeAfter(pw::chrono::SystemClock::duration(500));
 
   avr_port::AvrUartStream serial_stream(115200);
   std::array<std::byte, kMaxTelemetryPayloadBytes> packet_payload{};
@@ -92,13 +110,15 @@ int main() {
                                            payload_len.value());
 
       // Send HDLC frame with address 1 and CRC-32 checksum
-      if (pw::hdlc::WriteUIFrame(
-              kTelemetryHdlcAddress, payload_span, serial_stream)
-              .ok()) {
-        PORTB ^= (1 << PORTB7);  // Toggle LED on successful transmission
-      }
+      (void)pw::hdlc::WriteUIFrame(
+          kTelemetryHdlcAddress, payload_span, serial_stream);
     }
-    _delay_ms(500);
+    // Keep cooperative SystemTimer deadlines serviced while preserving the
+    // existing 500 ms telemetry cadence.
+    for (uint16_t elapsed_ms = 0U; elapsed_ms < 500U; ++elapsed_ms) {
+      (void)pw::chrono::cooperative::PollSystemTimers();
+      _delay_ms(1);
+    }
   }
 
   return 0;

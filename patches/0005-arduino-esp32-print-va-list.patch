@@ -1,0 +1,12 @@
+diff --git a/cores/esp32/Print.h b/cores/esp32/Print.h
+index 0000000..0000000 100644
+--- a/cores/esp32/Print.h
++++ b/cores/esp32/Print.h
+@@ -23,6 +23,7 @@
+ #ifndef Print_h
+ #define Print_h
+ 
++#include <stdarg.h>
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stddef.h>

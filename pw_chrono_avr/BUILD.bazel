@@ -2,36 +2,24 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_AVR_HEADERS = glob([
-    "public/**/*.h",
-    "public_overrides/**/*.h",
-])
-
 _AVR_INCLUDE_DIRS = [
     "public",
     "public_overrides",
 ]
 
-# Host and firmware consumers use the same cooperative timer implementation.
-cc_library(
-    name = "pw_chrono_avr_system_timer",
-    srcs = ["src/system_timer.cpp"],
-    hdrs = _AVR_HEADERS,
-    includes = _AVR_INCLUDE_DIRS,
-    deps = [
-        "@pigweed//pw_chrono:system_clock.facade",
-        "@pigweed//pw_chrono:system_timer.facade",
-        "@pigweed//pw_function",
-    ],
-)
+_AVR_CLOCK_HEADERS = glob([
+    "public/**/*.h",
+    "public_overrides/pw_chrono_backend/system_clock_config.h",
+])
 
 # Hardware clock source for AVR firmware builds.
 cc_library(
     name = "pw_chrono_avr_system_clock",
     srcs = ["src/system_clock_avr.cpp"],
-    hdrs = _AVR_HEADERS,
+    hdrs = _AVR_CLOCK_HEADERS,
     includes = _AVR_INCLUDE_DIRS,
     deps = [
+        "//pw_chrono_mcu:monotonic_counter_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
@@ -42,10 +30,11 @@ cc_library(
 cc_library(
     name = "pw_chrono_avr_system_clock_test",
     srcs = ["src/system_clock_avr.cpp"],
-    hdrs = _AVR_HEADERS,
+    hdrs = _AVR_CLOCK_HEADERS,
     includes = _AVR_INCLUDE_DIRS,
     defines = ["PW_CHRONO_AVR_TEST"],
     deps = [
+        "//pw_chrono_mcu:monotonic_counter_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
@@ -56,17 +45,16 @@ filegroup(
     name = "chrono_host_sources",
     srcs = [
         "src/system_clock_avr.cpp",
-        "src/system_timer.cpp",
+        "//pw_chrono_mcu:src/system_timer.cpp",
     ],
 )
 
 cc_library(
     name = "chrono_host_headers",
-    hdrs = _AVR_HEADERS,
+    hdrs = _AVR_CLOCK_HEADERS,
     includes = _AVR_INCLUDE_DIRS,
     deps = [
         "@pigweed//pw_chrono:system_clock.facade",
-        "@pigweed//pw_chrono:system_timer.facade",
-        "@pigweed//pw_function",
+        "//pw_chrono_mcu:pw_chrono_cooperative_timer_headers",
     ],
 )

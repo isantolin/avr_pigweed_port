@@ -276,7 +276,7 @@ def validate(output):
     root = output / "PigweedAVR"
     src = root / "src"
     required = (
-        "library.properties", "src/PigweedAVR.h", "src/arduino_stream.h",
+        "library.properties", "src/PigweedAVR.h",
         "src/avr_uart_stream.h", "src/cxx_abi_stubs.cpp",
         "src/pw_rpc/internal/packet.pwpb.h", "src/pw_rpc/server.h",
         "src/pw_rpc/client.h", "src/pw_rpc_client.cpp", "src/pw_rpc_client_call.cpp",

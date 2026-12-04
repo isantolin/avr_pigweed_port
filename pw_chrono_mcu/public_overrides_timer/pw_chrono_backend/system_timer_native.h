@@ -1,6 +1,8 @@
 // Copyright 2026
-// AVR cooperative backend for the upstream Pigweed SystemTimer facade.
+// Shared cooperative backend for the upstream Pigweed SystemTimer facade.
 #pragma once
+
+#include <stdint.h>
 
 #include "pw_chrono/system_clock.h"
 #include "pw_function/function.h"

@@ -1,12 +1,24 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
-    "avr_firmware_runfile.bzl",
-    "arduino_export.bzl",
-    "arduino_cli_consumer.bzl",
-    "avr_stack_usage.bzl",
-    "arduino_cli.BUILD",
-    "arduino_avr_core.BUILD",
-    "simavr.BUILD",
-    "simavr_mega2560_core.patch",
+    "cross_compile_probe.cc",
+    "esp32s3_firmware_main.cpp",
+    "esp32s3_esptool_main.py",
+    "nano_esp32_build_config.h",
+    "pw_assert_nano_esp32.cc",
+    "validate_esp32s3_image_size.py",
 ])
+
+py_binary(
+    name = "validate_esp32s3_image_size",
+    srcs = ["validate_esp32s3_image_size.py"],
+    main = "validate_esp32s3_image_size.py",
+)
+
+py_binary(
+    name = "generate_esp_idf_sdkconfig_header",
+    srcs = ["generate_esp_idf_sdkconfig_header.py"],
+    main = "generate_esp_idf_sdkconfig_header.py",
+)

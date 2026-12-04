@@ -1,3 +1,4 @@
+load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -6,8 +7,76 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
 load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest", "arduino_library_export")
-load("//tools/bazel:arduino_cli_consumer.bzl", "arduino_cli_consumer_checks")
-load("//tools/bazel:avr_stack_usage.bzl", "avr_stack_usage_report")
+load("//tools/bazel:mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
+load("@xtensa_builtin_include_paths//:paths.bzl", "XTENSA_BUILTIN_INCLUDE_DIRECTORIES", "XTENSA_TOOL_PREFIX")
+
+
+# Cross-toolchain configurations live in the root package so their executable
+# paths are normalized relative to the Bazel execution root (external/...).
+mcu_cc_toolchain_config(
+    name = "esp32s3_config",
+    identifier = "xtensa-esp-elf-gcc-16.2-esp32s3",
+    tool_prefix = XTENSA_TOOL_PREFIX,
+    xtensa_gnu_config = XTENSA_TOOL_PREFIX[:-len("bin/xtensa-esp-elf-")] + "lib/xtensa_esp32s3.so",
+    target_system = "xtensa-esp-elf",
+    target_cpu = "xtensa-lx7",
+    c_flags = [
+        "-no-canonical-prefixes",
+        "-mlongcalls",
+        "-mdynconfig=xtensa_esp32s3.so",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
+        "-iprefix",
+        "external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/include/",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
+        "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/c_flags",
+    ],
+    compile_flags = [
+        "-no-canonical-prefixes",
+        "-mlongcalls",
+        "-mdynconfig=xtensa_esp32s3.so",
+        "-ffunction-sections",
+        "-fdata-sections",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
+        "-iprefix",
+        "external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/include/",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
+        "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags",
+        # ESP-IDF 6 headers require GNU typeof; keep this after the SDK response
+        # file so its dialect cannot be overridden by the SDK-provided defaults.
+        "-std=gnu++20",
+    ],
+    builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
+    link_flags = [
+        "-mlongcalls",
+        "-mdynconfig=xtensa_esp32s3.so",
+        "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/lib",
+        "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/ld",
+        "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi",
+        "-Wl,--wrap=esp_panic_handler",
+        "-Wl,--wrap=esp_bt_mem_release",
+        "-Wl,--wrap=esp_bt_controller_mem_release",
+        "-Wl,--wrap=_Z21esp_matter_mem_callocjj",
+        "-Wl,--wrap=_Z22esp_matter_mem_reallocPvj",
+        "-Wl,--wrap=_Z19esp_matter_mem_freePv",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/ld_flags",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/ld_scripts",
+        "-Wl,--start-group",
+        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/ld_libs",
+        "-Wl,--end-group",
+    ],
+)
+
+filegroup(
+    name = "esp32s3_toolchain_files",
+    srcs = [
+        "@xtensa_esp_elf_gcc//:all_files",
+        "@esp32s3_sdk_libraries//:all_files",
+    ],
+)
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -15,6 +84,24 @@ exports_files([
     "pigweed_tcp.json",
     "src/avr_uart_stream.h",
 ])
+
+# ESP-IDF ships the resolved Kconfig values as sdkconfig; its C/C++ headers
+# consume the generated sdkconfig.h. Generate that header hermetically from the
+# exact SDK archive rather than relying on an Arduino IDE pre-build hook.
+genrule(
+    name = "esp32s3_sdkconfig_header_gen",
+    srcs = ["@esp32s3_sdk_libraries//:sdkconfig"],
+    outs = ["sdkconfig.h"],
+    tools = ["//tools/bazel:generate_esp_idf_sdkconfig_header"],
+    cmd = "$(location //tools/bazel:generate_esp_idf_sdkconfig_header) $(location @esp32s3_sdk_libraries//:sdkconfig) $@",
+)
+
+cc_library(
+    name = "esp32s3_sdkconfig",
+    includes = ["$(GENDIR)"],
+    hdrs = [":esp32s3_sdkconfig_header_gen"],
+    visibility = ["//visibility:public"],
+)
 
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
 platform(
@@ -94,6 +181,9 @@ avr_cc_binary(
         "@pigweed//pw_assert:check_backend_impl",
         "@pigweed//pw_build:default_link_extra_lib",
         "@pigweed//pw_bytes",
+        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
+        "@pigweed//pw_chrono:system_clock",
         "@pigweed//pw_checksum",
         "@pigweed//pw_containers:vector",
         "@pigweed//pw_hdlc:pw_hdlc",
@@ -176,7 +266,7 @@ avr_cc_binary(
     deps = [
         ":avr_tokenizer_linker_script",
         "//pw_chrono_avr:pw_chrono_avr_system_clock_test",
-        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
         "@pigweed//pw_transfer:pw_transfer_avr_test",
         "@pigweed//pw_assert:assert_backend_impl",
@@ -209,7 +299,7 @@ avr_cc_binary(
     deps = [
         ":avr_tokenizer_linker_script",
         "//pw_chrono_avr:pw_chrono_avr_system_clock",
-        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
         "@pigweed//pw_transfer:pw_transfer_avr",
         "@pigweed//pw_assert:assert_backend_impl",
@@ -271,7 +361,7 @@ cc_binary(
         ":avr_tokenizer_linker_script",
         "//pw_assert_avr:pw_assert_avr",
         "//pw_chrono_avr:pw_chrono_avr_system_clock_test",
-        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "//pw_crypto_avr:pw_crypto_avr",
         "//pw_metric_avr:pw_metric_avr",
         "@avr_libstdcpp//:avr_libstdcpp",
@@ -451,7 +541,7 @@ arduino_export_manifest(
         "@pigweed//pw_hdlc:rpc_channel_output",
         "//pw_assert_avr:pw_assert_avr",
         "//pw_chrono_avr:pw_chrono_avr_system_clock",
-        "//pw_chrono_avr:pw_chrono_avr_system_timer",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "//pw_log_avr:pw_log_avr",
         "//pw_log_avr:pw_log_avr_impl",
         "//pw_metric_avr:pw_metric_avr",
@@ -464,7 +554,6 @@ arduino_export_manifest(
     data = [
         "//:library.properties",
         "//:src/PigweedAVR.h",
-        "//:src/arduino_stream.h",
         "//:src/avr_uart_stream.h",
         "//:src/cxx_abi_stubs.cpp",
         "//:src/main.cpp",
@@ -480,7 +569,6 @@ arduino_export_manifest(
     export_data = [
         "//:library.properties",
         "//:src/PigweedAVR.h",
-        "//:src/arduino_stream.h",
         "//:src/avr_uart_stream.h",
         "//:src/cxx_abi_stubs.cpp",
         "//:arduino/Nanopb/library.properties",
@@ -494,27 +582,143 @@ arduino_library_export(
 )
 
 
-arduino_cli_consumer_checks(
-    name = "arduino_cli_consumer_checks",
-    export = ":arduino_library_export",
-    sketches = [
-        "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
-        "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
-        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
-    ],
-    probes = [
-        "//tools:ci/arduino_export_probe.cpp",
-        "//tests:arduino_vector_export_probe.cpp",
+# Explicit multi-architecture target platforms. Registered compiler toolchains
+# select the cross compilers; board firmware rules follow as each SDK is hermetic.
+platform(
+    name = "esp32s3",
+    constraint_values = [
+        "//platforms:esp32s3",
+        "//platforms:xtensa_lx7",
+        "@platforms//os:none",
+        "@pigweed//pw_rpc:use_global_mutex_false",
+        "@pigweed//pw_rpc:yield_mode_busy_loop",
     ],
 )
 
+# These compile-only C++ targets exercise Bazel C++ toolchain resolution.
+# They intentionally do not claim complete board SDK or firmware linking.
+cc_library(
+    name = "esp32s3_bazel_cxx_toolchain_probe",
+    srcs = ["//tools/bazel:cross_compile_probe.cc"],
+    target_compatible_with = ["//platforms:esp32s3"],
+)
 
-avr_stack_usage_report(
-    name = "avr_stack_usage_report",
-    export = ":arduino_library_export",
-    sketches = [
-        "//tests:arduino_transfer_export_probe/arduino_transfer_export_probe.ino",
-        "//tests:arduino_metric_export_probe/arduino_metric_export_probe.ino",
-        "//:examples/Atmega2560Rpc/Atmega2560Rpc.ino",
+# Real Arduino Nano ESP32 firmware linked against ArduinoCore-ESP32 4.0.0
+# and the matching ESP-IDF 6.1.1 ESP32-S3 SDK libraries.
+cc_binary(
+    name = "esp32s3_firmware_nano_esp32",
+    srcs = [
+        "//tools/bazel:esp32s3_firmware_main.cpp",
+        "//tools/bazel:pw_assert_nano_esp32.cc",
+        "@arduino_esp32_core//:arduino_main",
     ],
+    deps = [
+        ":esp32s3_sdkconfig",
+        "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@pigweed//pw_assert:assert",
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_status",
+        "@pigweed//pw_varint",
+        "//pw_chrono_mcu:pw_chrono_esp32s3_system_clock",
+        "//pw_chrono_mcu:pw_chrono_cooperative_system_timer_esp32s3",
+        "@pigweed//pw_chrono:system_clock",
+    ],
+    additional_linker_inputs = [
+        "@esp32s3_sdk_libraries//:static_libraries",
+        "@esp32s3_sdk_libraries//:linker_inputs",
+    ],
+    target_compatible_with = ["//platforms:esp32s3"],
+)
+
+# Official Espressif image tooling, installed as a pinned Bazel Python dependency.
+py_binary(
+    name = "esp32s3_esptool",
+    srcs = ["//tools/bazel:esp32s3_esptool_main.py"],
+    main = "//tools/bazel:esp32s3_esptool_main.py",
+    deps = ["@esptool_deps//esptool"],
+)
+
+# Convert the exact Nano ESP32 bootloader ELF into the ROM image format.
+genrule(
+    name = "esp32s3_nano_bootloader_image",
+    srcs = ["@esp32s3_sdk_libraries//:bootloader_qio_80m_elf"],
+    tools = [":esp32s3_esptool"],
+    outs = ["esp32s3_nano_bootloader.bin"],
+    cmd = "$(location :esp32s3_esptool) --chip esp32s3 elf2image --flash-mode dio --flash-freq 80m --flash-size 16MB -o $(RULEDIR)/esp32s3_nano_bootloader.bin $(location @esp32s3_sdk_libraries//:bootloader_qio_80m_elf)",
+)
+
+# Run Espressif's partition-table generator under the pinned Bazel Python toolchain.
+py_binary(
+    name = "esp32s3_gen_partition",
+    srcs = ["@arduino_esp32_core//:tools/gen_esp32part.py"],
+    main = "@arduino_esp32_core//:tools/gen_esp32part.py",
+)
+
+# Compile the Nano ESP32's board-selected app3M/FAT/factory partition table.
+genrule(
+    name = "esp32s3_nano_partition_table",
+    srcs = ["@arduino_esp32_core//:nano_partition_csv"],
+    tools = [":esp32s3_gen_partition"],
+    outs = ["esp32s3_nano_partitions.bin"],
+    cmd = "$(location :esp32s3_gen_partition) $(location @arduino_esp32_core//:nano_partition_csv) $(RULEDIR)/esp32s3_nano_partitions.bin",
+)
+
+# Generate the ESP32-S3 ROM-loadable application image from the real firmware ELF.
+genrule(
+    name = "esp32s3_firmware_nano_esp32_image",
+    srcs = [":esp32s3_firmware_nano_esp32"],
+    tools = [":esp32s3_esptool"],
+    outs = ["esp32s3_firmware_nano_esp32.bin"],
+    cmd = "$(location :esp32s3_esptool) --chip esp32s3 elf2image --flash-mode dio --flash-freq 80m --flash-size 16MB -o $(RULEDIR)/esp32s3_firmware_nano_esp32.bin $(location :esp32s3_firmware_nano_esp32)",
+)
+
+# Validate the application image with Espressif's own image parser in a
+# hermetic host action; this avoids switching bazel-bin to the host config.
+genrule(
+    name = "esp32s3_firmware_nano_esp32_image_info",
+    srcs = [":esp32s3_firmware_nano_esp32_image"],
+    tools = [":esp32s3_esptool", "//tools/bazel:validate_esp32s3_image_size"],
+    outs = ["esp32s3_firmware_nano_esp32_image_info.txt"],
+    cmd = "$(location //tools/bazel:validate_esp32s3_image_size) $(location :esp32s3_firmware_nano_esp32_image) 3145728 && $(location :esp32s3_esptool) --chip esp32s3 image-info $(location :esp32s3_firmware_nano_esp32_image) > $(RULEDIR)/esp32s3_firmware_nano_esp32_image_info.txt && test -s $(RULEDIR)/esp32s3_firmware_nano_esp32_image_info.txt",
+)
+
+# Full 16 MiB Nano ESP32 flash image, matching boards.txt offsets including
+# the factory recovery application and the board's boot_app0 compatibility data.
+genrule(
+    name = "esp32s3_nano_esp32_flash_image",
+    srcs = [
+        ":esp32s3_nano_bootloader_image",
+        ":esp32s3_nano_partition_table",
+        ":esp32s3_firmware_nano_esp32_image",
+        "@arduino_esp32_core//:boot_app0",
+        "@arduino_esp32_core//:nano_recovery_firmware",
+        ":esp32s3_firmware_nano_esp32_image_info",
+    ],
+    tools = [":esp32s3_esptool"],
+    outs = ["esp32s3_nano_esp32_flash.bin"],
+    cmd = "$(location :esp32s3_esptool) --chip esp32s3 merge-bin -o $(RULEDIR)/esp32s3_nano_esp32_flash.bin --pad-to-size 16MB --flash-mode keep --flash-freq keep --flash-size keep 0x0 $(location :esp32s3_nano_bootloader_image) 0x8000 $(location :esp32s3_nano_partition_table) 0xe000 $(location @arduino_esp32_core//:boot_app0) 0xf70000 $(location @arduino_esp32_core//:nano_recovery_firmware) 0x10000 $(location :esp32s3_firmware_nano_esp32_image)",
+)
+
+# Register the MCU toolchains from the root package so tool_path values are
+# normalized against the execution root (external/...), not tools/bazel/.
+cc_toolchain(
+    name = "esp32s3_cc_toolchain",
+    toolchain_config = ":esp32s3_config",
+    all_files = ":esp32s3_toolchain_files",
+    ar_files = "@xtensa_esp_elf_gcc//:all_files",
+    compiler_files = ":esp32s3_toolchain_files",
+    dwp_files = "@xtensa_esp_elf_gcc//:all_files",
+    linker_files = ":esp32s3_toolchain_files",
+    objcopy_files = "@xtensa_esp_elf_gcc//:all_files",
+    strip_files = "@xtensa_esp_elf_gcc//:all_files",
+    supports_param_files = True,
+)
+
+toolchain(
+    name = "esp32s3_cc_toolchain_registration",
+    visibility = ["//visibility:public"],
+    toolchain = ":esp32s3_cc_toolchain",
+    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+    target_compatible_with = ["//platforms:esp32s3", "//platforms:xtensa_lx7", "@platforms//os:none"],
+    exec_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
 )

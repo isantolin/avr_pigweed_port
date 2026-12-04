@@ -64,7 +64,6 @@
 #include "pw_transfer/client.h"
 #include "pw_transfer/cooperative_handler_registration.h"
 #endif
-#include "arduino_stream.h"
 
 // 3. Tokenization and Utilities
 #include "pw_tokenizer/hash.h"
@@ -79,7 +78,7 @@
 #include "pw_log_avr/log_avr.h"
 
 // 5. Cooperative Timer and Arduino HAL Backends
-#include "pw_chrono_avr/system_timer.h"
+#include "pw_chrono_cooperative/system_timer.h"
 #if __has_include(<SPI.h>)
 #include "pw_spi_avr/initiator.h"
 #endif

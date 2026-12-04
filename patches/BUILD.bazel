@@ -5,5 +5,7 @@ exports_files([
     "0001-avr-pw-transfer-and-protobuf.patch",
     "0002-avr-bzlmod-repository-mapping.patch",
     "0003b-avr-pw-transfer-bazel-targets.patch",
+    "0003c-cooperative-transfer-registration.patch",
     "0004-avr-pw-string-vsnprintf.patch",
+    "0005-arduino-esp32-print-va-list.patch",
 ])
