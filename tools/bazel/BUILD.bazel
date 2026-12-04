@@ -7,6 +7,7 @@ exports_files([
     "esp32s3_firmware_main.cpp",
     "esp32s3_esptool_main.py",
     "nano_esp32_build_config.h",
+    "pw_assert_nano_esp32.cc",
 ])
 
 py_binary(
