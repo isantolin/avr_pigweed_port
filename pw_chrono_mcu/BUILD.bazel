@@ -35,7 +35,6 @@ cc_library(
     srcs = ["src/system_timer.cpp"],
     deps = [
         ":pw_chrono_cooperative_timer_headers",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock",
     ],
 )
 
