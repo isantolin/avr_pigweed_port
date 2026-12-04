@@ -19,14 +19,14 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             output = Path(temporary)
             header = output / "Nanopb" / "src" / "pb.h"
             header.parent.mkdir(parents=True)
-            header.write_text("#pragma once\\n", encoding="utf-8")
+            header.write_text("#pragma once\n", encoding="utf-8")
 
             EXPORTER.configure_nanopb_avr_double_conversion(output)
             first = header.read_text(encoding="utf-8")
             EXPORTER.configure_nanopb_avr_double_conversion(output)
             second = header.read_text(encoding="utf-8")
 
-            self.assertTrue(first.startswith(EXPORTER.AVR_DOUBLE_CONFIG + "\\n\\n"))
+            self.assertTrue(first.startswith(EXPORTER.AVR_DOUBLE_CONFIG + "\n\n"))
             self.assertEqual(second, first)
             self.assertEqual(second.count("PB_CONVERT_DOUBLE_FLOAT 1"), 1)
 
