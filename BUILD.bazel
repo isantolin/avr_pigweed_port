@@ -45,6 +45,9 @@ mcu_cc_toolchain_config(
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
         "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
         "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags",
+        # ESP-IDF 6 headers require GNU typeof; keep this after the SDK response
+        # file so its dialect cannot be overridden by the SDK-provided defaults.
+        "-std=gnu++20",
     ],
     builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
     link_flags = [
