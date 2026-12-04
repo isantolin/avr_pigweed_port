@@ -12,6 +12,15 @@ exports_files([
     "validate_esp32s3_image_size.py",
 ])
 
+
+cc_library(
+    name = "pw_assert_nano_esp32",
+    srcs = ["pw_assert_nano_esp32.cc"],
+    hdrs = ["pw_assert_nano_esp32.h"],
+    strip_include_prefix = ".",
+    deps = ["@pigweed//pw_assert:assert"],
+)
+
 py_binary(
     name = "validate_esp32s3_image_size",
     srcs = ["validate_esp32s3_image_size.py"],
