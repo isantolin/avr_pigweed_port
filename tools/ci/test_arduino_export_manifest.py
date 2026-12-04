@@ -14,6 +14,22 @@ SPEC.loader.exec_module(EXPORTER)
 
 
 class ExternalBzlmodExportTest(unittest.TestCase):
+    def test_nanopb_runtime_gets_avr_double_conversion_once(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            header = output / "Nanopb" / "src" / "pb.h"
+            header.parent.mkdir(parents=True)
+            header.write_text("#pragma once\\n", encoding="utf-8")
+
+            EXPORTER.configure_nanopb_avr_double_conversion(output)
+            first = header.read_text(encoding="utf-8")
+            EXPORTER.configure_nanopb_avr_double_conversion(output)
+            second = header.read_text(encoding="utf-8")
+
+            self.assertTrue(first.startswith(EXPORTER.AVR_DOUBLE_CONFIG + "\\n\\n"))
+            self.assertEqual(second, first)
+            self.assertEqual(second.count("PB_CONVERT_DOUBLE_FLOAT 1"), 1)
+
     def test_library_metadata_is_exported_from_external_workspace(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
