@@ -2,21 +2,35 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_CLOCK_HEADERS = glob([
-    "public/**/*.h",
-    "public_overrides/pw_chrono_backend/system_clock_config.h",
-])
-_CLOCK_INCLUDES = ["public", "public_overrides"]
+_CLOCK_HEADERS = glob(["public/**/*.h"])
 _TIMER_HEADERS = glob([
     "public/**/*.h",
     "public_overrides_timer/**/*.h",
 ])
 _TIMER_INCLUDES = ["public", "public_overrides_timer"]
 
+# One MCU-wide SystemClock configuration shared by AVR, ESP32 and Bridge's
+# Arduino millis() backend. The period and clock contract are not AVR-specific.
+cc_library(
+    name = "system_clock_config_headers",
+    hdrs = ["public_overrides/pw_chrono_backend/system_clock_config.h"],
+    includes = ["public_overrides"],
+    deps = ["@pigweed//pw_chrono:system_clock.facade"],
+)
+
 cc_library(
     name = "monotonic_counter_headers",
     hdrs = ["public/pw_chrono_mcu/monotonic_counter.h"],
     includes = ["public"],
+)
+
+cc_library(
+    name = "pw_chrono_mcu_system_clock_arduino",
+    srcs = ["src/system_clock_arduino.cpp"],
+    deps = [
+        ":system_clock_config_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
 )
 
 cc_library(
@@ -38,7 +52,6 @@ cc_library(
     ],
 )
 
-
 cc_library(
     name = "pw_chrono_cooperative_system_timer_esp32s3",
     srcs = ["src/system_timer.cpp"],
@@ -56,8 +69,9 @@ cc_library(
     name = "pw_chrono_esp32s3_system_clock",
     srcs = ["src/system_clock_esp32.cpp"],
     hdrs = _CLOCK_HEADERS,
-    includes = _CLOCK_INCLUDES,
+    includes = ["public"],
     deps = [
+        ":system_clock_config_headers",
         "//:esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
         "@esp32s3_sdk_libraries//:sdk_headers",

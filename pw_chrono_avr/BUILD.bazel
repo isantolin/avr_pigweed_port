@@ -2,28 +2,21 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_AVR_INCLUDE_DIRS = [
-    "public",
-    "public_overrides",
-]
+_AVR_CLOCK_HEADERS = glob(["public/**/*.h"])
 
-_AVR_CLOCK_HEADERS = glob([
-    "public/**/*.h",
-    "public_overrides/pw_chrono_backend/system_clock_config.h",
-])
-
-# Hardware clock source for AVR firmware builds.
+# Hardware clock source for AVR firmware builds. The generic millisecond
+# SystemClock contract is owned by pw_chrono_mcu.
 cc_library(
     name = "pw_chrono_avr_system_clock",
     srcs = ["src/system_clock_avr.cpp"],
     hdrs = _AVR_CLOCK_HEADERS,
-    includes = _AVR_INCLUDE_DIRS,
+    includes = ["public"],
     deps = [
         "//pw_chrono_mcu:monotonic_counter_headers",
+        "//pw_chrono_mcu:system_clock_config_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
-
 
 # Test-only deterministic clock advancement. Production consumers depend on
 # :pw_chrono_avr_system_clock and cannot compile or call StepMillis.
@@ -31,10 +24,11 @@ cc_library(
     name = "pw_chrono_avr_system_clock_test",
     srcs = ["src/system_clock_avr.cpp"],
     hdrs = _AVR_CLOCK_HEADERS,
-    includes = _AVR_INCLUDE_DIRS,
+    includes = ["public"],
     defines = ["PW_CHRONO_AVR_TEST"],
     deps = [
         "//pw_chrono_mcu:monotonic_counter_headers",
+        "//pw_chrono_mcu:system_clock_config_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
@@ -52,9 +46,10 @@ filegroup(
 cc_library(
     name = "chrono_host_headers",
     hdrs = _AVR_CLOCK_HEADERS,
-    includes = _AVR_INCLUDE_DIRS,
+    includes = ["public"],
     deps = [
-        "@pigweed//pw_chrono:system_clock.facade",
         "//pw_chrono_mcu:pw_chrono_cooperative_timer_headers",
+        "//pw_chrono_mcu:system_clock_config_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
     ],
 )
