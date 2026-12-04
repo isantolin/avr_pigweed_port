@@ -679,7 +679,7 @@ genrule(
     srcs = [":esp32s3_firmware_nano_esp32_image"],
     tools = [":esp32s3_esptool"],
     outs = ["esp32s3_firmware_nano_esp32_image_info.txt"],
-    cmd = "$(location :esp32s3_esptool) --chip esp32s3 image-info $(location :esp32s3_firmware_nano_esp32_image) > $(RULEDIR)/esp32s3_firmware_nano_esp32_image_info.txt && test -s $(RULEDIR)/esp32s3_firmware_nano_esp32_image_info.txt",
+    cmd = "test \"$(stat -c%s $(location :esp32s3_firmware_nano_esp32_image))\" -le 3145728 && $(location :esp32s3_esptool) --chip esp32s3 image-info $(location :esp32s3_firmware_nano_esp32_image) > $(RULEDIR)/esp32s3_firmware_nano_esp32_image_info.txt && test -s $(RULEDIR)/esp32s3_firmware_nano_esp32_image_info.txt",
 )
 
 # Full 16 MiB Nano ESP32 flash image, matching boards.txt offsets including
