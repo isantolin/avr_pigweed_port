@@ -20,6 +20,7 @@ cc_library(
     hdrs = [
         "pw_assert_nano_esp32.h",
         "public_overrides/pw_assert_backend/assert_backend.h",
+        "public_overrides/pw_assert_backend/check_backend.h",
     ],
     includes = [".", "public_overrides"],
 )
