@@ -33,6 +33,38 @@ cc_library(
     visibility = ["//visibility:public"],
 )
 
+# Stable public API for downstream Bzlmod consumers. Keep the external
+# Arduino core and ESP-IDF archive private to this module's repository mapping.
+alias(
+    name = "esp32s3_arduino_core",
+    actual = "@arduino_esp32_core//:esp32s3_arduino_core",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "esp32s3_arduino_main",
+    actual = "@arduino_esp32_core//:arduino_main",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "esp32s3_sdk_headers",
+    actual = "@esp32s3_sdk_libraries//:sdk_headers",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "esp32s3_sdk_static_libraries",
+    actual = "@esp32s3_sdk_libraries//:static_libraries",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "esp32s3_sdk_linker_inputs",
+    actual = "@esp32s3_sdk_libraries//:linker_inputs",
+    visibility = ["//visibility:public"],
+)
+
 # The AVR platform is explicit and intentionally restricted to the supported MCU.
 platform(
     name = "atmega2560",
