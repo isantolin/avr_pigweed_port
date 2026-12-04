@@ -4,6 +4,8 @@
 #include <vector>
 
 #include "Arduino.h"
+#include "Stream.h"
+#include "pw_stream_avr/arduino_stream.h"
 #include "SPI.h"
 #include "avr_uart_stream.h"
 #include "pw_analog_avr/analog_input.h"

@@ -9,6 +9,7 @@ cc_library(
     name = "arduino_peripheral_stubs",
     hdrs = [
         "arduino_stubs/Arduino.h",
+        "arduino_stubs/Stream.h",
         "arduino_stubs/SPI.h",
     ],
     strip_include_prefix = "arduino_stubs",
@@ -70,6 +71,7 @@ pw_cc_test(
         "//pw_chrono_avr:chrono_host_headers",
         "//pw_digital_io_avr:pw_digital_io_avr",
         "//pw_spi_avr:pw_spi_avr",
+        "//pw_stream_avr:pw_stream_avr",
         "@pigweed//pw_analog:analog_input",
         "@pigweed//pw_bytes",
         "@pigweed//pw_digital_io",
