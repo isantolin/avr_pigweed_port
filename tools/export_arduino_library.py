@@ -217,8 +217,9 @@ def package_inputs(entries, output):
             if first in BACKENDS:
                 if "/_virtual_includes/" in "/" + value:
                     continue
-                if "/public_overrides/" in "/" + value:
-                    include = value.split("/public_overrides/", 1)[1]
+                override_marker = "/public_overrides_timer/" if "/public_overrides_timer/" in "/" + value else "/public_overrides/"
+                if override_marker in "/" + value:
+                    include = value.split(override_marker, 1)[1]
                     stage_file(staged, "PigweedAVR/src/" + include, source_file, 30, entry["short_path"])
                 elif "/public/" in "/" + value:
                     include = value.split("/public/", 1)[1]
