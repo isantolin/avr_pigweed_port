@@ -472,6 +472,7 @@ arduino_export_manifest(
         "//pw_assert_avr:pw_assert_avr",
         "//pw_chrono_avr:pw_chrono_avr_system_clock",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
+        "//pw_chrono_mcu:pw_chrono_mcu_system_clock_arduino",
         "//pw_log_avr:pw_log_avr",
         "//pw_log_avr:pw_log_avr_impl",
         "//pw_metric_avr:pw_metric_avr",
