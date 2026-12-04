@@ -273,6 +273,23 @@ def audit(output, entries):
         raise RuntimeError("AVR STL audit failed:\\n" + "\\n".join(errors))
 
 
+AVR_DOUBLE_CONFIG = (
+    "#if defined(__AVR__) && !defined(PB_CONVERT_DOUBLE_FLOAT)\n"
+    "#define PB_CONVERT_DOUBLE_FLOAT 1\n"
+    "#endif"
+)
+
+
+def configure_nanopb_avr_double_conversion(output):
+    """Apply the AVR float-backed double ABI setting to the exported Nanopb runtime."""
+    header = output / "Nanopb" / "src" / "pb.h"
+    if not header.is_file():
+        raise FileNotFoundError("Nanopb runtime header is missing from Arduino export")
+    contents = header.read_text(encoding="utf-8")
+    if AVR_DOUBLE_CONFIG not in contents:
+        header.write_text(AVR_DOUBLE_CONFIG + "\n\n" + contents, encoding="utf-8")
+
+
 def validate(output):
     root = output / "PigweedAVR"
     src = root / "src"
@@ -310,6 +327,9 @@ def validate(output):
         raise RuntimeError("Arduino export contains .cc files: " + ", ".join(map(str, cc_files)))
     if not (output / "Nanopb" / "src" / "pb.h").is_file():
         raise FileNotFoundError("Nanopb runtime is missing from declared Bazel inputs")
+    nanopb_header = (output / "Nanopb" / "src" / "pb.h").read_text(encoding="utf-8")
+    if AVR_DOUBLE_CONFIG not in nanopb_header:
+        raise RuntimeError("AVR Nanopb double conversion configuration is missing")
     if not (output / "Nanopb" / "library.properties").is_file():
         raise FileNotFoundError("Nanopb Arduino metadata is missing from declared Bazel inputs")
     if not (output / "PigweedAVR" / "examples" / "Atmega2560Rpc" / "Atmega2560Rpc.ino").is_file():
@@ -326,6 +346,7 @@ def main():
         raise ValueError("Expected a non-empty Bazel Arduino source manifest")
     args.destination.mkdir(parents=True, exist_ok=True)
     package_inputs(entries, args.destination)
+    configure_nanopb_avr_double_conversion(args.destination)
     validate(args.destination)
     audit(args.destination, entries)
     print("Packaged " + str(len(entries)) + " Bazel-declared inputs")
