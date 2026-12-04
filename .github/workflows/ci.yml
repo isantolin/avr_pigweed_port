@@ -600,9 +600,9 @@ jobs:
         with:
           name: nano-esp32-firmware
           path: |
-            bazel-bin/esp32s3_firmware_nano_esp32
-            bazel-bin/esp32s3_firmware_nano_esp32.bin
-            bazel-bin/esp32s3_nano_bootloader.bin
-            bazel-bin/esp32s3_nano_partitions.bin
-            bazel-bin/esp32s3_nano_esp32_flash.bin
+            bazel-out/esp32s3-fastbuild/bin/esp32s3_firmware_nano_esp32
+            bazel-out/esp32s3-fastbuild/bin/esp32s3_firmware_nano_esp32.bin
+            bazel-out/esp32s3-fastbuild/bin/esp32s3_nano_bootloader.bin
+            bazel-out/esp32s3-fastbuild/bin/esp32s3_nano_partitions.bin
+            bazel-out/esp32s3-fastbuild/bin/esp32s3_nano_esp32_flash.bin
           if-no-files-found: error
