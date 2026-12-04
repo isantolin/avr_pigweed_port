@@ -47,7 +47,7 @@ RPC_ROOT = {
 }
 BACKENDS = {
     "pw_assert_avr", "pw_chrono_avr", "pw_log_avr", "pw_metric_avr",
-    "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr",
+    "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr", "pw_stream_avr",
 }
 DYNAMIC = (
     ("<vector>", re.compile(r"#\s*include\s*<vector>")),
@@ -212,7 +212,7 @@ def package_inputs(entries, output):
             if include and include.startswith("google/protobuf/"):
                 stage_file(staged, "PigweedAVR/src/" + include, source_file, 1, entry["short_path"])
 
-        elif workspace == "":
+        elif value.partition("/")[0] in BACKENDS:
             first = value.partition("/")[0]
             if first in BACKENDS:
                 if "/_virtual_includes/" in "/" + value:
@@ -284,6 +284,7 @@ def validate(output):
         "src/pw_transfer/transfer_thread.h", "src/pw_transfer/transfer.pwpb.h",
         "src/pw_transfer/transfer.raw_rpc.pb.h",
         "src/pw_transfer/cooperative_handler_registration.h",
+        "src/pw_stream_avr/arduino_stream.h",
         "src/pw_sync_backend/mutex_native.h", "src/assert_avr.cpp", "src/atomic_avr.cpp",
         "src/pw_metric/metric.h", "src/pw_metric/global.h",
         "src/pw_metric/metric_service_pwpb.h",

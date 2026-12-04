@@ -1,0 +1,14 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "pw_stream_avr",
+    hdrs = ["public/pw_stream_avr/arduino_stream.h"],
+    strip_include_prefix = "public",
+    deps = [
+        "@pigweed//pw_bytes",
+        "@pigweed//pw_status",
+        "@pigweed//pw_stream",
+    ],
+)

@@ -547,6 +547,7 @@ arduino_export_manifest(
         "//pw_metric_avr:pw_metric_avr",
         "//pw_spi_avr:pw_spi_avr",
         "//pw_spi_avr:pw_spi_avr_sources",
+        "//pw_stream_avr:pw_stream_avr",
         "//pw_digital_io_avr:pw_digital_io_avr",
         "//pw_digital_io_avr:pw_digital_io_avr_sources",
         "//pw_analog_avr:pw_analog_avr",
