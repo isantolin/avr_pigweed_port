@@ -1,4 +1,3 @@
-load("@rules_cc//cc/toolchains:cc_toolchain.bzl", "cc_toolchain")
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
@@ -7,76 +6,7 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
 load("//tools/bazel:arduino_export.bzl", "arduino_export_manifest", "arduino_library_export")
-load("//tools/bazel:mcu_cc_toolchain_config.bzl", "mcu_cc_toolchain_config")
-load("@xtensa_builtin_include_paths//:paths.bzl", "XTENSA_BUILTIN_INCLUDE_DIRECTORIES", "XTENSA_TOOL_PREFIX")
 
-
-# Cross-toolchain configurations live in the root package so their executable
-# paths are normalized relative to the Bazel execution root (external/...).
-mcu_cc_toolchain_config(
-    name = "esp32s3_config",
-    identifier = "xtensa-esp-elf-gcc-16.2-esp32s3",
-    tool_prefix = XTENSA_TOOL_PREFIX,
-    xtensa_gnu_config = XTENSA_TOOL_PREFIX[:-len("bin/xtensa-esp-elf-")] + "lib/xtensa_esp32s3.so",
-    target_system = "xtensa-esp-elf",
-    target_cpu = "xtensa-lx7",
-    c_flags = [
-        "-no-canonical-prefixes",
-        "-mlongcalls",
-        "-mdynconfig=xtensa_esp32s3.so",
-        "-ffunction-sections",
-        "-fdata-sections",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
-        "-iprefix",
-        "external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/include/",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
-        "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/c_flags",
-    ],
-    compile_flags = [
-        "-no-canonical-prefixes",
-        "-mlongcalls",
-        "-mdynconfig=xtensa_esp32s3.so",
-        "-ffunction-sections",
-        "-fdata-sections",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/defines",
-        "-iprefix",
-        "external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/include/",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/includes",
-        "-Iexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi/include",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/cpp_flags",
-        # ESP-IDF 6 headers require GNU typeof; keep this after the SDK response
-        # file so its dialect cannot be overridden by the SDK-provided defaults.
-        "-std=gnu++20",
-    ],
-    builtin_include_directories = XTENSA_BUILTIN_INCLUDE_DIRECTORIES,
-    link_flags = [
-        "-mlongcalls",
-        "-mdynconfig=xtensa_esp32s3.so",
-        "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/lib",
-        "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/ld",
-        "-Lexternal/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/qio_opi",
-        "-Wl,--wrap=esp_panic_handler",
-        "-Wl,--wrap=esp_bt_mem_release",
-        "-Wl,--wrap=esp_bt_controller_mem_release",
-        "-Wl,--wrap=_Z21esp_matter_mem_callocjj",
-        "-Wl,--wrap=_Z22esp_matter_mem_reallocPvj",
-        "-Wl,--wrap=_Z19esp_matter_mem_freePv",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/ld_flags",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/ld_scripts",
-        "-Wl,--start-group",
-        "@external/+http_archive+esp32s3_sdk_libraries/esp32s3-libs/flags/ld_libs",
-        "-Wl,--end-group",
-    ],
-)
-
-filegroup(
-    name = "esp32s3_toolchain_files",
-    srcs = [
-        "@xtensa_esp_elf_gcc//:all_files",
-        "@esp32s3_sdk_libraries//:all_files",
-    ],
-)
 
 # Root-level exports consumed by downstream Bzlmod modules.
 exports_files([
@@ -700,26 +630,4 @@ genrule(
     cmd = "$(location :esp32s3_esptool) --chip esp32s3 merge-bin -o $(RULEDIR)/esp32s3_nano_esp32_flash.bin --pad-to-size 16MB --flash-mode keep --flash-freq keep --flash-size keep 0x0 $(location :esp32s3_nano_bootloader_image) 0x8000 $(location :esp32s3_nano_partition_table) 0xe000 $(location @arduino_esp32_core//:boot_app0) 0xf70000 $(location @arduino_esp32_core//:nano_recovery_firmware) 0x10000 $(location :esp32s3_firmware_nano_esp32_image)",
 )
 
-# Register the MCU toolchains from the root package so tool_path values are
-# normalized against the execution root (external/...), not tools/bazel/.
-cc_toolchain(
-    name = "esp32s3_cc_toolchain",
-    toolchain_config = ":esp32s3_config",
-    all_files = ":esp32s3_toolchain_files",
-    ar_files = "@xtensa_esp_elf_gcc//:all_files",
-    compiler_files = ":esp32s3_toolchain_files",
-    dwp_files = "@xtensa_esp_elf_gcc//:all_files",
-    linker_files = ":esp32s3_toolchain_files",
-    objcopy_files = "@xtensa_esp_elf_gcc//:all_files",
-    strip_files = "@xtensa_esp_elf_gcc//:all_files",
-    supports_param_files = True,
-)
 
-toolchain(
-    name = "esp32s3_cc_toolchain_registration",
-    visibility = ["//visibility:public"],
-    toolchain = ":esp32s3_cc_toolchain",
-    toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
-    target_compatible_with = ["//platforms:esp32s3", "//platforms:xtensa_lx7", "@platforms//os:none"],
-    exec_compatible_with = ["@platforms//cpu:x86_64", "@platforms//os:linux"],
-)

@@ -69,6 +69,7 @@ build:avr --config=avr_target
 # ESP-IDF 6.1.1 public headers use GNU typeof in C++ declarations.
 # Override the repository-wide strict C++20 dialect only for Xtensa targets.
 build:esp32s3_target --cxxopt=-std=gnu++20
+build:esp32s3_target --extra_toolchains=//tools/bazel/esp32s3_toolchain:esp32s3_cc_toolchain_registration
 
 # Xtensa uses the libc-backed CHECK handler supplied by Pigweed. Its
 # bare-metal platform must select a concrete CHECK facade backend rather than

@@ -157,5 +157,5 @@ http_archive(
     build_file = "//tools/bazel:esp32s3_sdk_libraries.BUILD",
 )
 
-# Platform-selected C/C++ cross toolchains for the supported 32-bit MCUs.
-register_toolchains("//:esp32s3_cc_toolchain_registration")
+# The Xtensa toolchain is selected only by the esp32s3_target Bazel config;
+# AVR-only builds must not resolve or require the external Xtensa compiler.
