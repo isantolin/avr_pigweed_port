@@ -34,6 +34,55 @@ class ExternalBzlmodExportTest(unittest.TestCase):
             exported = output / "PigweedAVR" / "library.properties"
             self.assertEqual(exported.read_text(encoding="utf-8"), "name=PigweedAVR\n")
 
+
+    def test_cooperative_chrono_backend_headers_and_sources_are_exported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            metadata = root / "library.properties"
+            metadata.write_text("name=PigweedAVR\n", encoding="utf-8")
+            header = root / "system_timer.h"
+            header.write_text("#pragma once\n", encoding="utf-8")
+            source = root / "system_timer.cpp"
+            source.write_text("void timer_backend() {}\n", encoding="utf-8")
+            entries = [
+                {
+                    "path": str(metadata),
+                    "short_path": "../avr_pigweed_port+/library.properties",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "",
+                    "basename": "library.properties",
+                    "export": True,
+                },
+                {
+                    "path": str(header),
+                    "short_path": "../avr_pigweed_port+/pw_chrono_mcu/public/pw_chrono_cooperative/system_timer.h",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "pw_chrono_mcu",
+                    "basename": "system_timer.h",
+                    "export": False,
+                },
+                {
+                    "path": str(source),
+                    "short_path": "../avr_pigweed_port+/pw_chrono_mcu/src/system_timer.cpp",
+                    "workspace": "avr_pigweed_port+",
+                    "package": "pw_chrono_mcu",
+                    "basename": "system_timer.cpp",
+                    "export": False,
+                },
+            ]
+            output = root / "out"
+
+            EXPORTER.package_inputs(entries, output)
+
+            self.assertEqual(
+                (output / "PigweedAVR/src/pw_chrono_cooperative/system_timer.h").read_text(encoding="utf-8"),
+                "#pragma once\n",
+            )
+            self.assertEqual(
+                (output / "PigweedAVR/src/system_timer.cpp").read_text(encoding="utf-8"),
+                "void timer_backend() {}\n",
+            )
+
     def test_backend_sources_are_exported_from_external_bzlmod_workspace(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
