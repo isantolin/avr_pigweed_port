@@ -80,6 +80,8 @@ bool RunSramScratchProbe() {
   return true;
 }
 
+uint8_t DigitalPinCount() { return static_cast<uint8_t>(NUM_DIGITAL_PINS); }
+
 bool HasHardwareSerial1() {
 #if defined(HAVE_HWSERIAL1)
   return true;
