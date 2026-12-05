@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 namespace pw::platform::avr {
@@ -19,6 +20,7 @@ bool CheckStackBoundary(uint32_t canary);
 bool RunSramScratchProbe();
 
 bool HasHardwareSerial1();
+size_t CopyBoardName(char* destination, size_t capacity);
 
 // ATmega2560 bootloader entry is a board/MCU-specific reset primitive.
 [[noreturn]] void EnterAtmega2560Bootloader();
