@@ -38,18 +38,30 @@ uint32_t GetFreeMemory() {
   const uintptr_t heap_end =
       __brkval == nullptr ? reinterpret_cast<uintptr_t>(&__heap_start)
                           : reinterpret_cast<uintptr_t>(__brkval);
-  return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&stack_marker) -
-                               heap_end);
+  const uintptr_t stack_address =
+      reinterpret_cast<uintptr_t>(&stack_marker);
+  // Treat a heap/stack collision or corrupted boundary as zero free SRAM;
+  // unsigned subtraction would otherwise wrap and let POST pass.
+  if (stack_address <= heap_end) return 0U;
+  return static_cast<uint32_t>(stack_address - heap_end);
 }
 
 void InitStackCanary(uint32_t canary) {
   char* heap_ptr = (__brkval == nullptr ? &__heap_start : __brkval);
-  *reinterpret_cast<volatile uint32_t*>(heap_ptr) = canary;
+  volatile uint8_t* bytes = reinterpret_cast<volatile uint8_t*>(heap_ptr);
+  for (uint8_t i = 0; i < sizeof(canary); ++i) {
+    bytes[i] = static_cast<uint8_t>(canary >> (8U * i));
+  }
 }
 
 bool CheckStackBoundary(uint32_t canary) {
   char* heap_ptr = (__brkval == nullptr ? &__heap_start : __brkval);
-  return *reinterpret_cast<volatile uint32_t*>(heap_ptr) == canary;
+  const volatile uint8_t* bytes =
+      reinterpret_cast<const volatile uint8_t*>(heap_ptr);
+  for (uint8_t i = 0; i < sizeof(canary); ++i) {
+    if (bytes[i] != static_cast<uint8_t>(canary >> (8U * i))) return false;
+  }
+  return true;
 }
 
 bool RunSramScratchProbe() {
