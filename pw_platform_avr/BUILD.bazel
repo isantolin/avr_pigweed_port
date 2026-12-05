@@ -1,0 +1,16 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# Public API plus a source filegroup. The consuming firmware target compiles
+# the implementation so its selected Arduino core supplies Arduino.h.
+cc_library(
+    name = "pw_platform_avr",
+    hdrs = ["public/pw_platform_avr/platform.h"],
+    strip_include_prefix = "public",
+)
+
+filegroup(
+    name = "pw_platform_avr_sources",
+    srcs = ["src/platform.cpp"],
+)
