@@ -76,7 +76,7 @@ use_repo(
     "avr_gcc_darwin_arm64",
     "avr_gcc_host_tools",
 )
-register_toolchains("@avr//cc/toolchain:all")
+register_toolchains("@avr_cc_toolchains//:all")
 
 # Pin SimAVR source and build only its ATmega2560 core with Bazel.
 # The upstream core registry is patched to this port's single supported MCU.
