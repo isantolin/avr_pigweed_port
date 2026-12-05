@@ -90,7 +90,7 @@ cc_library(
     ],
     deps = [
         "@arduino_core_api//:arduino_core_api",
-        "@//:esp32s3_sdkconfig",
+        "@@//:esp32s3_sdkconfig",
         "@esp32s3_sdk_libraries//:sdk_headers",
     ],
     # Nano ESP32's dfu_callbacks.cpp textually includes the Update
