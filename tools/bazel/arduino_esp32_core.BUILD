@@ -99,7 +99,7 @@ cc_library(
     # already belong to the dfu_callbacks.cpp translation unit).
     additional_compiler_inputs = [
         "@esp32s3_sdk_libraries//:compiler_flag_files",
-        "@//tools/bazel:nano_esp32_build_config.h",
+        "@@//tools/bazel:nano_esp32_build_config.h",
     ] + glob([
         "libraries/Update/src/**",
         "cores/esp32/HEXBuilder.cpp",
