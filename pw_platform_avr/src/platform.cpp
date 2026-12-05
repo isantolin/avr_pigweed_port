@@ -96,14 +96,9 @@ bool HasHardwareSerial1() {
 
 size_t CopyBoardName(char* destination, size_t capacity) {
   if (destination == nullptr || capacity == 0U) return 0U;
-#if defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_AVR_MEGA)
+#if defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_AVR_MEGA) || \
+    defined(__AVR_ATmega2560__)
   static const char board_name[] PROGMEM = "MEGA2560";
-#elif defined(ARDUINO_AVR_YUN)
-  static const char board_name[] PROGMEM = "YUN";
-#elif defined(ARDUINO_AVR_LEONARDO)
-  static const char board_name[] PROGMEM = "LEONARDO";
-#elif defined(ARDUINO_AVR_UNO)
-  static const char board_name[] PROGMEM = "UNO";
 #else
   static const char board_name[] PROGMEM = "GENERIC";
 #endif
