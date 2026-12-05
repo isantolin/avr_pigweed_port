@@ -108,7 +108,7 @@ size_t CopyBoardName(char* destination, size_t capacity) {
   for (size_t i = 0; i < length; ++i) {
     destination[i] = static_cast<char>(pgm_read_byte(&board_name[i]));
   }
-  destination[length] = '\\0';
+  destination[length] = '\0';
   return length;
 }
 
