@@ -19,6 +19,7 @@ void InitStackCanary(uint32_t canary);
 bool CheckStackBoundary(uint32_t canary);
 bool RunSramScratchProbe();
 
+uint8_t DigitalPinCount();
 bool HasHardwareSerial1();
 size_t CopyBoardName(char* destination, size_t capacity);
 
