@@ -88,6 +88,30 @@ bool HasHardwareSerial1() {
 #endif
 }
 
+size_t CopyBoardName(char* destination, size_t capacity) {
+  if (destination == nullptr || capacity == 0U) return 0U;
+#if defined(ARDUINO_AVR_MEGA2560) || defined(ARDUINO_AVR_MEGA)
+  static const char board_name[] PROGMEM = "MEGA2560";
+#elif defined(ARDUINO_AVR_YUN)
+  static const char board_name[] PROGMEM = "YUN";
+#elif defined(ARDUINO_AVR_LEONARDO)
+  static const char board_name[] PROGMEM = "LEONARDO";
+#elif defined(ARDUINO_AVR_UNO)
+  static const char board_name[] PROGMEM = "UNO";
+#else
+  static const char board_name[] PROGMEM = "GENERIC";
+#endif
+  const size_t board_name_size = sizeof(board_name) - 1U;
+  const size_t length = board_name_size < capacity - 1U
+                            ? board_name_size
+                            : capacity - 1U;
+  for (size_t i = 0; i < length; ++i) {
+    destination[i] = static_cast<char>(pgm_read_byte(&board_name[i]));
+  }
+  destination[length] = '\\0';
+  return length;
+}
+
 [[noreturn]] void EnterAtmega2560Bootloader() {
   *reinterpret_cast<volatile uint16_t*>(0x0800U) = 0x7777U;
   wdt_enable(WDTO_15MS);
