@@ -193,6 +193,7 @@ See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage
 ## Repository layout
 
 - `pw_assert_avr/`, `pw_chrono_avr/`, `pw_crypto_avr/`, `pw_log_avr/`: hardware-specific Pigweed backends.
+- `pw_platform_avr/`: reusable AVR hardware primitives and board descriptor not supplied by the pinned upstream Pigweed backends; Bridge retains product safety policy, POST sequencing, and RPC/protocol mapping.
 - `src/`: AVR UART stream, firmware entry point, and C++ ABI support.
 - `tests/`: module tests and isolated upstream RPC/transfer probes.
 - `tools/ci/`: audits of the Bzlmod-resolved upstream sources.
