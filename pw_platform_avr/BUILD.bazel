@@ -1,0 +1,11 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "pw_platform_avr",
+    hdrs = ["public/pw_platform_avr/platform.h"],
+    srcs = ["src/platform.cpp"],
+    strip_include_prefix = "public",
+    deps = [],
+)
