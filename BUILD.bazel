@@ -633,6 +633,9 @@ py_binary(
     name = "esp32s3_gen_partition",
     srcs = ["@arduino_esp32_core//:tools/gen_esp32part.py"],
     main = "@arduino_esp32_core//:tools/gen_esp32part.py",
+    # The entrypoint lives in the external Arduino core repository. Python
+    # bytecode precompilation would place __pycache__ outside this package.
+    precompile = "disabled",
 )
 
 # Compile the Nano ESP32's board-selected app3M/FAT/factory partition table.
