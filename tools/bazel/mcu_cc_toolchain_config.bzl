@@ -22,7 +22,7 @@ _LINK_ACTIONS = [
 def _mcu_toolchain_config_impl(ctx):
     prefix = ctx.attr.tool_prefix
     tools = [
-        tool_path(name = "ar", path = prefix + "ar"),
+        tool_path(name = "ar", path = prefix + "gcc-ar"),
         tool_path(name = "cpp", path = prefix + "g++"),
         tool_path(name = "gcc", path = prefix + "gcc"),
         tool_path(name = "gcov", path = prefix + "gcov"),
