@@ -55,6 +55,14 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+# QEMU uses the same upstream Arduino entrypoint with native USB boot disabled;
+# UART0 remains provided by the normal Nano ESP32 core.
+alias(
+    name = "esp32s3_arduino_main_qemu",
+    actual = "@arduino_esp32_core//:arduino_main_qemu",
+    visibility = ["//visibility:public"],
+)
+
 alias(
     name = "esp32s3_sdk_headers",
     actual = "@esp32s3_sdk_libraries//:sdk_headers",
