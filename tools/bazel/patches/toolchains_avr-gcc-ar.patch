@@ -1,6 +1,6 @@
 --- a/cc/toolchain/BUILD.distro_files
 +++ b/cc/toolchain/BUILD.distro_files
-@@ -31,7 +31,7 @@ cc_tool_map(
+@@ -31,6 +31,6 @@ cc_tool_map(
  
  cc_tool(
      name = "ar",
