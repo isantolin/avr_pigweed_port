@@ -31,7 +31,8 @@ mcu_cc_toolchain_config(
         "-iprefix",
         ESP32S3_SDK_LIBS_DIR + "/include/",
         "@" + ESP32S3_SDK_LIBS_DIR + "/flags/includes",
-        "-I" + ESP32S3_SDK_LIBS_DIR + "/qio_opi/include",
+        "-idirafter",
+        ESP32S3_SDK_LIBS_DIR + "/qio_opi/include",
         "@" + ESP32S3_SDK_LIBS_DIR + "/flags/c_flags",
     ],
     compile_flags = [
@@ -44,7 +45,8 @@ mcu_cc_toolchain_config(
         "-iprefix",
         ESP32S3_SDK_LIBS_DIR + "/include/",
         "@" + ESP32S3_SDK_LIBS_DIR + "/flags/includes",
-        "-I" + ESP32S3_SDK_LIBS_DIR + "/qio_opi/include",
+        "-idirafter",
+        ESP32S3_SDK_LIBS_DIR + "/qio_opi/include",
         "@" + ESP32S3_SDK_LIBS_DIR + "/flags/cpp_flags",
         # ESP-IDF 6 headers require GNU typeof; keep this after the SDK response
         # file so its dialect cannot be overridden by the SDK-provided defaults.
