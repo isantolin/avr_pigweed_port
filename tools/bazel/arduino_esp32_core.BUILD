@@ -107,6 +107,20 @@ cc_library(
     ]),
 )
 
+# Arduino-ESP32 keeps its SPI implementation in a standalone library,
+# outside cores/esp32. Export the upstream library as a normal Bazel dependency
+# so downstream Pigweed SPI adapters receive both SPI.h and its implementation.
+cc_library(
+    name = "esp32s3_spi",
+    srcs = glob(["libraries/SPI/src/**/*.cpp"], allow_empty = True),
+    hdrs = glob([
+        "libraries/SPI/src/**/*.h",
+        "libraries/SPI/src/**/*.hpp",
+    ], allow_empty = True),
+    includes = ["libraries/SPI/src"],
+    deps = [":esp32s3_arduino_core"],
+)
+
 # Board-specific inputs required to produce a complete Nano ESP32 flash image.
 filegroup(
     name = "arduino_main",
