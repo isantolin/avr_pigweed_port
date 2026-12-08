@@ -62,7 +62,7 @@ cc_library(
         "-include",
         "tools/bazel/nano_esp32_build_config.h",
     ],
-    defines = [
+    local_defines = [
         "F_CPU=240000000L",
         "ARDUINO=10819",
         "ARDUINO_NANO_ESP32",
