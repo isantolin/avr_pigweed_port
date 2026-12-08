@@ -6,7 +6,11 @@ load("@xtensa_builtin_include_paths//:paths.bzl", "XTENSA_BUILTIN_INCLUDE_DIRECT
 
 # Resolve the canonical Bzlmod repository directory so the toolchain works both
 # when avr_pigweed_port is the root module and when consumed as a dependency.
-_SDK_LIBS_DIR = "external/" + Label("@esp32s3_sdk_libraries//:all_files").repo_name + "/esp32s3-libs"
+_SDK_LIBS_DIR = (
+    "external/" +
+    str(Label("@esp32s3_sdk_libraries//:all_files")).split("//")[0].lstrip("@") +
+    "/esp32s3-libs"
+)
 
 # This package is only loaded when esp32s3_target selects its toolchain.
 # Keep the Xtensa compiler repository lazy so AVR-only consumers do not need
