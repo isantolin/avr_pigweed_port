@@ -42,6 +42,13 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+# Public Arduino SPI library for downstream Pigweed peripheral consumers.
+alias(
+    name = "esp32s3_spi",
+    actual = "@arduino_esp32_core//:esp32s3_spi",
+    visibility = ["//visibility:public"],
+)
+
 alias(
     name = "esp32s3_arduino_main",
     actual = "@arduino_esp32_core//:arduino_main",
@@ -580,6 +587,7 @@ cc_binary(
     deps = [
         ":esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@arduino_esp32_core//:esp32s3_spi",
         "@pigweed//pw_assert:assert",
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
