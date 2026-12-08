@@ -127,6 +127,60 @@ filegroup(
     srcs = ["cores/esp32/main.cpp"],
 )
 
+# QEMU exposes UART0 but does not emulate the Nano ESP32's native USB CDC/DFU
+# device. Compile the same upstream Arduino entrypoint with USB boot disabled;
+# the rest of the Arduino core (including HardwareSerial::Serial0) remains the
+# shared production core linked by Bridge. This is a build-configuration variant,
+# not a fork or replacement of Arduino's startup implementation.
+cc_library(
+    name = "arduino_main_qemu",
+    srcs = ["cores/esp32/main.cpp"],
+    hdrs = glob([
+        "cores/esp32/**/*.h",
+        "cores/esp32/**/*.hpp",
+        "variants/arduino_nano_nora/**/*.h",
+        "variants/arduino_nano_nora/**/*.hpp",
+    ], allow_empty = True),
+    includes = [
+        "cores/esp32",
+        "variants/arduino_nano_nora",
+    ],
+    copts = [
+        "-include",
+        "tools/bazel/nano_esp32_build_config.h",
+    ],
+    defines = [
+        "F_CPU=240000000L",
+        "ARDUINO=10819",
+        "ARDUINO_NANO_ESP32",
+        "ARDUINO_ARCH_ESP32",
+        "ESP_PLATFORM",
+        "ARDUINO_PARTITION_app3M_fat9M_fact512k_16MB",
+        "ARDUINO_RUNNING_CORE=1",
+        "ARDUINO_EVENT_RUNNING_CORE=1",
+        "ARDUINO_USB_MODE=0",
+        "ARDUINO_USB_CDC_ON_BOOT=0",
+        "ARDUINO_USB_MSC_ON_BOOT=0",
+        "ARDUINO_USB_DFU_ON_BOOT=0",
+        "ARDUINO_CORE_BUILD",
+        "BOARD_HAS_PIN_REMAP",
+        "BOARD_HAS_PSRAM",
+        "ESP32=ESP32",
+        "CORE_DEBUG_LEVEL=0",
+        "USB_MANUFACTURER=\\\"Arduino\\\"",
+        "USB_PRODUCT=\\\"Nano ESP32\\\"",
+    ],
+    deps = [
+        "@arduino_core_api//:arduino_core_api",
+        "@@//:esp32s3_sdkconfig",
+        "@esp32s3_sdk_libraries//:sdk_headers",
+    ],
+    additional_compiler_inputs = [
+        "@esp32s3_sdk_libraries//:compiler_flag_files",
+        "@@//tools/bazel:nano_esp32_build_config.h",
+    ],
+)
+
 filegroup(
     name = "nano_partition_csv",
     srcs = ["tools/partitions/app3M_fat9M_fact512k_16MB.csv"],
