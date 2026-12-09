@@ -48,7 +48,7 @@ cc_library(
             "cores/esp32/chip-debug-report.cpp",
         ],
         allow_empty = True,
-    ) + ["cores/esp32/chip-debug-report.cpp"],
+    ),
     hdrs = glob([
         "cores/esp32/**/*.h",
         "cores/esp32/**/*.hpp",
@@ -127,7 +127,10 @@ cc_library(
 # Board-specific inputs required to produce a complete Nano ESP32 flash image.
 filegroup(
     name = "arduino_main",
-    srcs = ["cores/esp32/main.cpp"],
+    srcs = [
+        "cores/esp32/main.cpp",
+        "cores/esp32/chip-debug-report.cpp",
+    ],
 )
 
 # QEMU exposes UART0 but does not emulate the Nano ESP32's native USB CDC/DFU
@@ -137,7 +140,10 @@ filegroup(
 # not a fork or replacement of Arduino's startup implementation.
 cc_library(
     name = "arduino_main_qemu",
-    srcs = ["cores/esp32/main.cpp"],
+    srcs = [
+        "cores/esp32/main.cpp",
+        "cores/esp32/chip-debug-report.cpp",
+    ],
     hdrs = glob([
         "cores/esp32/**/*.h",
         "cores/esp32/**/*.hpp",
