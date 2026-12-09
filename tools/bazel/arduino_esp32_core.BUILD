@@ -165,8 +165,8 @@ cc_library(
         "BOARD_HAS_PSRAM",
         "ESP32=ESP32",
         "CORE_DEBUG_LEVEL=0",
-        "USB_MANUFACTURER=\\\"Arduino\\\"",
-        "USB_PRODUCT=\\\"Nano ESP32\\\"",
+        "USB_MANUFACTURER=\"Arduino\"",
+        "USB_PRODUCT=\"Nano ESP32\"",
     ],
     deps = [
         "@arduino_core_api//:arduino_core_api",
