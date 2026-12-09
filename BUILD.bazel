@@ -590,11 +590,11 @@ cc_binary(
     srcs = [
         "//tools/bazel:esp32s3_firmware_main.cpp",
         "//tools/bazel:pw_assert_nano_esp32.cc",
-        "@arduino_esp32_core//:arduino_main",
     ],
     deps = [
         ":esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@arduino_esp32_core//:arduino_main",
         "@arduino_esp32_core//:esp32s3_spi",
         "@pigweed//pw_assert:assert",
         "@pigweed//pw_bytes",
