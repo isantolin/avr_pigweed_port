@@ -43,9 +43,12 @@ cc_library(
         "variants/arduino_nano_nora/**/*.cpp",
         "variants/arduino_nano_nora/**/*.S",
     ],
-        exclude = ["cores/esp32/main.cpp"],
+        exclude = [
+            "cores/esp32/main.cpp",
+            "cores/esp32/chip-debug-report.cpp",
+        ],
         allow_empty = True,
-    ),
+    ) + ["cores/esp32/chip-debug-report.cpp"],
     hdrs = glob([
         "cores/esp32/**/*.h",
         "cores/esp32/**/*.hpp",
@@ -149,7 +152,7 @@ cc_library(
         "-include",
         "tools/bazel/nano_esp32_build_config.h",
     ],
-    defines = [
+    local_defines = [
         "F_CPU=240000000L",
         "ARDUINO=10819",
         "ARDUINO_NANO_ESP32",
