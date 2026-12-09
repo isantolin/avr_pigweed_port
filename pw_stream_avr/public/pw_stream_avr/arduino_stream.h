@@ -8,10 +8,21 @@
 #include <Arduino.h>
 #include <Stream.h>
 
+// Arduino.h exports function-like min/max macros. Keep them out of
+// Pigweed and libstdc++ headers (numeric_limits::min/max, etc.) while
+// preserving the Arduino API macros for downstream sketch code.
+#pragma push_macro("min")
+#pragma push_macro("max")
+#undef min
+#undef max
+
 #include "pw_bytes/span.h"
 #include "pw_status/status.h"
 #include "pw_status/status_with_size.h"
 #include "pw_stream/stream.h"
+
+#pragma pop_macro("max")
+#pragma pop_macro("min")
 
 namespace avr_port {
 

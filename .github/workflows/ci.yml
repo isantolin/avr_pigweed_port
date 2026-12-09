@@ -312,14 +312,6 @@ jobs:
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: bazel test //tools:arduino_export_manifest_test --test_output=errors
 
-      - name: Archive resolved per-run Bzlmod lockfile
-        if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: bazel-module-lockfile-resolved
-          path: MODULE.bazel.lock
-          if-no-files-found: error
-
       # Validate the real C++20 AVR standard library independently after
       # Bzlmod has resolved the pinned toolchain and all module dependencies.
       - name: Build isolated avr-libstdc++ ATmega2560 probe

@@ -7,9 +7,20 @@
 #include <Arduino.h>
 #endif
 
+// Arduino.h exports function-like min/max macros. Keep them out of
+// Pigweed and libstdc++ headers (numeric_limits::min/max, etc.) while
+// preserving the Arduino API macros for downstream sketch code.
+#pragma push_macro("min")
+#pragma push_macro("max")
+#undef min
+#undef max
+
 #include "pw_digital_io/digital_io.h"
 #include "pw_result/result.h"
 #include "pw_status/status.h"
+
+#pragma pop_macro("max")
+#pragma pop_macro("min")
 
 namespace pw::digital_io {
 

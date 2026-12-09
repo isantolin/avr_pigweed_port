@@ -28,8 +28,9 @@ checkout, CMake/Ninja build, or source-mutating bootstrap.
 The repository intentionally does not commit Bazel's generated `MODULE.bazel.lock`.
 CI resolves the exact pinned Bzlmod graph with `--lockfile_mode=update`, then
 runs resolution again with `--lockfile_mode=error` to verify that the generated
-lockfile is stable. The resolved lockfile is archived as a CI artifact; it is
-not pushed back to the branch.
+lockfile is stable. The generated lockfile exists only in the ephemeral workspace of that CI
+job. It is neither archived/uploaded as a workflow artifact nor pushed to the
+branch; it disappears when the job finishes.
 
 Pigweed AVR adaptations are four reviewed patches applied to that one upstream
 source tree during Bzlmod resolution. The Transfer BUILD patch adds

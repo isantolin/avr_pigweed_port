@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 /bazel-*
 .vscode/
+
+# Bazel resolves this workspace-local dependency lockfile per CI run.
+/MODULE.bazel.lock

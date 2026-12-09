@@ -42,9 +42,24 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+# Public Arduino SPI library for downstream Pigweed peripheral consumers.
+alias(
+    name = "esp32s3_spi",
+    actual = "@arduino_esp32_core//:esp32s3_spi",
+    visibility = ["//visibility:public"],
+)
+
 alias(
     name = "esp32s3_arduino_main",
     actual = "@arduino_esp32_core//:arduino_main",
+    visibility = ["//visibility:public"],
+)
+
+# QEMU uses the same upstream Arduino entrypoint with native USB boot disabled;
+# UART0 remains provided by the normal Nano ESP32 core.
+alias(
+    name = "esp32s3_arduino_main_qemu",
+    actual = "@arduino_esp32_core//:arduino_main_qemu",
     visibility = ["//visibility:public"],
 )
 
@@ -575,11 +590,12 @@ cc_binary(
     srcs = [
         "//tools/bazel:esp32s3_firmware_main.cpp",
         "//tools/bazel:pw_assert_nano_esp32.cc",
-        "@arduino_esp32_core//:arduino_main",
     ],
     deps = [
         ":esp32s3_sdkconfig",
         "@arduino_esp32_core//:esp32s3_arduino_core",
+        "@arduino_esp32_core//:arduino_main",
+        "@arduino_esp32_core//:esp32s3_spi",
         "@pigweed//pw_assert:assert",
         "@pigweed//pw_bytes",
         "@pigweed//pw_status",
