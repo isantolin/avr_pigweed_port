@@ -144,8 +144,24 @@ def _arduino_export_manifest_impl(ctx):
         _ArduinoExportSourcesInfo(files = source_files_depset),
     ]
 
+def _arduino_export_transition_impl(_settings, _attr):
+    return {
+        "@pigweed//pw_chrono:system_clock_backend": str(
+            Label("//pw_chrono_avr:pw_chrono_avr_system_clock"),
+        ),
+    }
+
+
+_arduino_export_transition = transition(
+    implementation = _arduino_export_transition_impl,
+    inputs = [],
+    outputs = ["@pigweed//pw_chrono:system_clock_backend"],
+)
+
+
 arduino_export_manifest = rule(
     implementation = _arduino_export_manifest_impl,
+    cfg = _arduino_export_transition,
     attrs = {
         "deps": attr.label_list(
             aspects = [_arduino_export_sources_aspect],

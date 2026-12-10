@@ -523,12 +523,18 @@ jobs:
             dist/PigweedAVR/src/atomic_avr.cpp
             dist/PigweedAVR/src/pw_metric/metric.h
             dist/PigweedAVR/src/pw_metric/global.h
+            dist/PigweedAVR/src/pw_metric_global.cpp
             dist/PigweedAVR/src/pw_metric/metric_service_pwpb.h
             dist/PigweedAVR/src/pw_metric_proto/metric_service.pwpb.h
             dist/PigweedAVR/src/pw_metric_proto/metric_service.raw_rpc.pb.h
             dist/PigweedAVR/src/pw_metric_metric.cpp
             dist/PigweedAVR/src/pw_metric_metric_walker.cpp
             dist/PigweedAVR/src/pw_metric_metric_service_pwpb.cpp
+            dist/PigweedAVR/src/pw_containers/inline_queue.h
+            dist/PigweedAVR/src/pw_string/util.h
+            dist/PigweedAVR/src/pw_platform_avr/platform.h
+            dist/PigweedAVR/src/platform.cpp
+            dist/PigweedAVR/src/system_clock_avr.cpp
             dist/PigweedAVR/src/pw_transfer_transfer_thread.cpp
             dist/PigweedAVR/gcc15/include/array
             dist/PigweedAVR/src/avr_libstdcpp_functexcept.cpp
@@ -541,6 +547,10 @@ jobs:
               exit 1
             fi
           done
+          if [ -e dist/PigweedAVR/src/system_clock_arduino.cpp ]; then
+            echo "::error::Duplicate SystemClock backend exported: dist/PigweedAVR/src/system_clock_arduino.cpp"
+            exit 1
+          fi
           if [ -e dist/PigweedAVR/src/array ]; then
             echo "::error::Unversioned STL headers must not be dumped directly into PigweedAVR/src"
             exit 1
