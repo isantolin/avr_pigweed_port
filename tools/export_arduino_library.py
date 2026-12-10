@@ -47,7 +47,7 @@ RPC_ROOT = {
 }
 BACKENDS = {
     "pw_assert_avr", "pw_chrono_avr", "pw_chrono_mcu", "pw_log_avr", "pw_metric_avr",
-    "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr", "pw_stream_avr",
+    "pw_platform_avr", "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr", "pw_stream_avr",
 }
 DYNAMIC = (
     ("<vector>", re.compile(r"#\s*include\s*<vector>")),
@@ -298,7 +298,9 @@ def validate(output):
         "src/avr_uart_stream.h", "src/cxx_abi_stubs.cpp",
         "src/pw_rpc/internal/packet.pwpb.h", "src/pw_rpc/server.h",
         "src/pw_rpc/client.h", "src/pw_rpc_client.cpp", "src/pw_rpc_client_call.cpp",
-        "src/pw_containers/vector.h", "src/pw_protobuf/encoder.h",
+        "src/pw_containers/inline_queue.h", "src/pw_containers/vector.h",
+        "src/pw_string/util.h", "src/pw_protobuf/encoder.h",
+        "src/pw_platform_avr/platform.h", "src/platform.cpp",
         "src/pw_transfer/transfer_thread.h", "src/pw_transfer/transfer.pwpb.h",
         "src/pw_transfer/transfer.raw_rpc.pb.h",
         "src/pw_transfer/cooperative_handler_registration.h",
@@ -306,6 +308,7 @@ def validate(output):
         "src/pw_chrono_backend/system_clock_config.h",
         "src/pw_sync_backend/mutex_native.h", "src/assert_avr.cpp", "src/atomic_avr.cpp",
         "src/pw_metric/metric.h", "src/pw_metric/global.h",
+        "src/pw_metric_global.cpp",
         "src/pw_metric/metric_service_pwpb.h",
         "src/pw_metric_proto/metric_service.pwpb.h",
         "src/pw_metric_proto/metric_service.raw_rpc.pb.h",
@@ -317,6 +320,12 @@ def validate(output):
     missing = [item for item in required if not (root / item).is_file()]
     if missing:
         raise FileNotFoundError("Missing Arduino export components:\n" + "\n".join(missing))
+    system_clocks = sorted(path.name for path in src.glob("system_clock_*.cpp"))
+    if len(system_clocks) != 1:
+        raise RuntimeError(
+            "Expected exactly one SystemClock backend in PigweedAVR/src, found: "
+            + (", ".join(system_clocks) if system_clocks else "<none>")
+        )
     header = src / "pw_transfer" / "transfer_thread.h"
     if "PW_TRANSFER_COOPERATIVE 1" not in header.read_text(encoding="utf-8"):
         raise RuntimeError("Cooperative Transfer patch is absent from exported transfer_thread.h")
