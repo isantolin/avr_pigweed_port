@@ -48,6 +48,7 @@ RPC_ROOT = {
 BACKENDS = {
     "pw_assert_avr", "pw_chrono_avr", "pw_chrono_mcu", "pw_log_avr", "pw_metric_avr",
     "pw_platform_avr", "pw_spi_avr", "pw_digital_io_avr", "pw_analog_avr", "pw_stream_avr",
+    "pw_transfer_avr",
 }
 DYNAMIC = (
     ("<vector>", re.compile(r"#\s*include\s*<vector>")),

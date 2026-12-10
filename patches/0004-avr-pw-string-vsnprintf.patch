@@ -1,6 +1,0 @@
-diff --git a/pw_string/format.cc b/pw_string/format.cc
---- a/pw_string/format.cc
-+++ b/pw_string/format.cc
-@@ -37 +37 @@
--  const int result = std::vsnprintf(buffer.data(), buffer.size(), format, args);
-+  const int result = ::vsnprintf(buffer.data(), buffer.size(), format, args);

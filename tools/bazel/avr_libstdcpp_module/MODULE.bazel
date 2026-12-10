@@ -3,6 +3,7 @@ module(
     version = "0.1.0",
 )
 
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
 bazel_dep(name = "rules_cc", version = "0.2.30")
 # BUILD.bazel uses the AVR toolchain platform constraint. Bzlmod modules do
 # not inherit apparent repository mappings from their parent module.
@@ -21,5 +22,7 @@ git_repository(
     remote = "https://github.com/modm-io/avr-libstdcpp.git",
     commit = "e4355030ec32212570ae1a3d21a267a2265fdd5e",
     shallow_since = "2026-09-29T19:09:50Z",
+    patches = ["//:patches/cstdio-avr-snprintf.patch"],
+    patch_args = ["-p1"],
     build_file = "//:avr_libstdcpp.BUILD",
 )

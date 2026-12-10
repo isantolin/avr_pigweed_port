@@ -3,3 +3,9 @@ alias(
     actual = "@avr_libstdcpp_source//:avr_libstdcpp",
     visibility = ["//visibility:public"],
 )
+
+alias(
+    name = "include_dir",
+    actual = "@avr_libstdcpp_source//:include_dir",
+    visibility = ["//visibility:public"],
+)

@@ -95,7 +95,7 @@ cc_test(
         "-DPW_RPC_DYNAMIC_ALLOCATION=0",
     ],
     deps = [
-        "@pigweed//pw_transfer:pw_transfer_avr",
+        "//pw_transfer_avr",
         "@pigweed//pw_bytes",
         "@pigweed//pw_stream",
     ],
@@ -111,7 +111,7 @@ pw_cc_test(
         "-DPW_RPC_DYNAMIC_ALLOCATION=0",
     ],
     deps = [
-        "@pigweed//pw_transfer:pw_transfer_avr_test",
+        "//pw_transfer_avr:pw_transfer_avr_test",
         "@pigweed//pw_bytes",
         "@pigweed//pw_stream",
     ],

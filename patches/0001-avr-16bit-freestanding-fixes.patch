@@ -1,0 +1,611 @@
+diff --git a/pw_checksum/public/pw_checksum/internal/config.h b/pw_checksum/public/pw_checksum/internal/config.h
+index f35d28a4323477705a98036fd0a01c77644060fa..7a8e27bb89df82b3724404f190ea63d10ef70992 100644
+--- a/pw_checksum/public/pw_checksum/internal/config.h
++++ b/pw_checksum/public/pw_checksum/internal/config.h
+@@ -19,7 +19,11 @@
+ #define PW_CHECKSUM_CRC32_1BITS 1
+ 
+ #ifndef PW_CHECKSUM_CRC32_DEFAULT_IMPL
++#if defined(__AVR__) || defined(ARDUINO_ARCH_AVR)
++#define PW_CHECKSUM_CRC32_DEFAULT_IMPL PW_CHECKSUM_CRC32_4BITS
++#else
+ #define PW_CHECKSUM_CRC32_DEFAULT_IMPL PW_CHECKSUM_CRC32_8BITS
++#endif
+ #endif  // PW_CHECKSUM_CRC32_DEFAULT_IMPL
+ 
+ #ifdef __cplusplus
+diff --git a/pw_containers/public/pw_containers/internal/intrusive_list_item.h b/pw_containers/public/pw_containers/internal/intrusive_list_item.h
+index 431f7dfe4e187d1f342b0889c15c3a958160d09f..784fbf691b912d6d63179539991bc6a0c110685f 100644
+--- a/pw_containers/public/pw_containers/internal/intrusive_list_item.h
++++ b/pw_containers/public/pw_containers/internal/intrusive_list_item.h
+@@ -23,6 +23,9 @@ namespace pw::containers::internal {
+ template <typename>
+ class GenericIntrusiveList;
+ 
++template <typename, typename>
++class Incrementable;
++
+ class GenericIntrusiveQueue;
+ 
+ /// Base class for items that can be included in intrusive lists.
+diff --git a/pw_protobuf/public/pw_protobuf/buffer_encoder.h b/pw_protobuf/public/pw_protobuf/buffer_encoder.h
+index 9a9a0c7212c5d4889260f51276da27551860d926..b16b17a602e068cc2403f6cbed61d90ef6ad48fc 100644
+--- a/pw_protobuf/public/pw_protobuf/buffer_encoder.h
++++ b/pw_protobuf/public/pw_protobuf/buffer_encoder.h
+@@ -18,6 +18,7 @@
+ #include <string_view>
+ #include <type_traits>
+ 
++#include "pw_assert/check.h"
+ #include "pw_bytes/span.h"
+ #include "pw_protobuf/serialized_size.h"
+ #include "pw_protobuf/wire_format.h"
+@@ -296,14 +297,26 @@ class BufferEncoderView {
+   }
+ 
+   void UncheckedWriteDouble(uint32_t field_number, double value) {
+-    UncheckedWriteTag(field_number, WireType::kFixed64);
+-    UncheckedWriteBytes(&value, sizeof(value));
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)field_number;
++      (void)value;
++      PW_CRASH("Protobuf double requires a 64-bit native double");
++    } else {
++      UncheckedWriteTag(field_number, WireType::kFixed64);
++      UncheckedWriteBytes(&value, sizeof(value));
++    }
+   }
+   pw::Status WriteDouble(uint32_t field_number, double value) {
+-    if (EnsureSpace(TagSizeBytes(field_number) + kMaxSizeBytesDouble)) {
+-      UncheckedWriteDouble(field_number, value);
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)field_number;
++      (void)value;
++      return Status::Unimplemented();
++    } else {
++      if (EnsureSpace(TagSizeBytes(field_number) + kMaxSizeBytesDouble)) {
++        UncheckedWriteDouble(field_number, value);
++      }
++      return status();
+     }
+-    return status();
+   }
+ 
+   // Delimited types
+@@ -543,11 +556,23 @@ class BufferEncoderView {
+ 
+   void UncheckedWritePackedDouble(uint32_t field_number,
+                                   span<const double> values) {
+-    UncheckedWritePackedFixed(field_number, as_bytes(values), sizeof(double));
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)field_number;
++      (void)values;
++      PW_CRASH("Protobuf double requires a 64-bit native double");
++    } else {
++      UncheckedWritePackedFixed(field_number, as_bytes(values), sizeof(double));
++    }
+   }
+   pw::Status WritePackedDouble(uint32_t field_number,
+                                span<const double> values) {
+-    return WritePackedFixed(field_number, as_bytes(values), sizeof(double));
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)field_number;
++      (void)values;
++      return Status::Unimplemented();
++    } else {
++      return WritePackedFixed(field_number, as_bytes(values), sizeof(double));
++    }
+   }
+ 
+   // Vector/Repeated support helpers (templated to avoid header dependencies)
+diff --git a/pw_protobuf/public/pw_protobuf/decoder.h b/pw_protobuf/public/pw_protobuf/decoder.h
+index 9282b638042629f7d6ff3eb9ea00eb8f64acbd86..928bb483e55ce9b80cf56a88488a05fb1cd0ab79 100644
+--- a/pw_protobuf/public/pw_protobuf/decoder.h
++++ b/pw_protobuf/public/pw_protobuf/decoder.h
+@@ -175,9 +175,12 @@ class Decoder {
+   ///
+   /// @param[out] out Pointer to store the read `double` value.
+   Status ReadDouble(double* out) {
+-    static_assert(sizeof(double) == sizeof(uint64_t),
+-                  "Double and uint64_t must be the same size for protobufs");
+-    return ReadFixed(out);
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)out;
++      return Status::Unimplemented();
++    } else {
++      return ReadFixed(out);
++    }
+   }
+ 
+   /// Reads a proto `string` value from the current cursor position as a view.
+diff --git a/pw_protobuf/public/pw_protobuf/encoder.h b/pw_protobuf/public/pw_protobuf/encoder.h
+index 232e94cafc45399dbfb67a2fc194db120367bab7..ebc56710b11d20dfdb1374431a7bed46ad609185 100644
+--- a/pw_protobuf/public/pw_protobuf/encoder.h
++++ b/pw_protobuf/public/pw_protobuf/encoder.h
+@@ -27,6 +27,7 @@
+ #include "pw_containers/vector.h"
+ #include "pw_function/function_ref.h"
+ #include "pw_memory/internal/sibling_cast.h"
++#include "pw_polyfill/language_feature_macros.h"
+ #include "pw_protobuf/config.h"
+ #include "pw_protobuf/internal/codegen.h"
+ #include "pw_protobuf/wire_format.h"
+@@ -169,7 +170,8 @@ class StreamEncoder {
+   /// @param[in] writer The destination stream writer for serialized data.
+   /// @param[in] scratch_buffer Buffer for staging nested submessages before
+   /// their final sizes are known.
+-  constexpr StreamEncoder(stream::Writer& writer, ByteSpan scratch_buffer)
++  PW_CONSTEXPR_CPP20 StreamEncoder(stream::Writer& writer,
++                                   ByteSpan scratch_buffer)
+       : status_(OkStatus()),
+         write_when_empty_(true),
+         parent_(nullptr),
+@@ -638,20 +640,30 @@ class StreamEncoder {
+   ///
+   /// @pre Encoder has no active child encoder.
+   Status WriteDouble(uint32_t field_number, double value) {
+-    static_assert(sizeof(double) == sizeof(uint64_t),
+-                  "Double and uint64_t are not the same size");
++#if defined(__SIZEOF_DOUBLE__) && __SIZEOF_DOUBLE__ == 8
+     uint64_t integral_value;
+     std::memcpy(&integral_value, &value, sizeof(value));
+     std::array<std::byte, sizeof(value)> data =
+         bytes::CopyInOrder(endian::little, integral_value);
+     return WriteFixed(field_number, data);
++#else
++    (void)field_number;
++    (void)value;
++    return Status::Unimplemented();
++#endif
+   }
+ 
+   /// Writes a repeated `double` field using packed encoding.
+   ///
+   /// @pre Encoder has no active child encoder.
+   Status WritePackedDouble(uint32_t field_number, span<const double> values) {
+-    return WritePackedFixed(field_number, as_bytes(values), sizeof(double));
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)field_number;
++      (void)values;
++      return Status::Unimplemented();
++    } else {
++      return WritePackedFixed(field_number, as_bytes(values), sizeof(double));
++    }
+   }
+ 
+   /// Writes a repeated `double` field using packed encoding.
+@@ -659,9 +671,15 @@ class StreamEncoder {
+   /// @pre Encoder has no active child encoder.
+   Status WriteRepeatedDouble(uint32_t field_number,
+                              const pw::Vector<double>& values) {
+-    return WritePackedFixed(field_number,
+-                            as_bytes(span(values.data(), values.size())),
+-                            sizeof(double));
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)field_number;
++      (void)values;
++      return Status::Unimplemented();
++    } else {
++      return WritePackedFixed(field_number,
++                              as_bytes(span(values.data(), values.size())),
++                              sizeof(double));
++    }
+   }
+ 
+   /// Writes a proto `bytes` field as a key-value pair. This can also be used to
+@@ -787,7 +805,7 @@ class StreamEncoder {
+   struct NestedCountingEncoderTag {};
+ 
+   // Constructor for MemoryEncoder.
+-  constexpr explicit StreamEncoder(ByteSpan dest)
++  PW_CONSTEXPR_CPP20 explicit StreamEncoder(ByteSpan dest)
+       : status_(OkStatus()),
+         write_when_empty_(true),
+         parent_(nullptr),
+@@ -798,9 +816,9 @@ class StreamEncoder {
+ 
+   // If this encoder was spawned from a failed encoder, it also starts in a
+   // failed state.
+-  constexpr StreamEncoder(StreamEncoder& parent,
+-                          ByteSpan scratch_buffer,
+-                          bool write_when_empty = true)
++  PW_CONSTEXPR_CPP20 StreamEncoder(StreamEncoder& parent,
++                                   ByteSpan scratch_buffer,
++                                   bool write_when_empty = true)
+       : status_(parent.status_),
+         write_when_empty_(write_when_empty),
+         parent_(&parent),
+@@ -1055,7 +1073,7 @@ class MemoryEncoder : public StreamEncoder {
+   /// Constructs a `MemoryEncoder` targeting the `dest` buffer.
+   ///
+   /// @param[in] dest The destination buffer for serialized protobuf data.
+-  constexpr MemoryEncoder(ByteSpan dest) : StreamEncoder(dest) {}
++  PW_CONSTEXPR_CPP20 MemoryEncoder(ByteSpan dest) : StreamEncoder(dest) {}
+ 
+   /// @pre Encoder has no active child encoder.
+   /// @post If this encoder is a nested one, the parent encoder is unlocked and
+diff --git a/pw_protobuf/public/pw_protobuf/internal/codegen.h b/pw_protobuf/public/pw_protobuf/internal/codegen.h
+index 04daf567ddfa7af9ccb19c94a07cb90ac6cadc22..511ffe2df8d8c2f4715ae3e2e11d9492a7baf4bd 100644
+--- a/pw_protobuf/public/pw_protobuf/internal/codegen.h
++++ b/pw_protobuf/public/pw_protobuf/internal/codegen.h
+@@ -64,7 +64,7 @@ enum class CallbackType {
+ // is only the size of a pointer to that span.
+ class MessageField {
+  public:
+-  static constexpr unsigned int kMaxFieldSize = (1u << 16) - 1;
++  static constexpr uint32_t kMaxFieldSize = (uint32_t{1} << 16) - 1;
+ 
+   constexpr MessageField(uint32_t field_number,
+                          WireType wire_type,
+@@ -174,8 +174,11 @@ class MessageField {
+   // TODO: b/234875722 - Could be replaced by a class MessageDescriptor*
+   const span<const MessageField>* nested_message_fields_;
+ };
+-static_assert(sizeof(MessageField) <= sizeof(size_t) * 4,
+-              "MessageField should be four words or less");
++static_assert(
++    sizeof(MessageField) <=
++        (sizeof(size_t) < sizeof(uint32_t) ? sizeof(uint32_t) * 4
++                                           : sizeof(size_t) * 4),
++    "MessageField should be four 32-bit words or less on 16-bit targets");
+ 
+ // Traits for a generated PWPB Message struct, specialized by codegen.
+ template <typename T>
+diff --git a/pw_protobuf/public/pw_protobuf/serialized_size.h b/pw_protobuf/public/pw_protobuf/serialized_size.h
+index 4d7365d5ded1d56616fa6d2564f50f1b4d4408a6..4d0de964fc48f3e0623bfd89e6b8340e8a34c080 100644
+--- a/pw_protobuf/public/pw_protobuf/serialized_size.h
++++ b/pw_protobuf/public/pw_protobuf/serialized_size.h
+@@ -132,7 +132,7 @@ constexpr size_t SizeOfFieldFloat(T field_number) {
+ }
+ template <typename T>
+ constexpr size_t SizeOfFieldDouble(T field_number) {
+-  return TagSizeBytes(field_number) + sizeof(double);
++  return TagSizeBytes(field_number) + kMaxSizeBytesDouble;
+ }
+ template <typename T>
+ constexpr size_t SizeOfFieldInt32(T field_number, int32_t value = -1) {
+diff --git a/pw_protobuf/public/pw_protobuf/stream_decoder.h b/pw_protobuf/public/pw_protobuf/stream_decoder.h
+index c7a8667e0d802e1607f6a228a81a5981a365db50..48452fdfe65212f9be1483bef7b14b85c9ea91d3 100644
+--- a/pw_protobuf/public/pw_protobuf/stream_decoder.h
++++ b/pw_protobuf/public/pw_protobuf/stream_decoder.h
+@@ -499,9 +499,11 @@ class StreamDecoder {
+ 
+   /// Reads a proto `double` value from the current position.
+   Result<double> ReadDouble() {
+-    static_assert(sizeof(double) == sizeof(uint64_t),
+-                  "Double and uint64_t must be the same size for protobufs");
+-    return ReadFixedField<double>();
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      return Status::Unimplemented();
++    } else {
++      return ReadFixedField<double>();
++    }
+   }
+ 
+   /// Reads repeated `double` values from the current position using packed
+@@ -510,9 +512,12 @@ class StreamDecoder {
+   /// @param[out] out Destination span for read values.
+   /// @returns Status with the number of values successfully read.
+   StatusWithSize ReadPackedDouble(span<double> out) {
+-    static_assert(sizeof(double) == sizeof(uint64_t),
+-                  "Double and uint64_t must be the same size for protobufs");
+-    return ReadPackedFixedField(as_writable_bytes(out), sizeof(double));
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)out;
++      return StatusWithSize::Unimplemented();
++    } else {
++      return ReadPackedFixedField(as_writable_bytes(out), sizeof(double));
++    }
+   }
+ 
+   /// Reads repeated `double` values from the current position into the vector,
+@@ -520,7 +525,12 @@ class StreamDecoder {
+   ///
+   /// @param[out] out Vector where values will be appended.
+   Status ReadRepeatedDouble(pw::Vector<double>& out) {
+-    return ReadRepeatedFixedField<double>(out);
++    if constexpr (sizeof(double) != sizeof(uint64_t)) {
++      (void)out;
++      return Status::Unimplemented();
++    } else {
++      return ReadRepeatedFixedField<double>(out);
++    }
+   }
+ 
+   /// Reads a proto `string` value from the current position into the provided
+diff --git a/pw_protobuf/public/pw_protobuf/wire_format.h b/pw_protobuf/public/pw_protobuf/wire_format.h
+index 71acd3725dd785007a5cb0dc851140d6b9b89492..8bb7ab7fb222aecd3814bfdf52821fbdb94b44c7 100644
+--- a/pw_protobuf/public/pw_protobuf/wire_format.h
++++ b/pw_protobuf/public/pw_protobuf/wire_format.h
+@@ -25,7 +25,7 @@ namespace pw::protobuf {
+ /// Per the protobuf specification, valid field numbers range between `1` and
+ /// `2^29 - 1`, inclusive. The numbers `19000` to `19999` are reserved for
+ /// internal use by protobuf implementations.
+-inline constexpr static uint32_t kMaxFieldNumber = (1u << 29) - 1;
++inline constexpr static uint32_t kMaxFieldNumber = (uint32_t{1} << 29) - 1;
+ inline constexpr static uint32_t kFirstReservedNumber = 19000;
+ inline constexpr static uint32_t kLastReservedNumber = 19999;
+ 
+diff --git a/pw_rpc/packet.cc b/pw_rpc/packet.cc
+index 2e1aabf11318f8f549f4b93c0878bd546cfaadb5..8da7d40eaffad1f20971796b9ff4f918abdd9a1a 100644
+--- a/pw_rpc/packet.cc
++++ b/pw_rpc/packet.cc
+@@ -22,7 +22,7 @@ namespace pw::rpc::internal {
+ 
+ using pwpb::PacketType;
+ 
+-namespace RpcPacket = pwpb::RpcPacket;
++namespace RpcPacketProto = ::pw::rpc::internal::pwpb::RpcPacket;
+ 
+ Result<Packet> Packet::FromBuffer(ConstByteSpan data) {
+   Packet packet;
+@@ -30,11 +30,11 @@ Result<Packet> Packet::FromBuffer(ConstByteSpan data) {
+   protobuf::Decoder decoder(data);
+ 
+   while ((status = decoder.Next()).ok()) {
+-    RpcPacket::Fields field =
+-        static_cast<RpcPacket::Fields>(decoder.FieldNumber());
++    RpcPacketProto::Fields field =
++        static_cast<RpcPacketProto::Fields>(decoder.FieldNumber());
+ 
+     switch (field) {
+-      case RpcPacket::Fields::kType: {
++      case RpcPacketProto::Fields::kType: {
+         uint32_t value;
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadUint32(&value).IgnoreError();
+@@ -42,27 +42,27 @@ Result<Packet> Packet::FromBuffer(ConstByteSpan data) {
+         break;
+       }
+ 
+-      case RpcPacket::Fields::kChannelId:
++      case RpcPacketProto::Fields::kChannelId:
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadUint32(&packet.channel_id_).IgnoreError();
+         break;
+ 
+-      case RpcPacket::Fields::kServiceId:
++      case RpcPacketProto::Fields::kServiceId:
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadFixed32(&packet.service_id_).IgnoreError();
+         break;
+ 
+-      case RpcPacket::Fields::kMethodId:
++      case RpcPacketProto::Fields::kMethodId:
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadFixed32(&packet.method_id_).IgnoreError();
+         break;
+ 
+-      case RpcPacket::Fields::kPayload:
++      case RpcPacketProto::Fields::kPayload:
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadBytes(&packet.payload_).IgnoreError();
+         break;
+ 
+-      case RpcPacket::Fields::kStatus: {
++      case RpcPacketProto::Fields::kStatus: {
+         uint32_t value;
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadUint32(&value).IgnoreError();
+@@ -70,7 +70,7 @@ Result<Packet> Packet::FromBuffer(ConstByteSpan data) {
+         break;
+       }
+ 
+-      case RpcPacket::Fields::kCallId:
++      case RpcPacketProto::Fields::kCallId:
+         // A decode error will propagate from Next() and terminate the loop.
+         decoder.ReadUint32(&packet.call_id_).IgnoreError();
+         break;
+@@ -85,7 +85,7 @@ Result<Packet> Packet::FromBuffer(ConstByteSpan data) {
+ }
+ 
+ Result<ConstByteSpan> Packet::Encode(ByteSpan buffer) const {
+-  RpcPacket::MemoryEncoder rpc_packet(buffer);
++  RpcPacketProto::MemoryEncoder rpc_packet(buffer);
+ 
+   // The payload is encoded first, as it may share the encode buffer.
+   if (!payload_.empty()) {
+diff --git a/pw_rpc/public/pw_rpc/internal/call.h b/pw_rpc/public/pw_rpc/internal/call.h
+index db8c27f0592af2ddce88fc8bb7c76144146e7773..1246a16928e9fe781df2c51d65cfad8bc3081e41 100644
+--- a/pw_rpc/public/pw_rpc/internal/call.h
++++ b/pw_rpc/public/pw_rpc/internal/call.h
+@@ -565,7 +565,7 @@ class Call : public IntrusiveForwardList<Call>::Item, private rpc::Writer {
+ 
+       if (decoder.Decode(payload, proto_struct).ok()) {
+         const uint32_t original_id = id();
+-        proto_on_next_local = std::move(proto_on_next);
++        proto_on_next_local = std::exchange(proto_on_next, nullptr);
+ 
+         rpc_lock().unlock();
+         proto_on_next_local(proto_struct);
+@@ -573,7 +573,6 @@ class Call : public IntrusiveForwardList<Call>::Item, private rpc::Writer {
+ 
+         // Restore the original callback if the original call is still active
+         // and the callback has not been replaced.
+-        // NOLINTNEXTLINE(bugprone-use-after-move)
+         const bool callback_replaced = proto_on_next != nullptr;
+         if (active_locked() && id() == original_id && !callback_replaced) {
+           restore_on_next(std::move(proto_on_next_local));
+diff --git a/pw_tokenizer/public/pw_tokenizer/encode_args.h b/pw_tokenizer/public/pw_tokenizer/encode_args.h
+index a6dfddd4a72a3bb514a8a7b730b4bc1863b1c7f2..1ddf420c9132382dbe237eb599fafc868e2f3780 100644
+--- a/pw_tokenizer/public/pw_tokenizer/encode_args.h
++++ b/pw_tokenizer/public/pw_tokenizer/encode_args.h
+@@ -113,7 +113,7 @@ class EncodedMessage {
+                  pw_tokenizer_ArgTypes types,
+                  va_list args) {
+     auto token_bytes = TokenBytes(token);
+-    static_assert(token_bytes.size() == sizeof(pw_tokenizer_Token));
++    static_assert(sizeof(token_bytes) == sizeof(pw_tokenizer_Token));
+     std::memcpy(data_, token_bytes.data(), token_bytes.size());
+     size_ =
+         sizeof(token) +
+diff --git a/pw_tokenizer/public/pw_tokenizer/internal/argument_types.h b/pw_tokenizer/public/pw_tokenizer/internal/argument_types.h
+index b1c77db0792120cece6f95df8f44cbd0562cf2be..461d43144c136ccc6edb68699c000d9237814b78 100644
+--- a/pw_tokenizer/public/pw_tokenizer/internal/argument_types.h
++++ b/pw_tokenizer/public/pw_tokenizer/internal/argument_types.h
+@@ -96,7 +96,8 @@ constexpr pw_tokenizer_ArgTypes VarargsType() {
+   } else if constexpr (!std::is_null_pointer<ArgType>() &&
+                        std::is_convertible<ArgType, const char*>()) {
+     return PW_TOKENIZER_ARG_TYPE_STRING;
+-  } else if constexpr (sizeof(ArgType) == sizeof(int64_t)) {
++  } else if constexpr (sizeof(ArgType) > sizeof(int)) {
++    static_assert(sizeof(ArgType) <= sizeof(int64_t));
+     return PW_TOKENIZER_ARG_TYPE_INT64;
+   } else {
+     static_assert(sizeof(ArgType) <= sizeof(int));
+diff --git a/pw_transfer/context.cc b/pw_transfer/context.cc
+index db7642e0e0d162801c301e46033e7513863b87c5..f222160429563b83c227983bcbd85fb5e3febe69 100644
+--- a/pw_transfer/context.cc
++++ b/pw_transfer/context.cc
+@@ -550,7 +550,7 @@ void Context::PerformInitialHandshake(const Chunk& chunk) {
+       set_transfer_state(TransferState::kWaiting);
+ 
+       PW_LOG_DEBUG(
+-          "Transfer %u tried to start on protocol version %d, but peer only "
++          "Transfer %lu tried to start on protocol version %d, but peer only "
+           "supports legacy",
+           id_for_log(),
+           static_cast<int>(desired_protocol_version_));
+@@ -579,7 +579,7 @@ void Context::UpdateLocalProtocolConfigurationFromPeer(const Chunk& chunk) {
+   configured_protocol_version_ =
+       std::min(desired_protocol_version_, chunk.protocol_version());
+ 
+-  PW_LOG_INFO("Transfer %u: using protocol version %d",
++  PW_LOG_INFO("Transfer %lu: using protocol version %d",
+               id_for_log(),
+               static_cast<int>(configured_protocol_version_));
+ }
+@@ -610,7 +610,7 @@ void Context::HandleTransmitChunk(const Chunk& chunk) {
+         HandleTransferParametersUpdate(chunk);
+       } else {
+         PW_LOG_ERROR(
+-            "Transmit transfer %u was configured to use protocol version %d "
++            "Transmit transfer %lu was configured to use protocol version %d "
+             "but received a chunk with version %d",
+             id_for_log(),
+             static_cast<int>(configured_protocol_version_),
+@@ -658,7 +658,7 @@ void Context::HandleTransferParametersUpdate(const Chunk& chunk) {
+ 
+     offset_ = chunk.offset();
+   } else if (chunk.window_end_offset() <= offset_) {
+-    PW_LOG_DEBUG("Transfer %u ignoring old rolling window chunk", id_for_log());
++    PW_LOG_DEBUG("Transfer %lu ignoring old rolling window chunk", id_for_log());
+     SetTimeout(chunk_timeout_);
+     return;
+   }
+@@ -745,13 +745,13 @@ void Context::TransmitNextChunk(bool retransmit_requested) {
+     if (offset_ == window_end_offset_) {
+       if (retransmit_requested) {
+         PW_LOG_ERROR(
+-            "Transfer %u: received an empty retransmit request, but there is "
++            "Transfer %lu: received an empty retransmit request, but there is "
+             "still data to send; aborting with RESOURCE_EXHAUSTED",
+             id_for_log());
+         TerminateTransfer(Status::ResourceExhausted());
+       } else {
+         PW_LOG_DEBUG(
+-            "Transfer %u: ignoring continuation packet for transfer window "
++            "Transfer %lu: ignoring continuation packet for transfer window "
+             "that has already been sent",
+             id_for_log());
+         SetTimeout(chunk_timeout_);
+@@ -827,7 +827,7 @@ void Context::HandleReceiveChunk(const Chunk& chunk) {
+ 
+   if (chunk.protocol_version() != configured_protocol_version_) {
+     PW_LOG_ERROR(
+-        "Receive transfer %u was configured to use protocol version %d "
++        "Receive transfer %lu was configured to use protocol version %d "
+         "but received a chunk with version %d",
+         id_for_log(),
+         static_cast<int>(configured_protocol_version_),
+@@ -905,7 +905,7 @@ void Context::HandleReceivedData(const Chunk& chunk) {
+       //
+       // Start ack confs do not come with an offset set, so it can get stuck
+       // here if we are doing an offset transfer.
+-      PW_LOG_DEBUG("Transfer %u received duplicate chunk with offset %u",
++      PW_LOG_DEBUG("Transfer %lu received duplicate chunk with offset %u",
+                    id_for_log(),
+                    static_cast<unsigned>(chunk.offset()));
+       UpdateTransferParameters(TransmitAction::kRetransmit);
+@@ -929,7 +929,7 @@ void Context::HandleReceivedData(const Chunk& chunk) {
+ 
+   if (chunk.offset() + chunk.payload().size() > window_end_offset_) {
+     PW_LOG_WARN(
+-        "Transfer %u received more data than what was requested (%u received "
++        "Transfer %lu received more data than what was requested (%u received "
+         "for %u pending); attempting to recover.",
+         id_for_log(),
+         static_cast<unsigned>(chunk.payload().size()),
+@@ -982,7 +982,7 @@ void Context::HandleReceivedData(const Chunk& chunk) {
+   if (chunk.window_end_offset() != 0) {
+     if (chunk.window_end_offset() < offset_) {
+       PW_LOG_ERROR(
+-          "Transfer %u got invalid end offset of %u (current offset %u)",
++          "Transfer %lu got invalid end offset of %u (current offset %u)",
+           id_for_log(),
+           static_cast<unsigned>(chunk.window_end_offset()),
+           static_cast<unsigned>(offset_));
+@@ -995,7 +995,7 @@ void Context::HandleReceivedData(const Chunk& chunk) {
+       // receiver has advertised. If this occurs, there is a bug in the
+       // transmitter implementation. Terminate the transfer.
+       PW_LOG_ERROR(
+-          "Transfer %u transmitter sent invalid end offset of %u, "
++          "Transfer %lu transmitter sent invalid end offset of %u, "
+           "greater than receiver offset %u",
+           id_for_log(),
+           static_cast<unsigned>(chunk.window_end_offset()),
+@@ -1039,7 +1039,7 @@ void Context::HandleTerminatingChunk(const Chunk& chunk) {
+ 
+     case Chunk::Type::kCompletionAck:
+       PW_LOG_INFO(
+-          "Transfer %u completed with status %u", id_for_log(), status_.code());
++          "Transfer %lu completed with status %u", id_for_log(), status_.code());
+       SetInactive();
+       break;
+ 
+@@ -1113,7 +1113,7 @@ void Context::SendFinalStatusChunk(bool with_resource_id) {
+     // version for the status chunk.
+     configured_protocol_version_ = desired_protocol_version_;
+     PW_LOG_WARN(
+-        "Transfer %u ending before protocol version was confirmed; using "
++        "Transfer %lu ending before protocol version was confirmed; using "
+         "version %u",
+         id_for_log(),
+         static_cast<unsigned>(desired_protocol_version_));
+@@ -1188,7 +1188,7 @@ void Context::HandleTimeout() {
+ void Context::Retry() {
+   if (retries_ == max_retries_ || lifetime_retries_ == max_lifetime_retries_) {
+     PW_LOG_ERROR(
+-        "Transfer %u failed to receive a chunk after %u retries (lifetime %u).",
++        "Transfer %lu failed to receive a chunk after %u retries (lifetime %u).",
+         id_for_log(),
+         static_cast<unsigned>(retries_),
+         static_cast<unsigned>(lifetime_retries_));
+@@ -1242,7 +1242,7 @@ void Context::Retry() {
+   // Otherwise, resend the most recent chunk. If the reader doesn't support
+   // seeking, this isn't possible, so just terminate the transfer immediately.
+   if (!SeekReader(last_chunk_offset_).ok()) {
+-    PW_LOG_ERROR("Transmit transfer %u timed out waiting for new parameters.",
++    PW_LOG_ERROR("Transmit transfer %lu timed out waiting for new parameters.",
+                  id_for_log());
+     PW_LOG_ERROR("Retrying requires a seekable reader. Alas, ours is not.");
+     TerminateTransfer(Status::DeadlineExceeded());
+diff --git a/pw_transfer/public/pw_transfer/internal/context.h b/pw_transfer/public/pw_transfer/internal/context.h
+index c06b402529ea58dc7e01c9c0342ec00e499946de..db445d7bae9a14e422c795ceca7c70c894e3778d 100644
+--- a/pw_transfer/public/pw_transfer/internal/context.h
++++ b/pw_transfer/public/pw_transfer/internal/context.h
+@@ -227,10 +227,10 @@ class Context {
+ 
+   void set_transfer_state(TransferState state) { transfer_state_ = state; }
+ 
+-  // The session ID as unsigned instead of uint32_t so it can be used with %u.
+-  unsigned id_for_log() const {
+-    static_assert(sizeof(unsigned) >= sizeof(session_id_));
+-    return static_cast<unsigned>(session_id_);
++  // Preserve the full session ID on targets with 16-bit unsigned.
++  unsigned long id_for_log() const {
++    static_assert(sizeof(unsigned long) >= sizeof(session_id_));
++    return static_cast<unsigned long>(session_id_);
+   }
+ 
+   stream::Writer& writer() {

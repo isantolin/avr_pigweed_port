@@ -1,6 +1,19 @@
+load("@bazel_skylib//rules/directory:directory.bzl", "directory")
+load("@bazel_skylib//rules/directory:subdirectory.bzl", "subdirectory")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
+
+directory(
+    name = "root_dir",
+    srcs = glob(["gcc15/include/*", "gcc15/include/**/*"]),
+)
+
+subdirectory(
+    name = "include_dir",
+    parent = ":root_dir",
+    path = "gcc15/include",
+)
 
 cc_library(
     name = "avr_libstdcpp",
