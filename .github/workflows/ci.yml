@@ -72,31 +72,16 @@ jobs:
           bazel mod deps --lockfile_mode=error
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
-          output_base="$(bazel info output_base)"
-          mapfile -t pigweed_roots < <(
-            find -L "$output_base/external" -type f -name AVR_PIGWEED_PATCH_OWNER -print |
-              sed 's#/AVR_PIGWEED_PATCH_OWNER$##'
-          )
-          if [ "${#pigweed_roots[@]}" -ne 1 ]; then
-            printf 'Expected exactly one patched Pigweed repository, found %s:\\n' "${#pigweed_roots[@]}"
-            printf '%s\\n' "${pigweed_roots[@]}"
-            exit 1
-          fi
-          pigweed_root="${pigweed_roots[0]}"
+          bazel query //pw_transfer_avr:pw_transfer_avr
+          bazel query //pw_transfer_avr:pw_transfer_avr_test
+          pigweed_build="$(bazel query --output=location @pigweed//pw_transfer:BUILD.bazel | cut -d: -f1)"
+          pigweed_root="$(dirname "$(dirname "$pigweed_build")")"
           test -s "$pigweed_root/pw_transfer/context.cc"
           test -s "$pigweed_root/pw_string/format.cc"
-          test -s "$pigweed_root/AVR_PIGWEED_REVISION"
-          test -s "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
-          grep -q 'isantolin/avr_pigweed_port' "$pigweed_root/AVR_PIGWEED_PATCH_OWNER"
-          grep -q '::vsnprintf(' "$pigweed_root/pw_string/format.cc"
-          grep -q 'toolchains_avr' "$pigweed_root/MODULE.bazel"
-          if [ ! -s "$pigweed_root/pw_transfer/public/pw_transfer/cooperative_handler_registration.h" ]; then
-            echo "::error::Bzlmod patch 0003b did not create cooperative_handler_registration.h"
-            grep -n '^diff --git' patches/0003b-avr-pw-transfer-bazel-targets.patch
-            exit 1
-          fi
+          grep -q 'std::vsnprintf(' "$pigweed_root/pw_string/format.cc"
           grep -q 'name = "pw_transfer_avr"' "$pigweed_root/pw_transfer/BUILD.bazel"
           grep -q 'name = "pw_transfer_avr_test"' "$pigweed_root/pw_transfer/BUILD.bazel"
+          test -s pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h
           test ! -e tools/bazel/pw_transfer.bzl
           test ! -e third_party/pigweed
 
@@ -425,7 +410,7 @@ jobs:
           required = {
               "external/pigweed+/pw_transfer/context.cc",
               "external/pigweed+/pw_transfer/transfer_thread.cc",
-              "external/pigweed+/pw_transfer/public/pw_transfer/cooperative_handler_registration.h",
+              "pw_transfer_avr/public/pw_transfer/cooperative_handler_registration.h",
               "external/pigweed+/pw_sync_baremetal/public/pw_sync_baremetal/mutex_native.h",
               "external/pigweed+/pw_sync_baremetal/public/pw_sync_baremetal/mutex_inline.h",
           }

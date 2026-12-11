@@ -1,0 +1,882 @@
+diff --git a/pw_transfer/BUILD.bazel b/pw_transfer/BUILD.bazel
+index 882c8c529fa8c86961629edc8d054c24d84550dc..5a559215057d07c5f0ed9df305fbd5834ce0d281 100644
+--- a/pw_transfer/BUILD.bazel
++++ b/pw_transfer/BUILD.bazel
+@@ -34,6 +34,72 @@ package(
+ 
+ licenses(["notice"])
+ 
++# Bare-metal AVR implementation of the same upstream Transfer sources. This
++# target is in the canonical Pigweed repository so no repository rule copies
++# or re-exports a second source tree.
++_AVR_COOPERATIVE_SOURCES = [
++    "chunk.cc",
++    "client.cc",
++    "client_context.cc",
++    "context.cc",
++    "rate_estimate.cc",
++    "server_context.cc",
++    "transfer.cc",
++    "transfer_thread.cc",
++]
++_AVR_COOPERATIVE_DEPS = [
++    "//pw_assert:assert",
++    "//pw_assert:check",
++    "//pw_bytes",
++    "//pw_chrono:system_clock",
++    "//pw_containers:intrusive_forward_list",
++    "//pw_function",
++    "//pw_log",
++    "//pw_log:rate_limited",
++    "//pw_preprocessor",
++    "//pw_protobuf",
++    "//pw_result",
++    "//pw_rpc:client_server",
++    "//pw_rpc:internal_packet_pwpb",
++    "//pw_rpc/raw:client_api",
++    "//pw_rpc/raw:server_api",
++    "//pw_span",
++    "//pw_status",
++    "//pw_stream",
++    "//pw_sync:no_lock",
++    ":config",
++    ":transfer_pwpb",
++    ":transfer_raw_rpc",
++    "//pw_varint",
++]
++cc_library(
++    name = "pw_transfer_avr",
++    srcs = _AVR_COOPERATIVE_SOURCES,
++    hdrs = glob(["public/pw_transfer/**/*.h"], exclude = ["public/pw_transfer/internal/config.h"]),
++    strip_include_prefix = "public",
++    defines = [
++        "PW_TRANSFER_COOPERATIVE=1",
++        "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
++        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
++    ],
++    deps = _AVR_COOPERATIVE_DEPS,
++)
++# This target exposes bounded-queue injection only for host and emulated
++# integration tests; firmware consumers use :pw_transfer_avr.
++cc_library(
++    name = "pw_transfer_avr_test",
++    srcs = _AVR_COOPERATIVE_SOURCES,
++    hdrs = glob(["public/pw_transfer/**/*.h"], exclude = ["public/pw_transfer/internal/config.h"]),
++    strip_include_prefix = "public",
++    defines = [
++        "PW_TRANSFER_COOPERATIVE=1",
++        "PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY=2",
++        "PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE=32",
++        "PW_TRANSFER_COOPERATIVE_TEST=1",
++    ],
++    deps = _AVR_COOPERATIVE_DEPS,
++)
++# End AVR-specific Transfer targets.
+ hosts_lin_mac = {
+     "@platforms//os:linux": [],
+     "@platforms//os:macos": [],
+diff --git a/pw_transfer/context.cc b/pw_transfer/context.cc
+index f222160429563b83c227983bcbd85fb5e3febe69..865d1c4f8fe2f7ccaaa5f7358ce93f6488699162 100644
+--- a/pw_transfer/context.cc
++++ b/pw_transfer/context.cc
+@@ -478,6 +478,9 @@ void Context::PerformInitialHandshake(const Chunk& chunk) {
+       start_ack.set_initial_offset(offset_);
+ 
+       EncodeAndSendChunk(start_ack);
++#if defined(PW_TRANSFER_COOPERATIVE)
++      SetTimeout(chunk_timeout_);
++#endif
+       break;
+     }
+ 
+@@ -1292,6 +1295,11 @@ void Context::RetryHandshake() {
+   }
+ 
+   EncodeAndSendChunk(retry_chunk);
++#if defined(PW_TRANSFER_COOPERATIVE)
++  if (last_chunk_sent_ == Chunk::Type::kStartAck) {
++    SetTimeout(chunk_timeout_);
++  }
++#endif
+ }
+ 
+ uint32_t Context::MaxWriteChunkSize(uint32_t max_chunk_size_bytes,
+diff --git a/pw_transfer/public/pw_transfer/transfer.h b/pw_transfer/public/pw_transfer/transfer.h
+index 3505182e620df6219dd40fc8d0222487b121f022..48614bddeb6f314e3630cc29dc5d2662e0223496 100644
+--- a/pw_transfer/public/pw_transfer/transfer.h
++++ b/pw_transfer/public/pw_transfer/transfer.h
+@@ -18,7 +18,16 @@
+ #include <limits>
+ 
+ #include "pw_bytes/span.h"
++#if defined(__AVR__) || defined(ARDUINO_ARCH_AVR)
++#ifndef PW_TRANSFER_COOPERATIVE
++#define PW_TRANSFER_COOPERATIVE 1
++#endif
++#endif
++#if defined(PW_TRANSFER_COOPERATIVE)
++#include "pw_sync/no_lock.h"
++#else
+ #include "pw_sync/mutex.h"
++#endif
+ #include "pw_transfer/handler.h"
+ #include "pw_transfer/internal/config.h"
+ #include "pw_transfer/internal/server_context.h"
+@@ -272,7 +281,11 @@ class TransferService : public pw_rpc::raw::Transfer::Service<TransferService> {
+   uint8_t max_retries_;
+   uint32_t max_lifetime_retries_;
+ 
++#if defined(PW_TRANSFER_COOPERATIVE)
++  sync::NoLock resource_responder_mutex_;
++#else
+   sync::Mutex resource_responder_mutex_;
++#endif
+   rpc::RawUnaryResponder resource_responder_
+       PW_GUARDED_BY(resource_responder_mutex_);
+ 
+diff --git a/pw_transfer/public/pw_transfer/transfer_thread.h b/pw_transfer/public/pw_transfer/transfer_thread.h
+index e8707ea13544a650bb74dfb6de12b19c29ce2d37..1d3dd2f0e5a0bab6081c75f9413cade85622cfca 100644
+--- a/pw_transfer/public/pw_transfer/transfer_thread.h
++++ b/pw_transfer/public/pw_transfer/transfer_thread.h
+@@ -21,10 +21,29 @@
+ #include "pw_function/function.h"
+ #include "pw_rpc/raw/client_reader_writer.h"
+ #include "pw_rpc/raw/server_reader_writer.h"
++#include <array>
++#include <cstddef>
++#include <cstring>
++
++#if defined(__AVR__) || defined(ARDUINO_ARCH_AVR)
++#ifndef PW_TRANSFER_COOPERATIVE
++#define PW_TRANSFER_COOPERATIVE 1
++#endif
++#endif
++#ifndef PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY
++#define PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY 2
++#endif
++#ifndef PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE
++#define PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE 128
++#endif
++
+ #include "pw_span/span.h"
++#include "pw_assert/check.h"
++#if !defined(PW_TRANSFER_COOPERATIVE)
+ #include "pw_sync/binary_semaphore.h"
+ #include "pw_sync/timed_thread_notification.h"
+ #include "pw_thread/thread_core.h"
++#endif
+ #include "pw_transfer/handler.h"
+ #include "pw_transfer/internal/client_context.h"
+ #include "pw_transfer/internal/config.h"
+@@ -38,7 +57,11 @@ class Client;
+ 
+ namespace internal {
+ 
+-class TransferThread : public thread::ThreadCore {
++class TransferThread
++#if !defined(PW_TRANSFER_COOPERATIVE)
++    : public thread::ThreadCore
++#endif
++{
+  public:
+   TransferThread(span<ClientContext> client_transfers,
+                  span<ServerContext> server_transfers,
+@@ -243,14 +266,79 @@ class TransferThread : public thread::ThreadCore {
+ 
+   size_t max_chunk_size() const { return chunk_buffer_.size(); }
+ 
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // Process at most budget queued events and check transfer deadlines.
++  // Unavailable means more events remain; ResourceExhausted means the bounded
++  // queue overflowed and active transfers were aborted rather than corrupted.
++  Status Poll(size_t budget = 1);
++#if defined(PW_TRANSFER_COOPERATIVE_TEST)
++  // Test-only event injector for deterministic bounded-queue overflow tests.
++  void EnqueueTestEvent() {
++    if (!TryWaitForEventToProcess()) {
++      event_overflowed_ = true;
++      return;
++    }
++    next_event_ = {};
++    next_event_.type = EventType::kClientEndTransfer;
++    next_event_.end_transfer.id_type = IdentifierType::Session;
++    next_event_.end_transfer.id = 0;
++    next_event_.end_transfer.status = Status::Cancelled().code();
++    next_event_.end_transfer.send_status_chunk = false;
++    NotifyEvent();
++  }
++
++  size_t PendingEventsForTest() const { return event_queue_size_; }
++  uint8_t PendingEventTypeForTest(size_t offset = 0) const {
++    if (offset >= event_queue_size_) return 0xff;
++    const size_t index =
++        (event_queue_head_ + offset) % PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY;
++    return static_cast<uint8_t>(event_queue_[index].event.type);
++  }
++
++  size_t ActiveClientTransfersForTest() const {
++    size_t count = 0;
++    for (const ClientContext& context : client_transfers_) {
++      if (context.active()) ++count;
++    }
++    return count;
++  }
++
++  size_t ActiveServerTransfersForTest() const {
++    size_t count = 0;
++    for (const ServerContext& context : server_transfers_) {
++      if (context.active()) ++count;
++    }
++    return count;
++  }
++  size_t TimedOutServerTransfersForTest() const {
++    size_t count = 0;
++    for (const ServerContext& context : server_transfers_) {
++      if (context.active() && context.timed_out()) ++count;
++    }
++    return count;
++  }
++  size_t ServerTransfersWithTimeoutForTest() const {
++    size_t count = 0;
++    for (const ServerContext& context : server_transfers_) {
++      if (context.active() && context.timeout().has_value()) ++count;
++    }
++    return count;
++  }
++#endif
++#endif
++
+   // For testing only: terminates the transfer thread with a kTerminate event.
+   void Terminate();
+ 
+   // For testing only: blocks until the next event can be acquired, which means
+   // a previously enqueued event has been processed.
+   void WaitUntilEventIsProcessed() {
++#if defined(PW_TRANSFER_COOPERATIVE)
++    (void)Poll(PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY);
++#else
+     next_event_ownership_.acquire();
+     next_event_ownership_.release();
++#endif
+   }
+ 
+   // For testing only: simulates a timeout event for a client transfer.
+@@ -332,18 +420,83 @@ class TransferThread : public thread::ThreadCore {
+ 
+   const ByteSpan& encode_buffer() const { return encode_buffer_; }
+ 
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   void Run() final;
++#endif
+ 
+-  void HandleTimeouts();
++  bool HandleTimeouts();
+ 
+   rpc::Writer& stream_for(TransferStream stream);
+ 
++  void NotifyEvent() {
++#if defined(PW_TRANSFER_COOPERATIVE)
++    if (event_queue_size_ >= PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY) {
++      event_overflowed_ = true;
++      event_slot_available_ = true;
++      return;
++    }
++    CooperativeEventSlot& slot = event_queue_[event_queue_tail_];
++    slot.event = next_event_;
++    const std::byte* chunk_data = nullptr;
++    size_t chunk_size = 0;
++    if (slot.event.type == EventType::kClientChunk ||
++        slot.event.type == EventType::kServerChunk) {
++      chunk_data = slot.event.chunk.data;
++      chunk_size = slot.event.chunk.size;
++    } else if (slot.event.type == EventType::kNewClientTransfer ||
++               slot.event.type == EventType::kNewServerTransfer) {
++      chunk_data = slot.event.new_transfer.raw_chunk_data;
++      chunk_size = slot.event.new_transfer.raw_chunk_size;
++    }
++    if (chunk_size > PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE) {
++      if (slot.event.type == EventType::kNewServerTransfer) {
++        SendStatusChunk({
++            .session_id = slot.event.new_transfer.session_id,
++            .protocol_version = slot.event.new_transfer.protocol_version,
++            .status = Status::ResourceExhausted().code(),
++            .stream = slot.event.new_transfer.type == TransferType::kTransmit
++                          ? TransferStream::kServerRead
++                          : TransferStream::kServerWrite,
++        });
++      }
++      event_overflowed_ = true;
++      event_slot_available_ = true;
++      return;
++    }
++    if (chunk_size != 0) {
++      std::memcpy(slot.chunk_storage.data(), chunk_data, chunk_size);
++      if (slot.event.type == EventType::kClientChunk ||
++          slot.event.type == EventType::kServerChunk) {
++        slot.event.chunk.data = slot.chunk_storage.data();
++      } else {
++        slot.event.new_transfer.raw_chunk_data = slot.chunk_storage.data();
++      }
++    }
++    event_queue_tail_ =
++        (event_queue_tail_ + 1) % PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY;
++    ++event_queue_size_;
++    event_slot_available_ = true;
++#else
++    event_notification_.release();
++#endif
++  }
++
+   bool TryWaitForEventToProcess() {
++#if defined(PW_TRANSFER_COOPERATIVE)
++    if (!event_slot_available_ ||
++        event_queue_size_ >= PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY) {
++      event_overflowed_ = true;
++      return false;
++    }
++    event_slot_available_ = false;
++    return true;
++#else
+     if constexpr (cfg::kWaitForEventProcessingIndefinitely) {
+       next_event_ownership_.acquire();
+       return true;
+     }
+     return next_event_ownership_.try_acquire_for(cfg::kEventProcessingTimeout);
++#endif
+   }
+ 
+   // Returns the earliest timeout among all active transfers, if any.
+@@ -391,8 +544,26 @@ class TransferThread : public thread::ThreadCore {
+ 
+   void GetResourceState(uint32_t resource_id);
+ 
++#if defined(PW_TRANSFER_COOPERATIVE)
++  struct CooperativeEventSlot {
++    Event event{};
++    std::array<std::byte, PW_TRANSFER_COOPERATIVE_CHUNK_BUFFER_SIZE> chunk_storage{};
++  };
++  static_assert(PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY >= 2,
++                "The cooperative event queue must have at least two slots");
++  std::array<CooperativeEventSlot, PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY> event_queue_{};
++  size_t event_queue_head_ = 0;
++  size_t event_queue_tail_ = 0;
++  size_t event_queue_size_ = 0;
++  bool event_slot_available_ = true;
++  bool event_overflowed_ = false;
++  bool resource_status_pending_ = false;
++  bool resource_status_dispatching_ = false;
++  bool cooperative_start_pending_ = false;
++#else
+   sync::TimedThreadNotification event_notification_;
+   sync::BinarySemaphore next_event_ownership_;
++#endif
+ 
+   Event next_event_;
+   Function<void(Status)> staged_on_completion_;
+diff --git a/pw_transfer/transfer_thread.cc b/pw_transfer/transfer_thread.cc
+index 76f7741977ae653c5c3b30e0e2becac43211b25d..4ee0cb8d152dea73a43951dddf7235150a1ca719 100644
+--- a/pw_transfer/transfer_thread.cc
++++ b/pw_transfer/transfer_thread.cc
+@@ -31,23 +31,24 @@ PW_MODIFY_DIAGNOSTIC(ignored, "-Wmissing-field-initializers");
+ namespace pw::transfer::internal {
+ 
+ void TransferThread::Terminate() {
+-  next_event_ownership_.acquire();
++  if (!TryWaitForEventToProcess()) { return; }
+   next_event_.type = EventType::kTerminate;
+-  event_notification_.release();
++  NotifyEvent();
+ }
+ 
+ void TransferThread::SimulateTimeout(EventType type, uint32_t session_id) {
+-  next_event_ownership_.acquire();
++  if (!TryWaitForEventToProcess()) { return; }
+ 
+   next_event_.type = type;
+   next_event_.chunk = {};
+   next_event_.chunk.context_identifier = session_id;
+ 
+-  event_notification_.release();
++  NotifyEvent();
+ 
+   WaitUntilEventIsProcessed();
+ }
+ 
++#if !defined(PW_TRANSFER_COOPERATIVE)
+ void TransferThread::Run() {
+   // Next event starts freed.
+   next_event_ownership_.release();
+@@ -93,6 +94,111 @@ void TransferThread::Run() {
+     }
+   }
+ }
++#endif  // !PW_TRANSFER_COOPERATIVE
++
++#if defined(PW_TRANSFER_COOPERATIVE)
++Status TransferThread::Poll(size_t budget) {
++  if (event_overflowed_) {
++    // Preserve accepted event ordering and consume staged objects before
++    // aborting sessions after a dropped event. The initial count bounds work.
++    const size_t accepted_before_overflow = event_queue_size_;
++    for (size_t i = 0; i < accepted_before_overflow; ++i) {
++      if (event_queue_size_ == 0) break;
++      event_queue_head_ =
++          (event_queue_head_ + 1) % PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY;
++      --event_queue_size_;
++    }
++    event_queue_head_ = event_queue_tail_;
++    if (resource_status_pending_ && resource_status_callback_) {
++      internal::ResourceStatus stats{};
++      resource_status_dispatching_ = true;
++      resource_status_callback_(Status::ResourceExhausted(), stats);
++      resource_status_dispatching_ = false;
++      resource_status_callback_ = nullptr;
++    }
++    Event abort_event{};
++    abort_event.type = EventType::kClientEndTransfer;
++    abort_event.end_transfer = {
++        .id_type = IdentifierType::Session,
++        .id = 0,
++        .status = Status::ResourceExhausted().code(),
++        .send_status_chunk = true,
++    };
++    for (ClientContext& context : client_transfers_) {
++      if (context.active()) {
++        abort_event.end_transfer.id = context.session_id();
++        context.HandleEvent(abort_event);
++      }
++    }
++    abort_event.type = EventType::kServerEndTransfer;
++    for (ServerContext& context : server_transfers_) {
++      if (context.active()) {
++        abort_event.end_transfer.id = context.session_id();
++        context.HandleEvent(abort_event);
++      }
++    }
++    event_queue_head_ = event_queue_tail_;
++    event_queue_size_ = 0;
++    resource_status_pending_ = false;
++    event_overflowed_ = false;
++    if (cooperative_start_pending_ && staged_on_completion_) {
++      staged_on_completion_(Status::ResourceExhausted());
++      staged_on_completion_ = nullptr;
++    }
++    cooperative_start_pending_ = false;
++    return Status::ResourceExhausted();
++  }
++
++  size_t processed = 0;
++  while (event_queue_size_ != 0 && processed < budget) {
++    // Detach the head slot before dispatch. HandleEvent may synchronously
++    // enqueue another event (for example while a transfer context installs
++    // its stream). Dispatching from the live ring slot would either report a
++    // false queue overflow or let the producer overwrite the event in flight.
++    CooperativeEventSlot current = event_queue_[event_queue_head_];
++    event_queue_head_ =
++        (event_queue_head_ + 1) % PW_TRANSFER_COOPERATIVE_QUEUE_CAPACITY;
++    --event_queue_size_;
++
++    // The copied Event initially points into the ring slot. Rebind payload
++    // pointers to the detached local slot before the ring slot is reused.
++    if (current.event.type == EventType::kClientChunk ||
++        current.event.type == EventType::kServerChunk) {
++      current.event.chunk.data = current.chunk_storage.data();
++    } else if (current.event.type == EventType::kNewClientTransfer ||
++               current.event.type == EventType::kNewServerTransfer) {
++      current.event.new_transfer.raw_chunk_data = current.chunk_storage.data();
++    }
++    if (current.event.type == EventType::kGetResourceStatus) {
++      resource_status_dispatching_ = true;
++      GetResourceState(current.event.resource_status.resource_id);
++      resource_status_dispatching_ = false;
++    } else {
++      HandleEvent(current.event);
++    }
++    ++processed;
++  }
++  (void)HandleTimeouts();
++  return event_queue_size_ != 0 ? Status::Unavailable() : OkStatus();
++}
++#endif  // PW_TRANSFER_COOPERATIVE
++
++bool TransferThread::HandleTimeouts() {
++  bool did_work = false;
++  for (Context& context : client_transfers_) {
++    if (context.timed_out()) {
++      context.HandleEvent({.type = EventType::kClientTimeout});
++      did_work = true;
++    }
++  }
++  for (Context& context : server_transfers_) {
++    if (context.timed_out()) {
++      context.HandleEvent({.type = EventType::kServerTimeout});
++      did_work = true;
++    }
++  }
++  return did_work;
++}
+ 
+ std::optional<chrono::SystemClock::time_point>
+ TransferThread::GetNextTransferTimeout() const {
+@@ -132,6 +238,20 @@ void TransferThread::StartTransfer(
+     uint32_t max_lifetime_retries,
+     uint32_t initial_offset) {
+   if (!TryWaitForEventToProcess()) {
++#if defined(PW_TRANSFER_COOPERATIVE)
++    if (stream != nullptr) {
++      if (on_completion) on_completion(Status::ResourceExhausted());
++    } else {
++      SendStatusChunk({
++          .session_id = session_id,
++          .protocol_version = version,
++          .status = Status::ResourceExhausted().code(),
++          .stream = type == TransferType::kTransmit
++                        ? TransferStream::kServerRead
++                        : TransferStream::kServerWrite,
++      });
++    }
++#endif
+     return;
+   }
+ 
+@@ -207,7 +327,35 @@ void TransferThread::StartTransfer(
+     }
+   }
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  if (next_event_.type == EventType::kNewClientTransfer ||
++      next_event_.type == EventType::kNewServerTransfer) {
++    // A cooperative thread may own client and server contexts at the
++    // same time. Only reject a second start while another start event is
++    // still staged in the single producer slot.
++    if (cooperative_start_pending_) {
++      if (is_client_transfer) {
++        if (staged_on_completion_) {
++          staged_on_completion_(Status::Unavailable());
++          staged_on_completion_ = nullptr;
++        }
++      } else {
++        SendStatusChunk({
++            .session_id = session_id,
++            .protocol_version = version,
++            .status = Status::Unavailable().code(),
++            .stream = type == TransferType::kTransmit
++                          ? TransferStream::kServerRead
++                          : TransferStream::kServerWrite,
++        });
++      }
++      event_slot_available_ = true;
++      return;
++    }
++    cooperative_start_pending_ = true;
++  }
++#endif
++  NotifyEvent();
+ }
+ 
+ void TransferThread::ProcessChunk(EventType type, ConstByteSpan chunk) {
+@@ -237,7 +385,7 @@ void TransferThread::ProcessChunk(EventType type, ConstByteSpan chunk) {
+       .size = chunk.size(),
+   };
+ 
+-  event_notification_.release();
++  NotifyEvent();
+ }
+ 
+ void TransferThread::SendStatus(TransferStream stream,
+@@ -256,7 +404,7 @@ void TransferThread::SendStatus(TransferStream stream,
+       .stream = stream,
+   };
+ 
+-  event_notification_.release();
++  NotifyEvent();
+ }
+ 
+ void TransferThread::EndTransfer(EventType type,
+@@ -276,7 +424,7 @@ void TransferThread::EndTransfer(EventType type,
+       .send_status_chunk = send_status_chunk,
+   };
+ 
+-  event_notification_.release();
++  NotifyEvent();
+ }
+ 
+ void TransferThread::SetClientReadStream(
+@@ -285,9 +433,11 @@ void TransferThread::SetClientReadStream(
+     Function<void(ConstByteSpan)>&& on_next,
+     internal::SetStreamBehavior behavior) {
+   client_read_stream_.stream.set_on_next(nullptr);
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   if (!TryWaitForEventToProcess()) {
+     return;
+   }
++#endif
+   staged_client_stream_.stream = std::move(read_stream);
+   staged_client_stream_.client = client;
+   staged_client_on_next_ = std::move(on_next);
+@@ -298,14 +448,24 @@ void TransferThread::SetClientReadStream(
+       .behavior = behavior,
+   };
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // In the cooperative build this callback runs on the same owner loop as
++  // Poll(). Install the RPC stream synchronously so the first incoming
++  // transfer chunk cannot arrive before its on_next callback is attached.
++  HandleSetStreamEvent(next_event_.set_stream.stream,
++                       next_event_.set_stream.behavior);
++#else
++  NotifyEvent();
+   WaitUntilEventIsProcessed();
++#endif
+ }
+ 
+ void TransferThread::CloseClientReadStream(Client* client) {
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   if (!TryWaitForEventToProcess()) {
+     return;
+   }
++#endif
+   staged_client_stream_.client = client;
+ 
+   next_event_.type = EventType::kSetStream;
+@@ -314,8 +474,16 @@ void TransferThread::CloseClientReadStream(Client* client) {
+       .behavior = internal::SetStreamBehavior::kCloseStream,
+   };
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // In the cooperative build this callback runs on the same owner loop as
++  // Poll(). Install the RPC stream synchronously so the first incoming
++  // transfer chunk cannot arrive before its on_next callback is attached.
++  HandleSetStreamEvent(next_event_.set_stream.stream,
++                       next_event_.set_stream.behavior);
++#else
++  NotifyEvent();
+   WaitUntilEventIsProcessed();
++#endif
+ }
+ 
+ void TransferThread::SetClientWriteStream(
+@@ -324,9 +492,11 @@ void TransferThread::SetClientWriteStream(
+     Function<void(ConstByteSpan)>&& on_next,
+     internal::SetStreamBehavior behavior) {
+   client_write_stream_.stream.set_on_next(nullptr);
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   if (!TryWaitForEventToProcess()) {
+     return;
+   }
++#endif
+   staged_client_stream_.stream = std::move(write_stream);
+   staged_client_stream_.client = client;
+   staged_client_on_next_ = std::move(on_next);
+@@ -337,14 +507,24 @@ void TransferThread::SetClientWriteStream(
+       .behavior = behavior,
+   };
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // In the cooperative build this callback runs on the same owner loop as
++  // Poll(). Install the RPC stream synchronously so the first incoming
++  // transfer chunk cannot arrive before its on_next callback is attached.
++  HandleSetStreamEvent(next_event_.set_stream.stream,
++                       next_event_.set_stream.behavior);
++#else
++  NotifyEvent();
+   WaitUntilEventIsProcessed();
++#endif
+ }
+ 
+ void TransferThread::CloseClientWriteStream(Client* client) {
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   if (!TryWaitForEventToProcess()) {
+     return;
+   }
++#endif
+   staged_client_stream_.client = client;
+ 
+   next_event_.type = EventType::kSetStream;
+@@ -353,17 +533,27 @@ void TransferThread::CloseClientWriteStream(Client* client) {
+       .behavior = internal::SetStreamBehavior::kCloseStream,
+   };
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // In the cooperative build this callback runs on the same owner loop as
++  // Poll(). Install the RPC stream synchronously so the first incoming
++  // transfer chunk cannot arrive before its on_next callback is attached.
++  HandleSetStreamEvent(next_event_.set_stream.stream,
++                       next_event_.set_stream.behavior);
++#else
++  NotifyEvent();
+   WaitUntilEventIsProcessed();
++#endif
+ }
+ 
+ void TransferThread::SetServerReadStream(
+     rpc::RawServerReaderWriter& read_stream,
+     Function<void(ConstByteSpan)>&& on_next) {
+   server_read_stream_.set_on_next(nullptr);
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   if (!TryWaitForEventToProcess()) {
+     return;
+   }
++#endif
+   staged_server_stream_ = std::move(read_stream);
+   staged_server_on_next_ = std::move(on_next);
+ 
+@@ -373,17 +563,27 @@ void TransferThread::SetServerReadStream(
+       .behavior = internal::SetStreamBehavior::kNewClient,
+   };
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // In the cooperative build this callback runs on the same owner loop as
++  // Poll(). Install the RPC stream synchronously so the first incoming
++  // transfer chunk cannot arrive before its on_next callback is attached.
++  HandleSetStreamEvent(next_event_.set_stream.stream,
++                       next_event_.set_stream.behavior);
++#else
++  NotifyEvent();
+   WaitUntilEventIsProcessed();
++#endif
+ }
+ 
+ void TransferThread::SetServerWriteStream(
+     rpc::RawServerReaderWriter& write_stream,
+     Function<void(ConstByteSpan)>&& on_next) {
+   server_write_stream_.set_on_next(nullptr);
++#if !defined(PW_TRANSFER_COOPERATIVE)
+   if (!TryWaitForEventToProcess()) {
+     return;
+   }
++#endif
+   staged_server_stream_ = std::move(write_stream);
+   staged_server_on_next_ = std::move(on_next);
+ 
+@@ -393,8 +593,16 @@ void TransferThread::SetServerWriteStream(
+       .behavior = internal::SetStreamBehavior::kNewClient,
+   };
+ 
+-  event_notification_.release();
++#if defined(PW_TRANSFER_COOPERATIVE)
++  // In the cooperative build this callback runs on the same owner loop as
++  // Poll(). Install the RPC stream synchronously so the first incoming
++  // transfer chunk cannot arrive before its on_next callback is attached.
++  HandleSetStreamEvent(next_event_.set_stream.stream,
++                       next_event_.set_stream.behavior);
++#else
++  NotifyEvent();
+   WaitUntilEventIsProcessed();
++#endif
+ }
+ 
+ void TransferThread::UpdateClientTransfer(uint32_t handle_id,
+@@ -407,7 +615,7 @@ void TransferThread::UpdateClientTransfer(uint32_t handle_id,
+   next_event_.update_transfer.handle_id = handle_id;
+   next_event_.update_transfer.transfer_size_bytes = transfer_size_bytes;
+ 
+-  event_notification_.release();
++  NotifyEvent();
+ }
+ 
+ bool TransferThread::TransferHandlerEvent(EventType type, Handler& handler) {
+@@ -422,7 +630,7 @@ bool TransferThread::TransferHandlerEvent(EventType type, Handler& handler) {
+     next_event_.remove_transfer_handler = &handler;
+   }
+ 
+-  event_notification_.release();
++  NotifyEvent();
+   return true;
+ }
+ 
+@@ -514,6 +722,12 @@ void TransferThread::HandleEvent(const internal::Event& event) {
+ 
+   Context* ctx = FindContextForEvent(event);
+   if (ctx == nullptr) {
++#if defined(PW_TRANSFER_COOPERATIVE)
++    if (event.type == EventType::kNewClientTransfer ||
++        event.type == EventType::kNewServerTransfer) {
++      cooperative_start_pending_ = false;
++    }
++#endif
+     // No context was found. For new transfer events, report a
+     // RESOURCE_EXHAUSTED error with starting the transfer.
+     if (event.type == EventType::kNewClientTransfer) {
+@@ -532,6 +746,13 @@ void TransferThread::HandleEvent(const internal::Event& event) {
+     return;
+   }
+ 
++  if (event.type == EventType::kNewClientTransfer ||
++      event.type == EventType::kNewServerTransfer) {
++#if defined(PW_TRANSFER_COOPERATIVE)
++    cooperative_start_pending_ = false;
++#endif
++  }
++
+   if (event.type == EventType::kNewClientTransfer) {
+     // TODO(frolv): This is terrible.
+     ClientContext* cctx = static_cast<ClientContext*>(ctx);
+@@ -785,30 +1006,42 @@ void TransferThread::HandleSetStreamEvent(
+ // GetResourceStatusEvent in process.
+ void TransferThread::EnqueueResourceEvent(uint32_t resource_id,
+                                           ResourceStatusCallback&& callback) {
++#if defined(PW_TRANSFER_COOPERATIVE)
++  if (resource_status_pending_ || resource_status_dispatching_) {
++    internal::ResourceStatus stats{};
++    callback(Status::Unavailable(), stats);
++    return;
++  }
+   if (!TryWaitForEventToProcess()) {
+-    internal::ResourceStatus stats;
++    internal::ResourceStatus stats{};
++    callback(Status::ResourceExhausted(), stats);
++    return;
++  }
++  resource_status_callback_ = std::move(callback);
++  resource_status_pending_ = true;
++  next_event_.type = EventType::kGetResourceStatus;
++  next_event_.resource_status.resource_id = resource_id;
++  NotifyEvent();
++#else
++  if (!TryWaitForEventToProcess()) {
++    internal::ResourceStatus stats{};
+     callback(Status::Unavailable(), stats);
+     return;
+   }
+ 
+   next_event_.type = EventType::kGetResourceStatus;
+-
+   resource_status_callback_ = std::move(callback);
+-
+   next_event_.resource_status.resource_id = resource_id;
+-
+-  event_notification_.release();
++  NotifyEvent();
++#endif
+ }
+-
+-// Should only be called when we got a valid callback and RPC responder from
+-// GetResourceStatus transfer RPC.
+ void TransferThread::GetResourceState(uint32_t resource_id) {
+   PW_ASSERT(resource_status_callback_ != nullptr);
+ 
+   auto handler = std::find_if(handlers_.begin(), handlers_.end(), [&](auto& h) {
+     return h.id() == resource_id;
+   });
+-  internal::ResourceStatus stats;
++  internal::ResourceStatus stats{};
+   stats.resource_id = resource_id;
+ 
+   if (handler != handlers_.end()) {
+@@ -823,6 +1056,9 @@ void TransferThread::GetResourceState(uint32_t resource_id) {
+   }
+ 
+   resource_status_callback_ = nullptr;
++#if defined(PW_TRANSFER_COOPERATIVE)
++  resource_status_pending_ = false;
++#endif
+ }
+ 
+ rpc::Writer& TransferThread::stream_for(TransferStream stream) {

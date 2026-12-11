@@ -56,7 +56,7 @@ build:avr_target --@pigweed//pw_assert:backend_impl=//pw_assert_avr:pw_assert_av
 build:avr_target --@pigweed//pw_assert:check_backend_impl=//pw_assert_avr:pw_assert_avr
 build:avr_target --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
 build:avr_target --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
-build:avr_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_avr:pw_chrono_avr_system_clock
+build:avr_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_avr_system_clock
 build:avr_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer
 build:avr_target --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_avr
 
@@ -71,10 +71,12 @@ build:avr --config=avr_target
 build:esp32s3_target --cxxopt=-std=gnu++20
 build:esp32s3_target --extra_toolchains=//tools/bazel/esp32s3_toolchain:esp32s3_cc_toolchain_registration
 
-# Xtensa uses the libc-backed CHECK handler supplied by Pigweed. Its
-# bare-metal platform must select a concrete CHECK facade backend rather than
-# inheriting the host-only unspecified backend sentinel.
-build:esp32s3_target --@pigweed//pw_assert:check_backend=@pigweed//pw_assert:print_and_abort_check_backend
+# Select the Nano ESP32 assert/check backend supplied by this port so all
+# facades route to pw_assert_HandleFailure without macro redefinition warnings.
+build:esp32s3_target --@pigweed//pw_assert:assert_backend=//tools/bazel:pw_assert_nano_esp32
+build:esp32s3_target --@pigweed//pw_assert:assert_backend_impl=@pigweed//pw_build:empty_cc_library
+build:esp32s3_target --@pigweed//pw_assert:backend_impl=//tools/bazel:pw_assert_nano_esp32
+build:esp32s3_target --@pigweed//pw_assert:check_backend=//tools/bazel:pw_assert_nano_esp32
 build:esp32s3_target --@pigweed//pw_assert:check_backend_impl=@pigweed//pw_build:empty_cc_library
 
 # Native clock and shared cooperative timer backends for Xtensa.

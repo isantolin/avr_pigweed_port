@@ -7,8 +7,4 @@ cc_library(
     srcs = ["src/assert_avr.cpp"],
     hdrs = glob(["public/**/*.h"]),
     includes = ["public"],
-    deps = select({
-        "@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"],
-        "//conditions:default": [],
-    }),
 )

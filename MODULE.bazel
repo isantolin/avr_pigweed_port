@@ -46,12 +46,8 @@ git_override(
     remote = "https://pigweed.googlesource.com/pigweed/pigweed.git",
     commit = "247492d08e49dc912bc60e855b57c542a84257df",
     patches = [
-        "//patches:0000-avr-libstdcpp-headers.patch",
-        "//patches:0001-avr-pw-transfer-and-protobuf.patch",
-        "//patches:0002-avr-bzlmod-repository-mapping.patch",
-        "//patches:0003b-avr-pw-transfer-bazel-targets.patch",
-        "//patches:0003c-cooperative-transfer-registration.patch",
-        "//patches:0004-avr-pw-string-vsnprintf.patch",
+        "//patches:0001-avr-16bit-freestanding-fixes.patch",
+        "//patches:0002-pw-transfer-cooperative-mode.patch",
     ],
     patch_strip = 1,
 )
@@ -77,9 +73,9 @@ use_repo(
     "avr_gcc_host_tools",
 )
 register_toolchains(
-    "@avr//cc/toolchain:avr_toolchain_linux_x86",
-    "@avr//cc/toolchain:avr_toolchain_linux_arm64",
-    "@avr//cc/toolchain:avr_toolchain_darwin_arm64",
+    "//tools/bazel/avr_toolchain:avr_toolchain_linux_x86",
+    "//tools/bazel/avr_toolchain:avr_toolchain_linux_arm64",
+    "//tools/bazel/avr_toolchain:avr_toolchain_darwin_arm64",
 )
 
 # Pin SimAVR source and build only its ATmega2560 core with Bazel.

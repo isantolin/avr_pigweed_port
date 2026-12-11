@@ -10,7 +10,7 @@
 #include "avr_uart_stream.h"
 #include "pw_bytes/span.h"
 #include "pw_chrono/system_clock.h"
-#include "pw_chrono_avr/system_clock_avr.h"
+#include "pw_chrono_mcu/system_clock_avr.h"
 #include "pw_hdlc/decoder.h"
 #include "pw_hdlc/rpc_channel.h"
 #include "pw_rpc/client.h"

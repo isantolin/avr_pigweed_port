@@ -1,0 +1,19 @@
+--- a/gcc15/include/cstdio
++++ b/gcc15/include/cstdio
+@@ -191,4 +191,16 @@
+ 
+ #endif // _GLIBCXX_USE_C99_STDIO
+ 
++#if defined(__AVR__) && !_GLIBCXX_USE_C99_STDIO
++// avr-libc <stdio.h> provides snprintf and vsnprintf even though C99 scanf
++// variants (vfscanf/vscanf/vsscanf) are absent.
++#undef snprintf
++#undef vsnprintf
++namespace std
++{
++  using ::snprintf;
++  using ::vsnprintf;
++} // namespace std
++#endif
++
+ #endif

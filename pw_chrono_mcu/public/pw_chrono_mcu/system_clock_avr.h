@@ -1,4 +1,4 @@
-// File: pw_chrono_avr/public/pw_chrono_avr/system_clock_avr.h
+// File: pw_chrono_mcu/public/pw_chrono_mcu/system_clock_avr.h
 #pragma once
 
 #include <stdint.h>

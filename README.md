@@ -21,14 +21,18 @@ The Pigweed revision used by the current RPC/transfer work is:
 
 The port consumes `avr-libstdcpp` at commit
 `e4355030ec32212570ae1a3d21a267a2265fdd5e`, fetched by the local Bzlmod module
-and exposed through the stable `@avr_libstdcpp//:avr_libstdcpp` target
-(`gcc15/include`). It compiles
-its freestanding support sources (`functexcept.cc`, `hash_bytes.cc`, `math.cc`).
+(`tools/bazel/avr_libstdcpp_module`) which also re-exports avr-libc's existing
+`::snprintf` and `::vsnprintf` declarations into `namespace std` in `<cstdio>`
+without enabling the incomplete `_GLIBCXX_USE_C99_STDIO` group (`vsscanf` is
+absent from avr-libc). Header paths (`gcc15/include`) are supplied to AVR C++
+compile actions at the toolchain level (`tools/bazel/avr_toolchain`), while AVR
+binaries link `functexcept.cc`, `hash_bytes.cc`, and `math.cc` via
+`@avr_libstdcpp//:avr_libstdcpp`.
 The AVR compile/link probe (`//:avr_stdlib_probe_mega2560`) exercises `<bit>`
 (`std::endian`), `std::array`, `std::optional`, `std::string_view`,
 `std::exchange`, algorithms, initializer lists, type traits, numeric limits,
-move utilities, `<cstdint>`, and AVR libc's global `::vsnprintf` formatting
-function used by the pinned Pigweed AVR compatibility patch.
+move utilities, `<cstdint>`, and `::vsnprintf` formatting alongside unmodified
+upstream `pw_string/format.cc`.
 
 Fixed-capacity production buffers use `std::array` in the firmware,
 SHA-256 context/schedule, cooperative `pw_transfer` queue, and assert
@@ -42,14 +46,12 @@ freestanding/fixed-capacity standard-library facilities and rejects
 heap-backed standard containers and hosted runtime dependencies from
 production exports.
 
-The pinned avr-libstdcpp build configuration deliberately keeps the
-complete C99 stdio namespace group disabled: enabling it also imports
-`vsscanf`, which the selected avr-libc does not provide. The port therefore
-does not define `_GLIBCXX_USE_C99_STDIO` and does not fabricate missing
-symbols in `namespace std`. The idempotent AVR Pigweed patch changes the
-single `pw_string/format.cc` call from `std::vsnprintf` to avr-libc's
-available global `::vsnprintf`; the AVR probe exercises that C library
-function directly.
+The pinned avr-libstdcpp build configuration keeps `_GLIBCXX_USE_C99_STDIO`
+disabled because enabling it also imports `vsscanf`, which the selected avr-libc
+does not provide. Instead of patching upstream `pw_string/format.cc`, the local
+`avr_libstdcpp_module` imports only the real avr-libc `::snprintf` and
+`::vsnprintf` symbols into `namespace std` inside its `<cstdio>` wrapper,
+allowing upstream Pigweed `pw_string/format.cc` to compile unmodified.
 
 The heap-backed `runtime/new.cpp` and `runtime/atomic.cpp` are deliberately
 not included. Production remains statically allocated; `pw_metric_avr`
@@ -192,7 +194,8 @@ See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage
 
 ## Repository layout
 
-- `pw_assert_avr/`, `pw_chrono_avr/`, `pw_crypto_avr/`, `pw_log_avr/`: hardware-specific Pigweed backends.
+- `pw_assert_avr/`, `pw_crypto_avr/`, `pw_log_avr/`, `pw_transfer_avr/`: hardware-specific Pigweed backends and cooperative transfer registration helper.
+- `pw_chrono_mcu/`: unified MCU clock and cooperative timer package covering AVR Timer0/Arduino rollover (`system_clock_avr`), bare-metal Arduino `Counter32Extender`, and ESP32-S3 clocks.
 - `pw_platform_avr/`: reusable AVR hardware primitives and board descriptor not supplied by the pinned upstream Pigweed backends; Bridge retains product safety policy, POST sequencing, and RPC/protocol mapping.
 - `src/`: AVR UART stream, firmware entry point, and C++ ABI support.
 - `tests/`: module tests and isolated upstream RPC/transfer probes.

@@ -52,10 +52,15 @@ avr_firmware_runfile(
     firmware = ":test_firmware_mega2560",
 )
 
+filegroup(
+    name = "pw_emu_avr_srcs",
+    srcs = glob(["python/pw_emu_avr/*.py"]),
+)
+
 # Pigweed's Python rules make the full pw_emu integration suite a Bazel test.
 pw_py_library(
     name = "pw_emu_avr_py",
-    srcs = glob(["python/pw_emu_avr/*.py"]),
+    srcs = [":pw_emu_avr_srcs"],
     imports = ["python"],
     deps = [
         "@pigweed//pw_emu/py:pw_emu",

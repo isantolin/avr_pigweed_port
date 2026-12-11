@@ -13,8 +13,5 @@ cc_library(
         "@pigweed//pw_log",
         "@pigweed//pw_status",
         "@pigweed//pw_stream",
-    ] + select({
-        "@avr//avr/platform:cpu_avr": ["@avr_libstdcpp//:avr_libstdcpp"],
-        "//conditions:default": [],
-    }),
+    ],
 )

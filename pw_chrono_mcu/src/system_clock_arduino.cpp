@@ -1,13 +1,18 @@
 // Monotonic 64-bit millisecond SystemClock backend backed by Arduino millis()
-// for 32-bit bare-metal Arduino cores (SAMD21 Cortex-M0+).
+// for bare-metal Arduino cores (AVR and ARM Cortex-M).
 //
 // Arduino millis() returns a 32-bit unsigned millisecond counter that wraps
-// every ~49.7 days. Tracking wrap-arounds under an interrupt-masked critical
-// section preserves the pw_chrono SystemClock monotonicity and IRQ-safety
-// contracts across rollovers.
+// every ~49.7 days. Tracking wrap-arounds via Counter32Extender under an
+// interrupt-masked critical section preserves the pw_chrono SystemClock
+// monotonicity and IRQ-safety contracts across rollovers.
 #include "pw_chrono/system_clock.h"
+#include "pw_chrono_mcu/monotonic_counter.h"
 
 #include <cstdint>
+
+#if defined(__AVR__)
+#include <util/atomic.h>
+#endif
 
 extern "C" unsigned long millis(void);
 
@@ -35,22 +40,23 @@ class InterruptGuard {
 };
 #endif
 
-uint32_t g_last_millis = 0;
-uint32_t g_overflow_count = 0;
+pw::chrono::mcu::Counter32Extender g_arduino_millis_counter;
 
 }  // namespace
 
 int64_t GetSystemClockTickCount() {
+  uint64_t extended_ms = 0;
+#if defined(__AVR__)
+  ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+    extended_ms = g_arduino_millis_counter.Update(static_cast<uint32_t>(millis()));
+  }
+#else
 #if defined(__arm__) || defined(__thumb__)
   InterruptGuard guard;
 #endif
-  const uint32_t now_ms = static_cast<uint32_t>(millis());
-  if (now_ms < g_last_millis) {
-    ++g_overflow_count;
-  }
-  g_last_millis = now_ms;
-  return static_cast<int64_t>((static_cast<uint64_t>(g_overflow_count) << 32U) |
-                              static_cast<uint64_t>(now_ms));
+  extended_ms = g_arduino_millis_counter.Update(static_cast<uint32_t>(millis()));
+#endif
+  return static_cast<int64_t>(extended_ms);
 }
 
 }  // namespace pw::chrono::backend

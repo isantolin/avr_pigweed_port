@@ -1,5 +1,5 @@
-// File: pw_chrono_avr/src/system_clock_avr.cpp
-#include "pw_chrono_avr/system_clock_avr.h"
+// File: pw_chrono_mcu/src/system_clock_avr.cpp
+#include "pw_chrono_mcu/system_clock_avr.h"
 #include "pw_chrono_mcu/monotonic_counter.h"
 
 #include <stdint.h>

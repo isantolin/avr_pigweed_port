@@ -1,0 +1,17 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "pw_transfer_avr",
+    hdrs = ["public/pw_transfer/cooperative_handler_registration.h"],
+    strip_include_prefix = "public",
+    deps = ["@pigweed//pw_transfer:pw_transfer_avr"],
+)
+
+cc_library(
+    name = "pw_transfer_avr_test",
+    hdrs = ["public/pw_transfer/cooperative_handler_registration.h"],
+    strip_include_prefix = "public",
+    deps = ["@pigweed//pw_transfer:pw_transfer_avr_test"],
+)

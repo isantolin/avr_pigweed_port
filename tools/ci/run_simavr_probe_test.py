@@ -57,6 +57,7 @@ def read_until(
     """Read UART until a marker, timeout, or the simulator exits."""
     output = bytearray()
     deadline = time.monotonic() + timeout
+    exited_deadline: float | None = None
     while (
         marker not in output
         and not any(failure in output for failure in failure_markers)
@@ -69,8 +70,12 @@ def read_until(
         if chunk:
             output.extend(chunk)
         elif not connector.running():
-            # The PTY has been drained for this read and the simulator is gone.
-            break
+            # Allow buffered socket/PTY bytes to finish draining after exit.
+            if exited_deadline is None:
+                exited_deadline = min(deadline, time.monotonic() + 0.5)
+            elif time.monotonic() >= exited_deadline:
+                break
+            time.sleep(0.01)
         else:
             time.sleep(0.01)
     return bytes(output)

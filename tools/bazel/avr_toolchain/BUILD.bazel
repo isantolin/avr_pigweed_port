@@ -1,0 +1,52 @@
+load("@rules_cc//cc/toolchains:args.bzl", "cc_args")
+load("@rules_cc//cc/toolchains:toolchain.bzl", "cc_toolchain")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_args(
+    name = "avr_libstdcpp_includes",
+    actions = ["@rules_cc//cc/toolchains/actions:cpp_compile_actions"],
+    allowlist_include_directories = ["@avr_libstdcpp//:include_dir"],
+    args = [
+        "-isystem",
+        "{avr_libstdcpp_include}",
+    ],
+    data = ["@avr_libstdcpp//:include_dir"],
+    format = {"avr_libstdcpp_include": "@avr_libstdcpp//:include_dir"},
+)
+
+_HOSTS = {
+    "linux_x86": ("@avr_gcc_linux_x86", ["@platforms//cpu:x86_64", "@platforms//os:linux"]),
+    "linux_arm64": ("@avr_gcc_linux_arm64", ["@platforms//cpu:aarch64", "@platforms//os:linux"]),
+    "darwin_arm64": ("@avr_gcc_darwin_arm64", ["@platforms//cpu:aarch64", "@platforms//os:macos"]),
+}
+
+[
+    cc_toolchain(
+        name = "avr_impl_%s" % host,
+        args = [
+            "@avr//cc/toolchain:no_absolute_paths_for_builtins",
+            "@avr//cc/toolchain:optimize_for_size",
+            "@avr//cc/toolchain:mcu_args",
+            ":avr_libstdcpp_includes",
+        ],
+        enabled_features = ["@rules_cc//cc/toolchains/args:experimental_replace_legacy_action_config_features"],
+        known_features = ["@rules_cc//cc/toolchains/args:experimental_replace_legacy_action_config_features"],
+        tool_map = "%s//:all_tools" % cc_repo,
+    )
+    for host, (cc_repo, _) in _HOSTS.items()
+]
+
+[
+    toolchain(
+        name = "avr_toolchain_%s" % host,
+        exec_compatible_with = constraints,
+        target_compatible_with = [
+            "@avr//avr/platform:cpu_avr",
+            "@platforms//os:none",
+        ],
+        toolchain = ":avr_impl_%s" % host,
+        toolchain_type = "@bazel_tools//tools/cpp:toolchain_type",
+    )
+    for host, (_, constraints) in _HOSTS.items()
+]
