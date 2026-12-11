@@ -68,8 +68,8 @@ jobs:
       # Resolve exact MODULE.bazel pins, then require a stable second resolution.
       - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
-          bazel mod deps --lockfile_mode=update
-          bazel mod deps --lockfile_mode=error
+          CARGO_BAZEL_REPIN=1 bazel mod deps --lockfile_mode=update
+          CARGO_BAZEL_REPIN=1 bazel mod deps --lockfile_mode=error
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
           bazel query //pw_transfer_avr:pw_transfer_avr
