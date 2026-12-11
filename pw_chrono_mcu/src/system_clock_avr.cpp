@@ -42,13 +42,13 @@ class InterruptGuard {
 
 #if defined(__AVR__)
 #include <util/atomic.h>
-#define PW_CHRONO_AVR_ATOMIC_BLOCK ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+#define PW_CHRONO_CRITICAL_SECTION ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
 #elif defined(__arm__) || defined(__thumb__)
-#define PW_CHRONO_AVR_ATOMIC_BLOCK \
+#define PW_CHRONO_CRITICAL_SECTION \
   for (InterruptGuard _pw_guard; _pw_guard; _pw_guard.Release())
 #else
 // Single-threaded host tests exercise rollover logic without MCU registers.
-#define PW_CHRONO_AVR_ATOMIC_BLOCK for (bool _pw_once = true; _pw_once; _pw_once = false)
+#define PW_CHRONO_CRITICAL_SECTION for (bool _pw_once = true; _pw_once; _pw_once = false)
 #endif
 
 namespace {
@@ -96,7 +96,7 @@ void pw_chrono_avr_InitTimer0(void) {
 
 #if defined(PW_CHRONO_AVR_TEST)
 void pw_chrono_avr_StepMillis(uint32_t ms) {
-  PW_CHRONO_AVR_ATOMIC_BLOCK {
+  PW_CHRONO_CRITICAL_SECTION {
 #if defined(ARDUINO)
     g_arduino_clock_offset_ms = g_arduino_clock_offset_ms + ms;
 #else
@@ -115,7 +115,7 @@ void pw_chrono_avr_StepMillis(uint32_t ms) {
 uint64_t pw_chrono_avr_GetMillis64(void) {
   uint64_t current_ms = 0;
 #if defined(ARDUINO)
-  PW_CHRONO_AVR_ATOMIC_BLOCK {
+  PW_CHRONO_CRITICAL_SECTION {
     const uint32_t raw_millis = static_cast<uint32_t>(millis());
     // Extend the sampled 32-bit Arduino millis() counter across rollover.
     current_ms = g_arduino_millis_counter.Update(raw_millis)
@@ -125,7 +125,7 @@ uint64_t pw_chrono_avr_GetMillis64(void) {
         ;
   }
 #else
-  PW_CHRONO_AVR_ATOMIC_BLOCK {
+  PW_CHRONO_CRITICAL_SECTION {
     current_ms =
         (static_cast<uint64_t>(g_system_clock_epoch_high) << 32) |
         g_system_clock_millis;
@@ -148,4 +148,4 @@ int64_t GetSystemClockTickCount() {
 
 }  // namespace pw::chrono::backend
 
-#undef PW_CHRONO_AVR_ATOMIC_BLOCK
+#undef PW_CHRONO_CRITICAL_SECTION
