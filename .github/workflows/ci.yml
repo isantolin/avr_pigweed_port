@@ -68,13 +68,14 @@ jobs:
       # Resolve exact MODULE.bazel pins, then require a stable second resolution.
       - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
+          # Protobuf 37.0 upgrades the transitive rules_rust/crate_universe
+          # toolchain. Force the documented crate_universe repin before Bazel
+          # evaluates the module extension; Cargo.lock still pins crate versions,
+          # and the regenerated Cargo-Bazel lock remains in the ephemeral cache.
+          CARGO_BAZEL_REPIN=1 bazel sync --only=crates
           bazel mod deps --lockfile_mode=update
           bazel mod deps --lockfile_mode=error
-          # Protobuf 37.0 upgrades the transitive rules_rust/crate_universe
-          # toolchain. Regenerate Pigweed's Cargo-Bazel metadata in Bazel's
-          # ephemeral external-repository cache; Cargo.lock still pins crate
-          # versions, and no generated Cargo.Bazel.lock is committed.
-          CARGO_BAZEL_REPIN=true bazel query @pigweed//pw_transfer:pw_transfer_avr
+          bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
           bazel query //pw_transfer_avr:pw_transfer_avr
           bazel query //pw_transfer_avr:pw_transfer_avr_test
