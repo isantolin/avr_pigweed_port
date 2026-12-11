@@ -70,7 +70,11 @@ jobs:
         run: |
           bazel mod deps --lockfile_mode=update
           bazel mod deps --lockfile_mode=error
-          bazel query @pigweed//pw_transfer:pw_transfer_avr
+          # Protobuf 37.0 upgrades the transitive rules_rust/crate_universe
+          # toolchain. Regenerate Pigweed's Cargo-Bazel metadata in Bazel's
+          # ephemeral external-repository cache; Cargo.lock still pins crate
+          # versions, and no generated Cargo.Bazel.lock is committed.
+          CARGO_BAZEL_REPIN=true bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
           bazel query //pw_transfer_avr:pw_transfer_avr
           bazel query //pw_transfer_avr:pw_transfer_avr_test
