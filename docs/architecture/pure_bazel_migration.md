@@ -32,11 +32,14 @@ lockfile is stable. The generated lockfile exists only in the ephemeral workspac
 job. It is neither archived/uploaded as a workflow artifact nor pushed to the
 branch; it disappears when the job finishes.
 
-Pigweed AVR adaptations are four reviewed patches applied to that one upstream
-source tree during Bzlmod resolution. The Transfer BUILD patch adds
-`pw_transfer_avr` and the separate test-only `pw_transfer_avr_test` target
-inside Pigweed's canonical repository. Production consumers do not receive
-the test queue hooks.
+Pigweed AVR adaptations are two reviewed patches applied to that one upstream
+source tree during Bzlmod resolution: `0001-avr-16bit-freestanding-fixes.patch`
+(16-bit/freestanding compatibility fixes) and `0002-pw-transfer-cooperative-mode.patch`
+(cooperative execution mode and `pw_transfer_avr`/`pw_transfer_avr_test` targets).
+Toolchain C++ header injection (`tools/bazel/avr_toolchain`), `<cstdio>`
+`snprintf`/`vsnprintf` support (`tools/bazel/avr_libstdcpp_module`), and
+`CooperativeHandlerRegistration` (`pw_transfer_avr`) live cleanly inside this
+port without modifying upstream Pigweed `MODULE.bazel` or unrelated `BUILD.bazel` files.
 
 ## Bazel targets and validation
 

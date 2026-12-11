@@ -20,3 +20,6 @@ where = ["python"]
 
 [tool.setuptools.package-data]
 pw_emu_avr = ["py.typed"]
+
+[tool.pytest.ini_options]
+filterwarnings = []
