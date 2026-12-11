@@ -195,7 +195,7 @@ See [tools/pw_emu_avr/README.md](tools/pw_emu_avr/README.md) for setup and usage
 ## Repository layout
 
 - `pw_assert_avr/`, `pw_crypto_avr/`, `pw_log_avr/`, `pw_transfer_avr/`: hardware-specific Pigweed backends and cooperative transfer registration helper.
-- `pw_chrono_mcu/`: unified MCU clock and cooperative timer package covering AVR Timer0/Arduino rollover (`system_clock_avr`), bare-metal Arduino `Counter32Extender`, and ESP32-S3 clocks.
+- `pw_chrono_mcu/`: one shared SystemClock implementation for Arduino `millis()` rollover and bare-metal AVR Timer0, plus the cooperative timer and ESP32-S3 clock.
 - `pw_platform_avr/`: reusable AVR hardware primitives and board descriptor not supplied by the pinned upstream Pigweed backends; Bridge retains product safety policy, POST sequencing, and RPC/protocol mapping.
 - `src/`: AVR UART stream, firmware entry point, and C++ ABI support.
 - `tests/`: module tests and isolated upstream RPC/transfer probes.
