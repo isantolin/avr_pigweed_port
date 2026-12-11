@@ -68,8 +68,16 @@ jobs:
       # Resolve exact MODULE.bazel pins, then require a stable second resolution.
       - name: Verify the single pinned Pigweed repository through Bzlmod
         run: |
-          CARGO_BAZEL_REPIN=1 bazel mod deps --lockfile_mode=update
-          CARGO_BAZEL_REPIN=1 bazel mod deps --lockfile_mode=error
+          # .bazelrc defaults to lockfile_mode=error. Bootstrap the ignored,
+          # per-run Bzlmod lockfile in update mode so BCR checksums are captured.
+          # Keep CARGO_BAZEL_REPIN constant for every Bazel invocation in this
+          # step: crate_universe records it as an extension input in MODULE.bazel.lock.
+          # The generated Bazel/Cargo lock data remains per-run and uncommitted.
+          export CARGO_BAZEL_REPIN=1
+          bazel mod deps --lockfile_mode=update
+          bazel query --lockfile_mode=update @pigweed//pw_transfer:pw_transfer_avr
+          bazel query --lockfile_mode=update @pigweed//pw_transfer:pw_transfer_avr_test
+          bazel mod deps --lockfile_mode=error
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
           bazel query //pw_transfer_avr:pw_transfer_avr
