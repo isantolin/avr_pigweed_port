@@ -15,16 +15,6 @@ extern char __heap_start;
 
 namespace pw::platform::avr {
 
-uint32_t NowMicros() {
-  return static_cast<uint32_t>(::micros());
-}
-
-void DelayMilliseconds(uint32_t milliseconds) { ::delay(milliseconds); }
-
-void WritePwm(uint8_t pin, uint8_t duty) {
-  ::analogWrite(pin, static_cast<int>(duty));
-}
-
 void WatchdogKick() { wdt_reset(); }
 
 void InitWatchdog(bool enabled) {

@@ -10,8 +10,8 @@ _TIMER_HEADERS = [
 ]
 _TIMER_INCLUDES = ["public", "public_overrides_timer"]
 
-# One MCU-wide SystemClock configuration shared by AVR, ESP32 and Bridge's
-# Arduino millis() backend. The period and clock contract are not AVR-specific.
+# One MCU-wide SystemClock configuration shared by AVR, ESP32 and Bridge.
+# Both Arduino millis() and bare-metal AVR Timer0 use one implementation.
 cc_library(
     name = "system_clock_config_headers",
     hdrs = ["public_overrides/pw_chrono_backend/system_clock_config.h"],
@@ -27,7 +27,7 @@ cc_library(
 
 cc_library(
     name = "pw_chrono_mcu_system_clock_arduino",
-    srcs = ["src/system_clock_arduino.cpp"],
+    srcs = ["src/system_clock_avr.cpp"],
     deps = [
         ":monotonic_counter_headers",
         ":system_clock_config_headers",
@@ -35,8 +35,8 @@ cc_library(
     ],
 )
 
-# Hardware clock source for AVR firmware builds using Timer0 (standalone) or
-# Arduino millis() rollover extension when built inside Arduino exports.
+# Canonical SystemClock source for both standalone AVR Timer0 and Arduino
+# millis() builds. Bazel selects this same source for every MCU consumer.
 cc_library(
     name = "pw_chrono_avr_system_clock",
     srcs = ["src/system_clock_avr.cpp"],

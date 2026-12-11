@@ -8,9 +8,6 @@ namespace pw::platform::avr {
 // Arduino-core bindings not currently provided by an upstream Pigweed AVR
 // backend. These functions are deliberately limited to MCU primitives;
 // application policy and protocol identity stay in the consuming product.
-uint32_t NowMicros();
-void DelayMilliseconds(uint32_t milliseconds);
-void WritePwm(uint8_t pin, uint8_t duty);
 void WatchdogKick();
 void InitWatchdog(bool enabled);
 

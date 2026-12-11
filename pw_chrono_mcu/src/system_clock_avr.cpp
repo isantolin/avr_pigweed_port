@@ -1,4 +1,6 @@
-// File: pw_chrono_mcu/src/system_clock_avr.cpp
+// Shared MCU SystemClock implementation: Arduino millis() when available,
+// otherwise the bare-metal AVR Timer0 counter. Architecture-specific critical
+// sections protect the same 32-bit rollover extension.
 #include "pw_chrono_mcu/system_clock_avr.h"
 #include "pw_chrono_mcu/monotonic_counter.h"
 
@@ -11,12 +13,41 @@
 #include <avr/io.h>
 #endif
 
+#if defined(__arm__) || defined(__thumb__)
+namespace {
+class InterruptGuard {
+ public:
+  InterruptGuard() {
+    __asm__ volatile("mrs %0, primask\n\tcpsid i"
+                     : "=r"(primask_)
+                     :
+                     : "memory");
+  }
+  ~InterruptGuard() { Release(); }
+
+  explicit operator bool() const { return active_; }
+  void Release() {
+    if (active_) {
+      __asm__ volatile("msr primask, %0" : : "r"(primask_) : "memory");
+      active_ = false;
+    }
+  }
+
+ private:
+  uint32_t primask_ = 0;
+  bool active_ = true;
+};
+}  // namespace
+#endif
+
 #if defined(__AVR__)
 #include <util/atomic.h>
 #define PW_CHRONO_AVR_ATOMIC_BLOCK ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
+#elif defined(__arm__) || defined(__thumb__)
+#define PW_CHRONO_AVR_ATOMIC_BLOCK \
+  for (InterruptGuard _pw_guard; _pw_guard; _pw_guard.Release())
 #else
-// Host deterministic tests exercise the same Arduino millis() rollover logic
-// without AVR interrupt registers.
+// Single-threaded host tests exercise rollover logic without MCU registers.
 #define PW_CHRONO_AVR_ATOMIC_BLOCK for (bool _pw_once = true; _pw_once; _pw_once = false)
 #endif
 
