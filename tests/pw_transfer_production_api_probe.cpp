@@ -5,7 +5,7 @@
 #if defined(__AVR__)
 #include <avr/interrupt.h>
 #include "avr_uart_stream.h"
-#include "pw_chrono_avr/system_clock_avr.h"
+#include "pw_chrono_mcu/system_clock_avr.h"
 #else
 #include <iostream>
 #endif

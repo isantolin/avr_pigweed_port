@@ -147,7 +147,7 @@ def _arduino_export_manifest_impl(ctx):
 def _arduino_export_transition_impl(_settings, _attr):
     return {
         "@pigweed//pw_chrono:system_clock_backend": str(
-            Label("//pw_chrono_avr:pw_chrono_avr_system_clock"),
+            Label("//pw_chrono_mcu:pw_chrono_avr_system_clock"),
         ),
     }
 

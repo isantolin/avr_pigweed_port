@@ -160,7 +160,7 @@ avr_cc_binary(
         "@pigweed//pw_assert:check_backend_impl",
         "@pigweed//pw_build:default_link_extra_lib",
         "@pigweed//pw_bytes",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_avr_system_clock",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@pigweed//pw_chrono:system_clock",
         "@pigweed//pw_checksum",
@@ -244,7 +244,7 @@ avr_cc_binary(
     linkopts = _AVR_LINKOPTS,
     deps = [
         ":avr_tokenizer_linker_script",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock_test",
+        "//pw_chrono_mcu:pw_chrono_avr_system_clock_test",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
         "//pw_transfer_avr:pw_transfer_avr_test",
@@ -277,7 +277,7 @@ avr_cc_binary(
     linkopts = _AVR_LINKOPTS,
     deps = [
         ":avr_tokenizer_linker_script",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_avr_system_clock",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
         "//pw_transfer_avr",
@@ -339,7 +339,7 @@ cc_binary(
     deps = [
         ":avr_tokenizer_linker_script",
         "//pw_assert_avr:pw_assert_avr",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock_test",
+        "//pw_chrono_mcu:pw_chrono_avr_system_clock_test",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "//pw_crypto_avr:pw_crypto_avr",
         "//pw_metric_avr:pw_metric_avr",
@@ -523,7 +523,7 @@ arduino_export_manifest(
         "@pigweed//pw_hdlc:pw_hdlc",
         "@pigweed//pw_hdlc:rpc_channel_output",
         "//pw_assert_avr:pw_assert_avr",
-        "//pw_chrono_avr:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_avr_system_clock",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "//pw_log_avr:pw_log_avr",
         "//pw_log_avr:pw_log_avr_impl",
@@ -595,10 +595,10 @@ cc_binary(
     name = "esp32s3_firmware_nano_esp32",
     srcs = [
         "//tools/bazel:esp32s3_firmware_main.cpp",
-        "//tools/bazel:pw_assert_nano_esp32.cc",
     ],
     deps = [
         ":esp32s3_sdkconfig",
+        "//tools/bazel:pw_assert_nano_esp32",
         "@arduino_esp32_core//:esp32s3_arduino_core",
         "@arduino_esp32_core//:arduino_main",
         "@arduino_esp32_core//:esp32s3_spi",

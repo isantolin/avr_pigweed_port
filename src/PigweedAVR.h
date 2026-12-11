@@ -73,7 +73,7 @@
 // 4. Diagnostics and Logging
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono/system_timer.h"
-#include "pw_chrono_avr/system_clock_avr.h"
+#include "pw_chrono_mcu/system_clock_avr.h"
 #include "pw_log/log.h"
 #include "pw_log_avr/log_avr.h"
 

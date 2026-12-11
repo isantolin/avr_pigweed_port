@@ -11,7 +11,7 @@
 #include "pw_analog_avr/analog_input.h"
 #include "pw_chrono/system_clock.h"
 #include "pw_chrono/system_timer.h"
-#include "pw_chrono_avr/system_clock_avr.h"
+#include "pw_chrono_mcu/system_clock_avr.h"
 #include "pw_chrono_cooperative/system_timer.h"
 #include "pw_chrono_mcu/monotonic_counter.h"
 #include "pw_digital_io_avr/digital_io.h"

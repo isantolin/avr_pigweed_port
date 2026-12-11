@@ -2,11 +2,12 @@ load("@rules_cc//cc:defs.bzl", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
-_CLOCK_HEADERS = glob(["public/**/*.h"])
-_TIMER_HEADERS = glob([
-    "public/**/*.h",
-    "public_overrides_timer/**/*.h",
-])
+_AVR_CLOCK_HEADERS = ["public/pw_chrono_mcu/system_clock_avr.h"]
+_TIMER_HEADERS = [
+    "public/pw_chrono_cooperative/system_timer.h",
+    "public_overrides_timer/pw_chrono_backend/system_timer_inline.h",
+    "public_overrides_timer/pw_chrono_backend/system_timer_native.h",
+]
 _TIMER_INCLUDES = ["public", "public_overrides_timer"]
 
 # One MCU-wide SystemClock configuration shared by AVR, ESP32 and Bridge's
@@ -28,6 +29,58 @@ cc_library(
     name = "pw_chrono_mcu_system_clock_arduino",
     srcs = ["src/system_clock_arduino.cpp"],
     deps = [
+        ":monotonic_counter_headers",
+        ":system_clock_config_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+)
+
+# Hardware clock source for AVR firmware builds using Timer0 (standalone) or
+# Arduino millis() rollover extension when built inside Arduino exports.
+cc_library(
+    name = "pw_chrono_avr_system_clock",
+    srcs = ["src/system_clock_avr.cpp"],
+    hdrs = _AVR_CLOCK_HEADERS,
+    includes = ["public"],
+    deps = [
+        ":monotonic_counter_headers",
+        ":system_clock_config_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+)
+
+# Test-only deterministic clock advancement. Production consumers depend on
+# :pw_chrono_avr_system_clock and cannot compile or call StepMillis.
+cc_library(
+    name = "pw_chrono_avr_system_clock_test",
+    srcs = ["src/system_clock_avr.cpp"],
+    hdrs = _AVR_CLOCK_HEADERS,
+    includes = ["public"],
+    defines = ["PW_CHRONO_AVR_TEST"],
+    deps = [
+        ":monotonic_counter_headers",
+        ":system_clock_config_headers",
+        "@pigweed//pw_chrono:system_clock.facade",
+    ],
+)
+
+# Host regression sources compile the exact production clock + timer TUs against
+# Arduino millis() mocks.
+filegroup(
+    name = "chrono_host_sources",
+    srcs = [
+        "src/system_clock_avr.cpp",
+        "src/system_timer.cpp",
+    ],
+)
+
+cc_library(
+    name = "chrono_host_headers",
+    hdrs = _AVR_CLOCK_HEADERS,
+    includes = ["public"],
+    deps = [
+        ":monotonic_counter_headers",
+        ":pw_chrono_cooperative_timer_headers",
         ":system_clock_config_headers",
         "@pigweed//pw_chrono:system_clock.facade",
     ],
@@ -68,8 +121,6 @@ cc_library(
 cc_library(
     name = "pw_chrono_esp32s3_system_clock",
     srcs = ["src/system_clock_esp32.cpp"],
-    hdrs = _CLOCK_HEADERS,
-    includes = ["public"],
     deps = [
         ":system_clock_config_headers",
         "//:esp32s3_sdkconfig",
