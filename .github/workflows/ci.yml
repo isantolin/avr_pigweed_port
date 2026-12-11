@@ -74,7 +74,8 @@ jobs:
           # so evaluate its targets (not a root-level @crates alias) while repinning.
           # Bazel/Cargo lock data remains per-run and uncommitted.
           CARGO_BAZEL_REPIN=1 bazel mod deps --lockfile_mode=update
-          CARGO_BAZEL_REPIN=1 bazel query --lockfile_mode=update @pigweed//pw_transfer:pw_transfer_avr @pigweed//pw_transfer:pw_transfer_avr_test
+          CARGO_BAZEL_REPIN=1 bazel query --lockfile_mode=update @pigweed//pw_transfer:pw_transfer_avr
+          CARGO_BAZEL_REPIN=1 bazel query --lockfile_mode=update @pigweed//pw_transfer:pw_transfer_avr_test
           bazel mod deps --lockfile_mode=error
           bazel query @pigweed//pw_transfer:pw_transfer_avr
           bazel query @pigweed//pw_transfer:pw_transfer_avr_test
