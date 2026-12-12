@@ -9,42 +9,51 @@ import sys
 from pathlib import Path
 
 
-def _runfiles_root() -> Path:
-    """Resolve Bazel runfiles for both `bazel run` and `bazel test`."""
-    configured = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
-    if configured:
-        return Path(configured)
+def _find_nm() -> Path:
+    """Resolve the declared avr-nm runfile without assuming Bazel env vars."""
+    runfile = os.environ["AVR_NM_RUNFILE"]
+    candidates: list[Path] = []
 
-    # Bazel exposes the entry point through a symlink in the .runfiles tree.
-    # Do not call Path.resolve(): it follows that symlink out of the runfiles
-    # tree, making the .runfiles ancestor impossible to discover.
-    source = Path(__file__).absolute()
-    for parent in source.parents:
-        if parent.name.endswith(".runfiles"):
-            return parent
+    for variable in ("RUNFILES_DIR", "TEST_SRCDIR", "JAVA_RUNFILES"):
+        value = os.environ.get(variable)
+        if value:
+            candidates.append(Path(value))
 
-    # Manifest-based launchers may not expose a runfiles directory. The
-    # manifest itself is placed alongside the generated launcher/runfiles.
+    # bazel run may omit RUNFILES_DIR. Its launcher and runfiles tree are
+    # siblings; use argv[0] because rules_python may stage __file__ elsewhere.
+    launcher = Path(sys.argv[0]).absolute()
+    candidates.extend((Path(str(launcher) + ".runfiles"), launcher.parent / (launcher.name + ".runfiles")))
+
+    # Inspect the Python bootstrap and working directory too. Do not resolve
+    # symlinks: doing so can leave the runfiles tree.
+    for source in (Path(__file__).absolute(), Path.cwd()):
+        for parent in (source, *source.parents):
+            if parent.name.endswith(".runfiles"):
+                candidates.append(parent)
+
+    for root in candidates:
+        candidate = root / runfile
+        if candidate.is_file():
+            return candidate
+
     manifest = os.environ.get("RUNFILES_MANIFEST_FILE")
     if manifest:
-        manifest_path = Path(manifest).absolute()
-        for parent in manifest_path.parents:
-            if parent.name.endswith(".runfiles"):
-                return parent
+        manifest_path = Path(manifest)
+        if manifest_path.is_file():
+            for line in manifest_path.read_text(encoding="utf-8").splitlines():
+                key, _, value = line.partition(" ")
+                if key == runfile and value and Path(value).is_file():
+                    return Path(value)
 
+    checked = ", ".join(str(root / runfile) for root in candidates)
     raise RuntimeError(
-        "Cannot locate Bazel runfiles directory; checked RUNFILES_DIR, "
-        "TEST_SRCDIR, the entry-point symlink, and RUNFILES_MANIFEST_FILE"
+        f"Cannot resolve pinned avr-nm runfile {runfile!r}; "
+        f"checked runfiles candidates: {checked or '<none>'}"
     )
 
 
 def main() -> int:
-    runfiles = _runfiles_root()
-    nm_runfile = os.environ["AVR_NM_RUNFILE"]
-    nm = runfiles / nm_runfile
-    if not nm.is_file():
-        raise FileNotFoundError(f"Pinned avr-nm runfile does not exist: {nm}")
-
+    nm = _find_nm()
     output = Path(sys.argv[1])
     output.mkdir(parents=True, exist_ok=True)
     pattern = re.compile(r"(__cxa_|operator delete|operator new|__atomic_)")
@@ -71,7 +80,7 @@ def main() -> int:
         report += ["=== Defined C++ ABI/runtime symbols ==="]
         report += [line for line in defined.splitlines() if pattern.search(line)]
         (output / f"{name}.runtime-symbols.txt").write_text(
-            "\n".join(report) + "\n",
+            "\\n".join(report) + "\\n",
             encoding="utf-8",
         )
         print(f"Audited {elf}")
