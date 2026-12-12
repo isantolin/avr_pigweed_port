@@ -329,6 +329,13 @@ TEST(AvrPortBackends, Regression) {
     auto sample = static_cast<pw::analog::AnalogInput&>(ain).TryReadUntil(
         pw::chrono::SystemClock::now());
     EXPECT_TRUE(sample.ok() && sample.value() == 512);
+
+    // Keep a second channel in the consolidated suite to verify pin selection.
+    pw_avr_bazel_test::analog_value[4] = 731;
+    pw::analog::ArduinoAnalogInput channel4(4, 1023);
+    const auto channel4_sample = channel4.TryReadUntil(
+        pw::chrono::SystemClock::now());
+    EXPECT_TRUE(channel4_sample.ok() && channel4_sample.value() == 731);
   }
 
   // 5. pw_metric_avr: 1/2/4-byte __atomic_* and std::atomic_flag ABI shims
