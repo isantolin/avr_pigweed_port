@@ -56,7 +56,7 @@ build:avr_target --@pigweed//pw_assert:backend_impl=//pw_assert_avr:pw_assert_av
 build:avr_target --@pigweed//pw_assert:check_backend_impl=//pw_assert_avr:pw_assert_avr
 build:avr_target --@pigweed//pw_log:backend=//pw_log_avr:pw_log_avr
 build:avr_target --@pigweed//pw_log:backend_impl=//pw_log_avr:pw_log_avr_impl
-build:avr_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_avr_system_clock
+build:avr_target --@pigweed//pw_chrono:system_clock_backend=//pw_chrono_mcu:pw_chrono_mcu_system_clock_arduino
 build:avr_target --@pigweed//pw_chrono:system_timer_backend=//pw_chrono_mcu:pw_chrono_cooperative_system_timer
 build:avr_target --@pigweed//pw_crypto:sha256_backend=//pw_crypto_avr:pw_crypto_avr
 
