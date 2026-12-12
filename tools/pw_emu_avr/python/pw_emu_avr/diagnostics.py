@@ -11,11 +11,11 @@ from typing import Any
 # avr-nm emits SRAM/data-space symbols with the 0x800000 linker offset.
 
 
-def _avr_tool(env_name: str, fallback: str) -> str:
+def _avr_tool(env_name: str) -> str:
     """Resolve an AVR binutils executable from the Bazel runfiles tree."""
     configured = os.environ.get(env_name)
     if not configured:
-        return fallback
+        return ""
     path = Path(configured)
     if path.is_absolute():
         return str(path)
@@ -24,9 +24,8 @@ def _avr_tool(env_name: str, fallback: str) -> str:
         return str(Path(runfiles_dir) / configured)
     return str(Path.cwd() / configured)
 
-
-_AVR_NM = _avr_tool("AVR_NM_RUNFILE", "avr-nm")
-_AVR_ADDR2LINE = _avr_tool("AVR_ADDR2LINE_RUNFILE", "avr-addr2line")
+_AVR_NM = _avr_tool("AVR_NM_RUNFILE")
+_AVR_ADDR2LINE = _avr_tool("AVR_ADDR2LINE_RUNFILE")
 _AVR_DATA_SPACE_MASK = 0xFFFF
 _DEFAULT_MAX_PEAK_FRAMES = 16
 
