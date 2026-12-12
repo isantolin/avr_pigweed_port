@@ -15,13 +15,27 @@ def _runfiles_root() -> Path:
     if configured:
         return Path(configured)
 
-    # `bazel run` does not guarantee RUNFILES_DIR/TEST_SRCDIR. The Python
-    # launcher executes this source from its sibling .runfiles tree instead.
-    source = Path(__file__).resolve()
+    # Bazel exposes the entry point through a symlink in the .runfiles tree.
+    # Do not call Path.resolve(): it follows that symlink out of the runfiles
+    # tree, making the .runfiles ancestor impossible to discover.
+    source = Path(__file__).absolute()
     for parent in source.parents:
         if parent.name.endswith(".runfiles"):
             return parent
-    raise RuntimeError("Cannot locate Bazel runfiles directory")
+
+    # Manifest-based launchers may not expose a runfiles directory. The
+    # manifest itself is placed alongside the generated launcher/runfiles.
+    manifest = os.environ.get("RUNFILES_MANIFEST_FILE")
+    if manifest:
+        manifest_path = Path(manifest).absolute()
+        for parent in manifest_path.parents:
+            if parent.name.endswith(".runfiles"):
+                return parent
+
+    raise RuntimeError(
+        "Cannot locate Bazel runfiles directory; checked RUNFILES_DIR, "
+        "TEST_SRCDIR, the entry-point symlink, and RUNFILES_MANIFEST_FILE"
+    )
 
 
 def main() -> int:
