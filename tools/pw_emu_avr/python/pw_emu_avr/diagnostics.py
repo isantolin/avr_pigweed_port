@@ -12,17 +12,8 @@ from typing import Any
 
 
 def _avr_tool(env_name: str) -> str:
-    """Resolve an AVR binutils executable from the Bazel runfiles tree."""
-    configured = os.environ.get(env_name)
-    if not configured:
-        return ""
-    path = Path(configured)
-    if path.is_absolute():
-        return str(path)
-    runfiles_dir = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
-    if runfiles_dir:
-        return str(Path(runfiles_dir) / configured)
-    return str(Path.cwd() / configured)
+    runfiles = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR", "")
+    return str(Path(runfiles) / os.environ.get(env_name, ""))
 
 _AVR_NM = _avr_tool("AVR_NM_RUNFILE")
 _AVR_ADDR2LINE = _avr_tool("AVR_ADDR2LINE_RUNFILE")
