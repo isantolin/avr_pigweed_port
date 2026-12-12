@@ -33,12 +33,6 @@ py_binary(
     srcs = ["ci/audit_avr_abi.py"],
     main = "ci/audit_avr_abi.py",
     data = [
-        "//:avr_stdlib_probe_mega2560",
-        "//:firmware_mega2560",
-        "//:test_runner_mega2560",
-        "//:pw_rpc_upstream_probe_mega2560",
-        "//:pw_transfer_upstream_probe_mega2560",
-        "//:pw_transfer_production_api_probe_mega2560",
         "@avr_gcc_host_tools//:bin/avr-nm",
     ],
     env = {
