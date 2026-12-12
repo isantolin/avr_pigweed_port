@@ -9,6 +9,9 @@
 #define OUTPUT 1
 #define INPUT_PULLUP 2
 
+// Arduino core exports millis() with C linkage.
+extern "C" unsigned long millis(void);
+
 namespace pw_avr_bazel_test {
 inline uint32_t now_ms = 0;
 inline uint8_t pin_mode[64] = {};
