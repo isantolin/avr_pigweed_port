@@ -25,3 +25,24 @@ py_test(
     main = "ci/test_arduino_export_manifest.py",
     python_version = "PY3",
 )
+
+# ABI inspection uses the same pinned AVR binutils archive as the compiler
+# toolchain; no runner-installed binutils package is required.
+py_binary(
+    name = "avr_abi_audit",
+    srcs = ["ci/audit_avr_abi.py"],
+    main = "ci/audit_avr_abi.py",
+    data = [
+        "//:avr_stdlib_probe_mega2560",
+        "//:firmware_mega2560",
+        "//:test_runner_mega2560",
+        "//:pw_rpc_upstream_probe_mega2560",
+        "//:pw_transfer_upstream_probe_mega2560",
+        "//:pw_transfer_production_api_probe_mega2560",
+        "@avr_gcc_host_tools//:bin/avr-nm",
+    ],
+    env = {
+        "AVR_NM_RUNFILE": "$(rootpath @avr_gcc_host_tools//:bin/avr-nm)",
+    },
+    python_version = "PY3",
+)
