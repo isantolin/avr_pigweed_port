@@ -9,7 +9,7 @@
 #if defined(ARDUINO)
 // Keep the clock backend independent of Arduino core include paths. The
 // selected board core provides this single runtime symbol at link time.
-unsigned long millis(void);
+extern "C" unsigned long millis(void);
 #elif defined(__AVR__)
 #include <avr/interrupt.h>
 #include <avr/io.h>
