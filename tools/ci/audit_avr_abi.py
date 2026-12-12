@@ -80,7 +80,7 @@ def main() -> int:
         report += ["=== Defined C++ ABI/runtime symbols ==="]
         report += [line for line in defined.splitlines() if pattern.search(line)]
         (output / f"{name}.runtime-symbols.txt").write_text(
-            "\\n".join(report) + "\\n",
+            "\n".join(report) + "\n",
             encoding="utf-8",
         )
         print(f"Audited {elf}")
