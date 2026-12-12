@@ -217,6 +217,7 @@ TEST(AvrPortBackends, Regression) {
 
     spi.Begin();
     EXPECT_TRUE(spi.IsInitialized());
+    EXPECT_TRUE(SPI.begun);
     SPI.tx_log.clear();
     SPI.rx_feed = {0xAA, 0xBB, 0xCC};
     SPI.rx_index = 0;
@@ -229,6 +230,7 @@ TEST(AvrPortBackends, Regression) {
     EXPECT_TRUE(rx[0] == std::byte{0xAA});
     EXPECT_TRUE(rx[1] == std::byte{0xBB});
     EXPECT_TRUE(rx[2] == std::byte{0xCC});
+    EXPECT_TRUE(!SPI.in_transaction);
 
     pw::spi::NoOpChipSelector noop_cs;
     EXPECT_TRUE(noop_cs.SetActive(true).ok());
@@ -242,6 +244,7 @@ TEST(AvrPortBackends, Regression) {
 
     spi.End();
     EXPECT_TRUE(!spi.IsInitialized());
+    EXPECT_TRUE(!SPI.begun);
   }
 
   // 3. pw_digital_io_avr: DigitalIn, DigitalOut, DigitalInOut
@@ -302,6 +305,19 @@ TEST(AvrPortBackends, Regression) {
     EXPECT_TRUE(input_output.Disable().ok());
     EXPECT_TRUE(pw_avr_bazel_test::pin_mode[10] == OUTPUT);
     EXPECT_TRUE(pw_avr_bazel_test::pin_value[10] == LOW);
+
+    // Shared-pin InOut updates the output latch without taking mode ownership.
+    pw_avr_bazel_test::pin_mode[13] = INPUT_PULLUP;
+    pw_avr_bazel_test::pin_value[13] = HIGH;
+    pw::digital_io::ArduinoDigitalInOut shared_pin(
+        13, true, pw::digital_io::State::kInactive, false);
+    EXPECT_TRUE(shared_pin.Enable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[13] == INPUT_PULLUP);
+    EXPECT_TRUE(shared_pin.SetState(pw::digital_io::State::kInactive).ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[13] == INPUT_PULLUP);
+    EXPECT_TRUE(pw_avr_bazel_test::pin_value[13] == LOW);
+    EXPECT_TRUE(shared_pin.Disable().ok());
+    EXPECT_TRUE(pw_avr_bazel_test::pin_mode[13] == INPUT_PULLUP);
   }
 
   // 4. pw_analog_avr: ArduinoAnalogInput
@@ -313,6 +329,13 @@ TEST(AvrPortBackends, Regression) {
     auto sample = static_cast<pw::analog::AnalogInput&>(ain).TryReadUntil(
         pw::chrono::SystemClock::now());
     EXPECT_TRUE(sample.ok() && sample.value() == 512);
+
+    // Keep a second channel in the consolidated suite to verify pin selection.
+    pw_avr_bazel_test::analog_value[4] = 731;
+    pw::analog::ArduinoAnalogInput channel4(4, 1023);
+    const auto channel4_sample = channel4.TryReadUntil(
+        pw::chrono::SystemClock::now());
+    EXPECT_TRUE(channel4_sample.ok() && channel4_sample.value() == 731);
   }
 
   // 5. pw_metric_avr: 1/2/4-byte __atomic_* and std::atomic_flag ABI shims

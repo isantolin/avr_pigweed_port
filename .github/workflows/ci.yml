@@ -310,7 +310,7 @@ jobs:
       - name: Build isolated avr-libstdc++ ATmega2560 probe
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
         run: |
-          bazel build --config=avr //:avr_stdlib_probe_mega2560
+          bazel build --config=avr --define=AVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS //:avr_stdlib_probe_mega2560
           test -s bazel-bin/avr_stdlib_probe_mega2560.elf
 
       - name: Build and test host backends and cooperative transfer on host
@@ -360,36 +360,18 @@ jobs:
 
       - name: Audit linked AVR C++ ABI and atomic symbols
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'
+        shell: bash
         run: |
           set -euo pipefail
-          # toolchains_avr provides the compiler/linker used to build the ELF,
-          # but does not export avr-nm as a Bazel executable target.
-          sudo apt-get update
-          sudo apt-get install --yes binutils-avr
-          avr_nm="$(command -v avr-nm)"
-          test -x "$avr_nm"
-          mkdir -p build/avr-abi-audit
-          for elf in \
-            bazel-bin/avr_stdlib_probe_mega2560.elf \
-            bazel-bin/firmware_mega2560.elf \
-            bazel-bin/test_runner_mega2560.elf \
-            bazel-bin/pw_rpc_upstream_probe_mega2560.elf \
-            bazel-bin/pw_transfer_upstream_probe_mega2560.elf \
-            bazel-bin/pw_transfer_production_api_probe_mega2560.elf; do
-            test -s "$elf"
-            name="$(basename "$elf" .elf)"
-            "$avr_nm" -C -u "$elf" > "build/avr-abi-audit/$name.undefined.txt"
-            "$avr_nm" -C --defined-only "$elf" > "build/avr-abi-audit/$name.defined.txt"
-            {
-              echo "=== Undefined C++ ABI/runtime symbols ==="
-              grep -E '(__cxa_|operator delete|operator new|__atomic_)' \
-                "build/avr-abi-audit/$name.undefined.txt" || true
-              echo "=== Defined C++ ABI/runtime symbols ==="
-              grep -E '(__cxa_|operator delete|operator new|__atomic_)' \
-                "build/avr-abi-audit/$name.defined.txt" || true
-            } > "build/avr-abi-audit/$name.runtime-symbols.txt"
-            echo "Audited $elf"
+          elf_args=()
+          for elf in avr_stdlib_probe_mega2560 firmware_mega2560 test_runner_mega2560 pw_rpc_upstream_probe_mega2560 pw_transfer_upstream_probe_mega2560 pw_transfer_production_api_probe_mega2560; do
+            elf_path="$(realpath -e "bazel-bin/${elf}.elf")"
+            test -s "$elf_path"
+            elf_args+=("$elf_path")
           done
+
+          audit_output="$(realpath -m "$GITHUB_WORKSPACE/build/avr-abi-audit")"
+          bazel run --config=avr --define=AVR_CRC32_IMPL=PW_CHECKSUM_CRC32_4BITS //tools:avr_abi_audit -- "$audit_output" "${elf_args[@]}"
 
       - name: Upload AVR ELF and ABI symbol audit
         if: matrix.crc_impl == 'PW_CHECKSUM_CRC32_4BITS'

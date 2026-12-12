@@ -76,10 +76,14 @@ pw_py_test(
         ":test_firmware_mega2560_runfile",
         ":targets.json",
         "//:pigweed.json",
+        "@avr_gcc_host_tools//:bin/avr-nm",
+        "@avr_gcc_host_tools//:bin/avr-addr2line",
     ],
     env = {
         "PW_EMU_AVR_RUNNER": "$(rootpath :simavr_pty_runner)",
         "PW_EMU_AVR_FIRMWARE": "$(rootpath :test_firmware_mega2560_runfile)",
+        "AVR_NM_RUNFILE": "$(rlocationpath @avr_gcc_host_tools//:bin/avr-nm)",
+        "AVR_ADDR2LINE_RUNFILE": "$(rlocationpath @avr_gcc_host_tools//:bin/avr-addr2line)",
     },
     deps = [
         ":pw_emu_avr_py",

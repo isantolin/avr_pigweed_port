@@ -16,24 +16,6 @@ cc_library(
 )
 
 pw_cc_test(
-    name = "peripheral_backends_upstream_test",
-    srcs = [
-        "test_peripheral_backends_upstream.cpp",
-        "//pw_digital_io_avr:pw_digital_io_avr_sources",
-        "//pw_spi_avr:pw_spi_avr_sources",
-    ],
-    copts = ["-Wall", "-Wextra", "-Werror"],
-    deps = [
-        ":arduino_peripheral_stubs",
-        "//pw_analog_avr:pw_analog_avr",
-        "//pw_digital_io_avr:pw_digital_io_avr",
-        "//pw_spi_avr:pw_spi_avr",
-        "@pigweed//pw_chrono:system_clock",
-        "@pigweed//pw_status",
-    ],
-)
-
-pw_cc_test(
     name = "pw_log_avr_level_filter_test",
     srcs = [
         "test_pw_log_avr.cpp",

@@ -1,7 +1,7 @@
 load("@avr//avr:defs.bzl", "avrdude_flash", "avr_firmware")
 load("@avr//cc:defs.bzl", "avr_cc_binary")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
-load("@pigweed//pw_build:python.bzl", "pw_py_test")
+load("//tools/bazel:avr_simavr_probe_test.bzl", "avr_simavr_probe_test")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_python//python:defs.bzl", "py_binary")
 load("//tools/bazel:avr_firmware_runfile.bzl", "avr_firmware_runfile")
@@ -160,7 +160,7 @@ avr_cc_binary(
         "@pigweed//pw_assert:check_backend_impl",
         "@pigweed//pw_build:default_link_extra_lib",
         "@pigweed//pw_bytes",
-        "//pw_chrono_mcu:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_mcu_system_clock_arduino",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@pigweed//pw_chrono:system_clock",
         "@pigweed//pw_checksum",
@@ -277,7 +277,7 @@ avr_cc_binary(
     linkopts = _AVR_LINKOPTS,
     deps = [
         ":avr_tokenizer_linker_script",
-        "//pw_chrono_mcu:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_mcu_system_clock_arduino",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "@avr_libstdcpp//:avr_libstdcpp",
         "//pw_transfer_avr",
@@ -294,24 +294,11 @@ avr_firmware_runfile(
     firmware = ":pw_transfer_production_api_probe_mega2560",
 )
 
-pw_py_test(
+avr_simavr_probe_test(
     name = "pw_transfer_production_api_probe_simavr_test",
-    srcs = ["//tools:ci/run_simavr_probe_test.py"],
-    main = "//tools:ci/run_simavr_probe_test.py",
-    data = [
-        ":pw_transfer_production_api_probe_mega2560_runfile",
-        "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed_tcp.json",
-        "//tools/pw_emu_avr:targets.json",
-    ],
-    env = {
-        "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
-        "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_production_api_probe_mega2560_runfile)",
-        "AVR_EXPECTED_MARKER": "PW_TRANSFER_PRODUCTION_API_PASS",
-        "AVR_PROBE_TIMEOUT_SEC": "60",
-    },
-    deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
+    firmware_runfile = ":pw_transfer_production_api_probe_mega2560_runfile",
+    expected_marker = "PW_TRANSFER_PRODUCTION_API_PASS",
+    timeout_sec = 60,
 )
 
 # Full on-device module suite linking the production AVR backends and upstream
@@ -408,69 +395,29 @@ avr_firmware_runfile(
     testonly = True,
 )
 
-pw_py_test(
+avr_simavr_probe_test(
     name = "pw_rpc_upstream_probe_simavr_test",
-    srcs = ["//tools:ci/run_simavr_probe_test.py"],
-    main = "//tools:ci/run_simavr_probe_test.py",
-    data = [
-        ":pw_rpc_upstream_probe_mega2560_runfile",
-        "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed_tcp.json",
-        "//tools/pw_emu_avr:targets.json",
-    ],
-    env = {
-        "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
-        "AVR_PROBE_FIRMWARE": "$(rootpath :pw_rpc_upstream_probe_mega2560_runfile)",
-        "AVR_EXPECTED_MARKER": "PW_RPC_PROBE_PASS",
-        "AVR_PROBE_TIMEOUT_SEC": "120",
-    },
-    deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
+    firmware_runfile = ":pw_rpc_upstream_probe_mega2560_runfile",
+    expected_marker = "PW_RPC_PROBE_PASS",
+    timeout_sec = 120,
     size = "large",
     timeout = "long",
 )
 
-pw_py_test(
+avr_simavr_probe_test(
     name = "pw_transfer_upstream_probe_simavr_test",
-    srcs = ["//tools:ci/run_simavr_probe_test.py"],
-    main = "//tools:ci/run_simavr_probe_test.py",
-    data = [
-        ":pw_transfer_upstream_probe_mega2560_runfile",
-        "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed_tcp.json",
-        "//tools/pw_emu_avr:targets.json",
-    ],
-    env = {
-        "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
-        "AVR_PROBE_FIRMWARE": "$(rootpath :pw_transfer_upstream_probe_mega2560_runfile)",
-        "AVR_EXPECTED_MARKER": "PW_TRANSFER_PROBE_PASS",
-        "AVR_PROBE_TIMEOUT_SEC": "300",
-    },
-    deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
-
+    firmware_runfile = ":pw_transfer_upstream_probe_mega2560_runfile",
+    expected_marker = "PW_TRANSFER_PROBE_PASS",
+    timeout_sec = 300,
     size = "large",
     timeout = "long",
 )
 
-pw_py_test(
+avr_simavr_probe_test(
     name = "test_runner_simavr_test",
-    srcs = ["//tools:ci/run_simavr_probe_test.py"],
-    main = "//tools:ci/run_simavr_probe_test.py",
-    data = [
-        ":test_runner_mega2560_runfile",
-        "//tools/pw_emu_avr:simavr_pty_runner",
-        "//:pigweed_tcp.json",
-        "//tools/pw_emu_avr:targets.json",
-    ],
-    env = {
-        "PW_EMU_AVR_RUNNER": "$(rootpath //tools/pw_emu_avr:simavr_pty_runner)",
-        "PW_EMU_AVR_CONFIG": "$(rootpath //:pigweed_tcp.json)",
-        "AVR_PROBE_FIRMWARE": "$(rootpath :test_runner_mega2560_runfile)",
-        "AVR_EXPECTED_MARKER": "100% OF PORTED PIGWEED MODULES VERIFIED OK!",
-        "AVR_PROBE_TIMEOUT_SEC": "120",
-    },
-    deps = ["//tools/pw_emu_avr:pw_emu_avr_py"],
+    firmware_runfile = ":test_runner_mega2560_runfile",
+    expected_marker = "100% OF PORTED PIGWEED MODULES VERIFIED OK!",
+    timeout_sec = 120,
     size = "large",
     timeout = "long",
 )
@@ -523,7 +470,7 @@ arduino_export_manifest(
         "@pigweed//pw_hdlc:pw_hdlc",
         "@pigweed//pw_hdlc:rpc_channel_output",
         "//pw_assert_avr:pw_assert_avr",
-        "//pw_chrono_mcu:pw_chrono_avr_system_clock",
+        "//pw_chrono_mcu:pw_chrono_mcu_system_clock_arduino",
         "//pw_chrono_mcu:pw_chrono_cooperative_system_timer",
         "//pw_log_avr:pw_log_avr",
         "//pw_log_avr:pw_log_avr_impl",
