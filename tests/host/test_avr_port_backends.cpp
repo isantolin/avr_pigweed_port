@@ -20,6 +20,10 @@
 
 #include "pw_unit_test/framework.h"
 
+extern "C" unsigned long millis(void) {
+  return pw_avr_bazel_test::now_ms;
+}
+
 namespace {
 bool g_system_timer_fired = false;
 uint64_t g_system_timer_deadline_ms = 0U;
