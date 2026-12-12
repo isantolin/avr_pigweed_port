@@ -28,18 +28,6 @@ cc_library(
 cc_library(
     name = "pw_chrono_mcu_system_clock_arduino",
     srcs = ["src/system_clock_avr.cpp"],
-    deps = [
-        ":monotonic_counter_headers",
-        ":system_clock_config_headers",
-        "@pigweed//pw_chrono:system_clock.facade",
-    ],
-)
-
-# Canonical SystemClock source for both standalone AVR Timer0 and Arduino
-# millis() builds. Bazel selects this same source for every MCU consumer.
-cc_library(
-    name = "pw_chrono_avr_system_clock",
-    srcs = ["src/system_clock_avr.cpp"],
     hdrs = _AVR_CLOCK_HEADERS,
     includes = ["public"],
     deps = [
@@ -50,7 +38,7 @@ cc_library(
 )
 
 # Test-only deterministic clock advancement. Production consumers depend on
-# :pw_chrono_avr_system_clock and cannot compile or call StepMillis.
+# :pw_chrono_mcu_system_clock_arduino and cannot compile or call StepMillis.
 cc_library(
     name = "pw_chrono_avr_system_clock_test",
     srcs = ["src/system_clock_avr.cpp"],

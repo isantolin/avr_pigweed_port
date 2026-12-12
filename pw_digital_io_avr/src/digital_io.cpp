@@ -4,35 +4,50 @@
 #if __has_include(<Arduino.h>)
 
 namespace pw::digital_io {
+namespace {
+
+void ConfigureInputPin(uint8_t pin, bool pullup) {
+  ::pinMode(pin, pullup ? INPUT_PULLUP : INPUT);
+}
+
+void WritePinState(uint8_t pin, State state) {
+  ::digitalWrite(pin, (state == State::kActive) ? HIGH : LOW);
+}
+
+void ConfigureOutputPin(uint8_t pin, State initial_state) {
+  ::pinMode(pin, OUTPUT);
+  WritePinState(pin, initial_state);
+}
+
+Result<State> ReadPinState(uint8_t pin, bool enabled) {
+  if (!enabled) {
+    return Status::FailedPrecondition();
+  }
+  return (::digitalRead(pin) == HIGH) ? State::kActive : State::kInactive;
+}
+
+}  // namespace
 
 Status ArduinoDigitalIn::DoEnable(bool enable) {
   if (configure_pin_) {
-    if (enable) {
-      ::pinMode(pin_, pullup_ ? INPUT_PULLUP : INPUT);
-    } else {
-      ::pinMode(pin_, INPUT);
-    }
+    ConfigureInputPin(pin_, enable && pullup_);
   }
   enabled_ = enable;
   return OkStatus();
 }
 
 Result<State> ArduinoDigitalIn::DoGetState() {
-  if (!enabled_) {
-    return Status::FailedPrecondition();
-  }
-  return (::digitalRead(pin_) == HIGH) ? State::kActive : State::kInactive;
+  return ReadPinState(pin_, enabled_);
 }
 
 Status ArduinoDigitalOut::DoEnable(bool enable) {
   if (enable) {
     if (!enabled_) {
-      ::pinMode(pin_, OUTPUT);
-      ::digitalWrite(pin_, (initial_state_ == State::kActive) ? HIGH : LOW);
+      ConfigureOutputPin(pin_, initial_state_);
       enabled_ = true;
     }
   } else {
-    ::pinMode(pin_, INPUT);
+    ConfigureInputPin(pin_, false);
     enabled_ = false;
   }
   return OkStatus();
@@ -42,7 +57,7 @@ Status ArduinoDigitalOut::DoSetState(State state) {
   if (!enabled_) {
     return Status::FailedPrecondition();
   }
-  ::digitalWrite(pin_, (state == State::kActive) ? HIGH : LOW);
+  WritePinState(pin_, state);
   return OkStatus();
 }
 
@@ -50,11 +65,10 @@ Status ArduinoDigitalInOut::DoEnable(bool enable) {
   if (configure_pin_) {
     if (enable) {
       if (!enabled_) {
-        ::pinMode(pin_, OUTPUT);
-        ::digitalWrite(pin_, (initial_state_ == State::kActive) ? HIGH : LOW);
+        ConfigureOutputPin(pin_, initial_state_);
       }
     } else {
-      ::pinMode(pin_, pullup_ ? INPUT_PULLUP : INPUT);
+      ConfigureInputPin(pin_, pullup_);
     }
   }
   enabled_ = enable;
@@ -62,10 +76,7 @@ Status ArduinoDigitalInOut::DoEnable(bool enable) {
 }
 
 Result<State> ArduinoDigitalInOut::DoGetState() {
-  if (!enabled_) {
-    return Status::FailedPrecondition();
-  }
-  return (::digitalRead(pin_) == HIGH) ? State::kActive : State::kInactive;
+  return ReadPinState(pin_, enabled_);
 }
 
 Status ArduinoDigitalInOut::DoSetState(State state) {
@@ -75,7 +86,7 @@ Status ArduinoDigitalInOut::DoSetState(State state) {
   if (configure_pin_) {
     ::pinMode(pin_, OUTPUT);
   }
-  ::digitalWrite(pin_, (state == State::kActive) ? HIGH : LOW);
+  WritePinState(pin_, state);
   return OkStatus();
 }
 
