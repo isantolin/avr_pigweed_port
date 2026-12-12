@@ -2,12 +2,31 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 # avr-nm emits SRAM/data-space symbols with the 0x800000 linker offset.
+
+
+def _avr_tool(env_name: str, fallback: str) -> str:
+    """Resolve an AVR binutils executable from the Bazel runfiles tree."""
+    configured = os.environ.get(env_name)
+    if not configured:
+        return fallback
+    path = Path(configured)
+    if path.is_absolute():
+        return str(path)
+    runfiles_dir = os.environ.get("RUNFILES_DIR") or os.environ.get("TEST_SRCDIR")
+    if runfiles_dir:
+        return str(Path(runfiles_dir) / configured)
+    return str(Path.cwd() / configured)
+
+
+_AVR_NM = _avr_tool("AVR_NM_RUNFILE", "avr-nm")
+_AVR_ADDR2LINE = _avr_tool("AVR_ADDR2LINE_RUNFILE", "avr-addr2line")
 _AVR_DATA_SPACE_MASK = 0xFFFF
 _DEFAULT_MAX_PEAK_FRAMES = 16
 
@@ -33,7 +52,7 @@ def avr_symbol_address(
     data_space: bool = True,
 ) -> int | None:
     """Resolve an ELF symbol address via avr-nm, returning None if unavailable."""
-    output = _run_avr_tool(['avr-nm', str(firmware_path)])
+    output = _run_avr_tool([_AVR_NM, str(firmware_path)])
     if output is None:
         return None
     for line in output.splitlines():
@@ -49,7 +68,7 @@ def symbolize_addresses(firmware_path: Path, byte_addresses: Sequence[int]) -> l
     if not byte_addresses:
         return []
     output = _run_avr_tool(
-        ['avr-addr2line', '-f', '-C', '-p', '-e', str(firmware_path), *(hex(a) for a in byte_addresses)]
+        [_AVR_ADDR2LINE, '-f', '-C', '-p', '-e', str(firmware_path), *(hex(a) for a in byte_addresses)]
     )
     return output.splitlines() if output else []
 
