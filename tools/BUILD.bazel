@@ -42,7 +42,7 @@ py_binary(
         "@avr_gcc_host_tools//:bin/avr-nm",
     ],
     env = {
-        "AVR_NM_RUNFILE": "$(rootpath @avr_gcc_host_tools//:bin/avr-nm)",
+        "AVR_NM_RUNFILE": "$(rlocationpath @avr_gcc_host_tools//:bin/avr-nm)",
     },
     python_version = "PY3",
 )
