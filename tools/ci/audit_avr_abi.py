@@ -43,13 +43,17 @@ def main() -> int:
         (args.output / f"{name}.defined.txt").write_text(defined, encoding="utf-8")
         runtime = [
             "=== Undefined C++ ABI/runtime symbols ===",
-            *[line for line in undefined.splitlines() if any(
-                token in line for token in ("__cxa_", "operator delete", "operator new", "__atomic_")
-            )],
+            *[
+                line
+                for line in undefined.splitlines()
+                if any(token in line for token in ("__cxa_", "operator delete", "operator new", "__atomic_"))
+            ],
             "=== Defined C++ ABI/runtime symbols ===",
-            *[line for line in defined.splitlines() if any(
-                token in line for token in ("__cxa_", "operator delete", "operator new", "__atomic_")
-            )],
+            *[
+                line
+                for line in defined.splitlines()
+                if any(token in line for token in ("__cxa_", "operator delete", "operator new", "__atomic_"))
+            ],
         ]
         (args.output / f"{name}.runtime-symbols.txt").write_text(
             "\n".join(runtime) + "\n", encoding="utf-8"
