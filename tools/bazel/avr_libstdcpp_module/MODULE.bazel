@@ -4,7 +4,7 @@ module(
 )
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
-bazel_dep(name = "rules_cc", version = "0.2.30")
+bazel_dep(name = "rules_cc", version = "0.2.31")
 # BUILD.bazel uses the AVR toolchain platform constraint. Bzlmod modules do
 # not inherit apparent repository mappings from their parent module.
 bazel_dep(name = "toolchains_avr", version = "0.1.2", repo_name = "avr")
